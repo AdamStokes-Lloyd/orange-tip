@@ -1,107 +1,145 @@
 // A low, close camera that follows the caterpillar like a macro lens held
-// just above the grass. Eases smoothly on turns, crouches slightly when hiding,
-// and orbits gracefully around the chrysalis during pupation.
+// just above the grass. Decouples camera heading from sharp 180° turns so
+// holding S / pulling down on a thumbstick turns cleanly instead of spinning
+// in place, clamps inside the woodland edge to avoid bush/tree clipping, and
+// orbits smoothly around the chrysalis during pupation.
 
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { CaterpillarVisual } from './caterpillar';
 import type { GamePhase } from './game/simulation';
 import type { PupationStem } from './game/worldLayout';
 
-/** Upper limit on vertical FOV (degrees) so tall phones don't show mostly sky. */
-const MAX_VERTICAL_FOV = 58;
+/** Upper limit on vertical FOV (degrees) — generous enough for portrait phones. */
+const MAX_VERTICAL_FOV = 68;
 
-/** Narrower macro horizontal FOV (degrees) so the caterpillar fills the frame. */
-const MAX_HORIZONTAL_FOV = 46;
+/** Narrower macro horizontal FOV (degrees) on wide desktop screens. */
+const MAX_HORIZONTAL_FOV = 48;
 
 const BACK = 5.4;
-const HEIGHT = 1.45;
-const REACH_BACK = 2.4;
-const REACH_HEIGHT = 0.32;
-const LOOK_AHEAD = 0.55;
-const LOOK_HEIGHT = 0.34;
-const CATCH_UP = 6.2;
+const HEIGHT = 1.5;
+const REACH_BACK = 2.0;
+const REACH_HEIGHT = 0.28;
+const LOOK_AHEAD = 0.45;
+const LOOK_HEIGHT = 0.36;
+const POS_CATCH_UP = 6.2;
+const YAW_ALIGN_RATE = 1.9;
 
 export interface FollowCamera {
   camera: PerspectiveCamera;
   resize(width: number, height: number): void;
-  snap(caterpillar: CaterpillarVisual): void;
+  snap(caterpillar: CaterpillarVisual, gladeRadius: number): void;
   update(
     dt: number,
     time: number,
     phase: GamePhase,
     caterpillar: CaterpillarVisual,
+    speed: number,
     isHiding: boolean,
     pupationStem: Readonly<PupationStem>,
+    gladeRadius: number,
   ): void;
 }
 
 export function createFollowCamera(): FollowCamera {
-  const camera = new PerspectiveCamera(40, 1, 0.08, 85);
+  const camera = new PerspectiveCamera(42, 1, 0.08, 90);
   const desired = new Vector3();
   const look = new Vector3();
   const smoothedLook = new Vector3();
 
+  let cameraYaw = 0;
+  let currentAspect = 1;
+
   function computeFollowTargets(
     caterpillar: CaterpillarVisual,
     isHiding: boolean,
+    gladeRadius: number,
   ) {
-    const yaw = caterpillar.getYaw();
-    const forwardX = Math.sin(yaw);
-    const forwardZ = -Math.cos(yaw);
+    const camForwardX = Math.sin(cameraYaw);
+    const camForwardZ = -Math.cos(cameraYaw);
     const head = caterpillar.position;
 
     const reach = caterpillar.getSideReach();
-    const hideZoom = isHiding ? 0.85 : 1;
-    const back = (BACK + reach * REACH_BACK) * hideZoom;
-    const height = (HEIGHT + reach * REACH_HEIGHT) * (isHiding ? 0.82 : 1);
+    const hideZoom = isHiding ? 0.88 : 1;
+    // Slight pull-back on tall portrait phones so nearby ferns & blooms stay visible.
+    const portraitBoost = currentAspect < 0.75 ? 1.12 : 1;
+    const back = (BACK + reach * REACH_BACK) * hideZoom * portraitBoost;
+    let height = (HEIGHT + reach * REACH_HEIGHT) * (isHiding ? 0.88 : 1);
 
-    desired.set(head.x - forwardX * back, height, head.z - forwardZ * back);
+    let camX = head.x - camForwardX * back;
+    let camZ = head.z - camForwardZ * back;
+
+    // Keep camera inside the clearing so it never clips into perimeter bushes or trees.
+    const maxCamR = Math.max(2, gladeRadius - 0.65);
+    const radial = Math.hypot(camX, camZ);
+    if (radial > maxCamR && radial > 1e-5) {
+      const pullRatio = (radial - maxCamR) / Math.max(1, back);
+      camX = (camX / radial) * maxCamR;
+      camZ = (camZ / radial) * maxCamR;
+      // Lift slightly when backed up against the hedgerow so sightlines stay clear.
+      height += Math.min(1.1, pullRatio * 1.4);
+    }
+
+    desired.set(camX, height, camZ);
     look.set(
-      head.x + forwardX * LOOK_AHEAD,
-      LOOK_HEIGHT,
-      head.z + forwardZ * LOOK_AHEAD,
+      head.x + Math.sin(caterpillar.getYaw()) * LOOK_AHEAD,
+      LOOK_HEIGHT + head.y * 0.4,
+      head.z - Math.cos(caterpillar.getYaw()) * LOOK_AHEAD,
     );
   }
 
   return {
     camera,
     resize(width, height) {
-      const aspect = width / Math.max(1, height);
+      currentAspect = width / Math.max(1, height);
       const maxVertical = (MAX_VERTICAL_FOV * Math.PI) / 180;
       const maxHorizontal = (MAX_HORIZONTAL_FOV * Math.PI) / 180;
       const verticalFromWidth =
-        2 * Math.atan(Math.tan(maxHorizontal / 2) / aspect);
+        2 * Math.atan(Math.tan(maxHorizontal / 2) / currentAspect);
       const vertical = Math.min(maxVertical, verticalFromWidth);
-      camera.aspect = aspect;
+      camera.aspect = currentAspect;
       camera.fov = (vertical * 180) / Math.PI;
       camera.updateProjectionMatrix();
     },
-    snap(caterpillar) {
-      computeFollowTargets(caterpillar, false);
+    snap(caterpillar, gladeRadius) {
+      cameraYaw = caterpillar.getYaw();
+      computeFollowTargets(caterpillar, false, gladeRadius);
       camera.position.copy(desired);
       smoothedLook.copy(look);
       camera.lookAt(smoothedLook);
     },
-    update(dt, time, phase, caterpillar, isHiding, pupationStem) {
+    update(dt, time, phase, caterpillar, speed, isHiding, pupationStem, gladeRadius) {
       if (phase === 'title') {
-        // Gentle macro showcase orbit around the starting patch behind the title card.
         const angle = time * 0.22;
-        desired.set(Math.sin(angle) * 4.8, 1.4, Math.cos(angle) * 4.8);
+        desired.set(Math.sin(angle) * 4.2, 1.45, Math.cos(angle) * 4.2);
         look.set(0, 0.35, -0.8);
       } else if (phase === 'pupating' || phase === 'complete') {
-        // Intimate macro orbit around the stem & newly formed thorn-shaped chrysalis.
         const angle = time * 0.38;
         desired.set(
-          pupationStem.x + Math.sin(angle) * 2.8,
+          pupationStem.x + Math.sin(angle) * 2.75,
           1.45,
-          pupationStem.z + Math.cos(angle) * 2.8,
+          pupationStem.z + Math.cos(angle) * 2.75,
         );
         look.set(pupationStem.x, 1.05, pupationStem.z);
       } else {
-        computeFollowTargets(caterpillar, isHiding);
+        // Gently align cameraYaw behind the caterpillar ONLY when crawling mostly
+        // forward relative to the camera. Pulling down (S) or hard left/right keeps
+        // cameraYaw steady so the player never gets trapped in a steering spin loop!
+        const catYaw = caterpillar.getYaw();
+        const yawDiff = Math.atan2(
+          Math.sin(catYaw - cameraYaw),
+          Math.cos(catYaw - cameraYaw),
+        );
+        const forwardAlignment = Math.cos(yawDiff);
+        if (speed > 0.35 && forwardAlignment > 0.35) {
+          const alignStrength =
+            YAW_ALIGN_RATE * ((forwardAlignment - 0.35) / 0.65);
+          const yawEase = 1 - Math.exp(-alignStrength * dt);
+          cameraYaw += yawDiff * yawEase;
+        }
+        computeFollowTargets(caterpillar, isHiding, gladeRadius);
       }
 
-      const rate = phase === 'pupating' || phase === 'complete' ? 3.2 : CATCH_UP;
+      const rate = phase === 'pupating' || phase === 'complete' ? 3.2 : POS_CATCH_UP;
       const t = 1 - Math.exp(-rate * dt);
       camera.position.lerp(desired, t);
       smoothedLook.lerp(look, t);

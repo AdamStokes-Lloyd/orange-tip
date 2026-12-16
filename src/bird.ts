@@ -1,5 +1,6 @@
-// A low-poly European Robin patrolling the woodland edge, paired with a soft
-// ground shadow and an organic warning ripple when it spots the caterpillar.
+// A low-poly European Robin patrolling the woodland edge, with wing banking on
+// turns, a continuous altitude-scaled ground shadow, and an organic amber ring
+// marking the spotted zone during telegraph.
 
 import {
   CanvasTexture,
@@ -116,12 +117,12 @@ export function createBirdVisual(
     );
   }
 
-  // Sweeping ground shadow beneath the Robin so the player can read danger on the grass.
-  const shadowGeo = new CircleGeometry(1.5, 22);
+  // Continuous ground shadow directly beneath the Robin (polygonOffset avoids z-fighting).
+  const shadowGeo = new CircleGeometry(1.35, 22);
   const shadowMat = createBirdShadowMaterial();
   const shadow = new Mesh(shadowGeo, shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.026;
+  shadow.position.y = 0.006;
   scene.add(shadow);
 
   // Subtle amber warning ring that contracts towards the target during telegraph.
@@ -132,22 +133,24 @@ export function createBirdVisual(
     opacity: 0.65,
     side: DoubleSide,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
   });
   const warningRing = new Mesh(warningGeo, warningMat);
   warningRing.rotation.x = -Math.PI / 2;
-  warningRing.position.y = 0.032;
+  warningRing.position.y = 0.008;
   warningRing.visible = false;
   scene.add(warningRing);
 
   return {
     update(state, time) {
       birdRoot.position.set(state.x, state.y, state.z);
-      // Matches caterpillar convention: yaw 0 faces -Z, +yaw turns clockwise towards +X.
       birdRoot.rotation.y = -state.yaw;
       birdRoot.rotation.x = state.pitch;
+      birdRoot.rotation.z = state.roll;
 
       if (leftWingPivot && rightWingPivot) {
-        const flapAmp = state.state === 'swoop' ? 0.18 : 0.62;
+        const flapAmp = state.state === 'swoop' ? 0.16 : 0.62;
         const flap = Math.sin(state.wingPhase) * flapAmp;
         leftWingPivot.rotation.z = flap;
         rightWingPivot.rotation.z = -flap;
@@ -155,20 +158,20 @@ export function createBirdVisual(
 
       shadow.position.x = state.shadowX;
       shadow.position.z = state.shadowZ;
-      const altitudeFactor = Math.max(0.55, Math.min(1.45, state.y / 5.5));
-      shadow.scale.setScalar(altitudeFactor);
-      shadowMat.opacity = state.state === 'telegraph' || state.state === 'swoop' ? 0.85 : 0.58;
+      // Near ground: crisp shadow matching ~2.4 wingspan; high up: softer, wider penumbra.
+      const heightNorm = Math.max(0, Math.min(1, state.y / 6.5));
+      shadow.scale.setScalar(0.95 + heightNorm * 0.55);
+      shadowMat.opacity = 0.85 - heightNorm * 0.32;
 
       if (state.state === 'telegraph') {
         warningRing.visible = true;
         warningRing.position.x = state.targetX;
         warningRing.position.z = state.targetZ;
-        // Ring narrows as the swoop nears, with a gentle pulse.
         const radius =
-          (2.3 - state.telegraphProgress * 1.15) *
+          (2.4 - state.telegraphProgress * 1.05) *
           (0.95 + Math.sin(time * 12) * 0.05);
-        warningRing.scale.setScalar(Math.max(0.7, radius));
-        warningMat.opacity = 0.35 + state.telegraphProgress * 0.5;
+        warningRing.scale.setScalar(Math.max(0.95, radius));
+        warningMat.opacity = 0.35 + state.telegraphProgress * 0.52;
       } else {
         warningRing.visible = false;
       }
@@ -208,5 +211,7 @@ function createBirdShadowMaterial(): MeshBasicMaterial {
     map: texture,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
   });
 }

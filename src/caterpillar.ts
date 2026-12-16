@@ -1,7 +1,7 @@
 // Renders the Orange-tip caterpillar: blue-green with a pale stripe along each side.
-// The body is a chain of spheres following the path the head has walked, so it bends
-// naturally around curves. Supports instar growth scaling, inchworm crawl waves,
-// munching head-bobs, hiding tuck poses, and optional Blender .glb replacement.
+// The body is a chain of spheres following the path the head has walked, with
+// instar growth scaling, organic pitched inchworm crawl waves, munching head-bobs,
+// hiding tuck poses, smooth pupation bark climbing, and optional Blender .glb swap.
 
 import {
   CanvasTexture,
@@ -24,16 +24,19 @@ const EYE_COLOUR = 0x163028;
 const FOOT_COLOUR = 0x2c7a68;
 
 /** Base distance between the centres of neighbouring body spheres (scaled by instar). */
-const BASE_SEGMENT_GAP = 0.28;
+const BASE_SEGMENT_GAP = 0.27;
 
-/** Head first, then the body, tapering to the tail. */
-const RADII = [0.24, 0.22, 0.25, 0.26, 0.24, 0.2, 0.16, 0.12];
+/** Head first, then the body, tapering to the tail (wider tail avoids crawl-wave gaps). */
+const RADII = [0.24, 0.22, 0.25, 0.26, 0.24, 0.2, 0.17, 0.145];
 
 /** Flatten the spheres a little so they look more like segments than marbles. */
 const SQUASH = 0.86;
 
 /** How far the head moves before we store another point on its path. */
 const TRAIL_STEP = 0.045;
+
+/** Pre-populate initial trail to full L5 length so growing never exhausts trail points. */
+const MAX_INSTAR_SCALE = 1.25;
 
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
@@ -69,7 +72,6 @@ export function createCaterpillarVisual(
     customPivot.add(customModel);
     root.add(customPivot);
   } else {
-    // A little colour in the shadows, so the unlit side stays blue-green rather than black.
     const bodyMaterial = new MeshLambertMaterial({
       color: BODY_COLOUR,
       flatShading: true,
@@ -136,15 +138,16 @@ export function createCaterpillarVisual(
     });
   }
 
-  const shadowGeo = new CircleGeometry(1.05, 20);
+  const shadowGeo = new CircleGeometry(1.0, 20);
   const shadowMat = createShadowMaterial();
   const shadow = new Mesh(shadowGeo, shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.005;
   root.add(shadow);
 
   const trail: Vector3[] = [];
   let headX = 0;
+  let headY = 0;
   let headZ = 0;
   let yaw = 0;
   let sideReach = 0;
@@ -156,21 +159,22 @@ export function createCaterpillarVisual(
   const here = new Vector3();
   const ahead = new Vector3();
 
-  resetTrail(0, 0);
+  resetTrail(0, 0, 0.72);
 
   function resetTrail(x: number, z: number, bodyScale = 0.72) {
     headX = x;
+    headY = 0;
     headZ = z;
     yaw = 0;
     smoothScale = bodyScale;
     hideBlend = 0;
     crawlPhase = 0;
     trail.length = 0;
-    const baseLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
-    const steps = Math.max(8, Math.round(baseLength / TRAIL_STEP));
+    const maxLength = (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE;
+    const steps = Math.max(12, Math.round(maxLength / TRAIL_STEP));
     for (let i = steps; i >= 1; i--) {
       const distance = i * TRAIL_STEP;
-      const bend = Math.sin((distance / baseLength) * Math.PI) * 0.18;
+      const bend = Math.sin((distance / maxLength) * Math.PI) * 0.16;
       trail.push(new Vector3(x + bend, 0, z + distance));
     }
     layout(0, false);
@@ -178,64 +182,84 @@ export function createCaterpillarVisual(
 
   function recordHead(bodyLength: number) {
     let lastX = trail.length > 0 ? trail[trail.length - 1].x : headX;
+    let lastY = trail.length > 0 ? trail[trail.length - 1].y : headY;
     let lastZ = trail.length > 0 ? trail[trail.length - 1].z : headZ;
     let dx = headX - lastX;
+    let dy = headY - lastY;
     let dz = headZ - lastZ;
-    let distance = Math.hypot(dx, dz);
+    let distance = Math.hypot(dx, dy, dz);
 
     while (distance >= TRAIL_STEP) {
       lastX += (dx / distance) * TRAIL_STEP;
+      lastY += (dy / distance) * TRAIL_STEP;
       lastZ += (dz / distance) * TRAIL_STEP;
-      trail.push(new Vector3(lastX, 0, lastZ));
+      trail.push(new Vector3(lastX, lastY, lastZ));
       dx = headX - lastX;
+      dy = headY - lastY;
       dz = headZ - lastZ;
-      distance = Math.hypot(dx, dz);
+      distance = Math.hypot(dx, dy, dz);
     }
 
-    const keep = Math.ceil(bodyLength / TRAIL_STEP) + 12;
+    const keep = Math.ceil((bodyLength * 1.45) / TRAIL_STEP) + 16;
     if (trail.length > keep) trail.splice(0, trail.length - keep);
   }
 
   function pointBehind(distance: number, target: Vector3) {
     let remaining = distance;
     let newerX = headX;
+    let newerY = headY;
     let newerZ = headZ;
 
     for (let i = trail.length - 1; i >= 0; i--) {
       const older = trail[i];
-      const span = Math.hypot(newerX - older.x, newerZ - older.z);
+      const span = Math.hypot(
+        newerX - older.x,
+        newerY - older.y,
+        newerZ - older.z,
+      );
       if (span >= remaining && span > 0) {
         const t = remaining / span;
         target.set(
           newerX + (older.x - newerX) * t,
-          0,
+          newerY + (older.y - newerY) * t,
           newerZ + (older.z - newerZ) * t,
         );
         return;
       }
       remaining -= span;
       newerX = older.x;
+      newerY = older.y;
       newerZ = older.z;
     }
 
-    target.set(newerX, 0, newerZ);
+    target.set(newerX, newerY, newerZ);
+  }
+
+  function waveHeight(index: number): number {
+    if (index <= 0 || index >= segments.length - 1) return 0;
+    return (
+      Math.max(0, Math.sin(crawlPhase - index * 0.85)) *
+      0.048 *
+      smoothScale *
+      (1 - hideBlend)
+    );
   }
 
   function layout(time: number, isMunching: boolean) {
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
-    const squashFactor = 1 - hideBlend * 0.28;
+    const squashFactor = 1 - hideBlend * 0.26;
 
     if (customPivot) {
-      customPivot.position.set(headX, 0, headZ);
+      customPivot.position.set(headX, headY, headZ);
       customPivot.rotation.set(0, -yaw, 0);
       customPivot.scale.set(
         smoothScale,
         smoothScale * squashFactor,
         smoothScale,
       );
-      position.set(headX, 0.22 * smoothScale, headZ);
-      shadow.position.set(headX, 0.02, headZ);
+      position.set(headX, headY + 0.22 * smoothScale, headZ);
+      shadow.position.set(headX, 0.005, headZ);
       shadow.scale.setScalar(smoothScale);
       sideReach = 0;
       return;
@@ -245,31 +269,22 @@ export function createCaterpillarVisual(
       const distance = i * gap;
       pointBehind(distance, here);
 
-      // Gentle inchworm arch rippling back-to-front while crawling.
-      const wave =
-        i > 0 && i < segments.length - 1
-          ? Math.max(0, Math.sin(crawlPhase - i * 0.85)) *
-            0.055 *
-            smoothScale *
-            (1 - hideBlend)
-          : 0;
+      const wave = waveHeight(i);
       const munchBob =
         i === 0 && isMunching
-          ? Math.abs(Math.sin(time * 13)) * 0.065 * smoothScale
+          ? Math.abs(Math.sin(time * 13)) * 0.06 * smoothScale
           : 0;
 
-      const y =
-        RADII[i] * SQUASH * smoothScale * squashFactor -
-        0.014 +
-        wave +
-        munchBob;
+      // Rest belly cleanly above y = 0.006 so ground decals never slice lower flanks.
+      const baseY =
+        here.y + RADII[i] * SQUASH * smoothScale * squashFactor + 0.006;
+      const y = baseY + wave + munchBob;
 
       const segment = segments[i];
       segment.position.set(here.x, y, here.z);
       segment.scale.set(smoothScale, smoothScale * squashFactor, smoothScale);
 
       if (i === 0) {
-        // Three.js rotates +Y counter-clockwise, while +yaw turns clockwise towards +X.
         segment.rotation.set(
           isMunching ? Math.sin(time * 13) * 0.2 : 0,
           -yaw,
@@ -278,7 +293,12 @@ export function createCaterpillarVisual(
         position.set(here.x, y, here.z);
       } else {
         pointBehind(Math.max(0, distance - 0.16 * smoothScale), ahead);
-        ahead.y = y;
+        const aheadWave = waveHeight(Math.max(0, i - 1));
+        ahead.y =
+          ahead.y +
+          RADII[i - 1] * SQUASH * smoothScale * squashFactor +
+          0.006 +
+          aheadWave;
         segment.lookAt(ahead);
       }
     }
@@ -287,6 +307,7 @@ export function createCaterpillarVisual(
     shadow.position.x = here.x;
     shadow.position.z = here.z;
     shadow.scale.setScalar(smoothScale * (1 + hideBlend * 0.12));
+    shadow.visible = headY < 0.35;
 
     const tail = segments[segments.length - 1];
     const dx = tail.position.x - headX;
@@ -301,6 +322,7 @@ export function createCaterpillarVisual(
     resetTrail,
     update(dt, time, state, pupationProgress) {
       headX = state.x;
+      headY = state.y;
       headZ = state.z;
       yaw = state.yaw;
 
@@ -318,11 +340,9 @@ export function createCaterpillarVisual(
       recordHead(bodyLength);
       layout(time, state.isMunching);
 
-      // During pupation, fade out the caterpillar as the chrysalis emerges on the stem.
-      if (pupationProgress > 0.35) {
+      if (pupationProgress > 0.38) {
         root.visible = false;
       } else if (state.graceTimer > 0) {
-        // Brief flash during post-hit invulnerability so the close call reads clearly.
         root.visible = Math.floor(time * 14) % 2 === 0;
       } else {
         root.visible = true;
@@ -347,8 +367,8 @@ function createShadowMaterial(): MeshBasicMaterial {
   if (!ctx) throw new Error('Could not paint the shadow');
 
   const fade = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
-  fade.addColorStop(0, 'rgba(24, 36, 16, 0.55)');
-  fade.addColorStop(0.45, 'rgba(24, 36, 16, 0.22)');
+  fade.addColorStop(0, 'rgba(24, 36, 16, 0.5)');
+  fade.addColorStop(0.45, 'rgba(24, 36, 16, 0.2)');
   fade.addColorStop(1, 'rgba(24, 36, 16, 0)');
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, size, size);
@@ -359,5 +379,7 @@ function createShadowMaterial(): MeshBasicMaterial {
     map: texture,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
   });
 }

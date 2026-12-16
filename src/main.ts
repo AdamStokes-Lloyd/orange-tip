@@ -26,7 +26,7 @@ async function boot() {
   await assets.loadManifest();
 
   const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT);
-  const world = createWorld(WOODLAND_EDGE_HABITAT.gladeRadius);
+  const world = createWorld(sim.layout);
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const bird = createBirdVisual(world.scene, assets);
@@ -65,6 +65,7 @@ async function boot() {
       guideOpen = false;
       input.clearActiveInputs();
       sim.reset();
+      world.rebuildEnvironment(sim.layout);
       flora.dispose();
       flora = createFloraVisuals(world.scene, sim.layout, assets);
       caterpillar.resetTrail(
@@ -73,7 +74,7 @@ async function boot() {
         sim.caterpillar.bodyScale,
       );
       caterpillar.update(0, 0, sim.caterpillar, 0);
-      follow.snap(caterpillar);
+      follow.snap(caterpillar, sim.layout.gladeRadius);
       syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
@@ -114,7 +115,7 @@ async function boot() {
   window.visualViewport?.addEventListener('resize', resize);
 
   caterpillar.update(0, 0, sim.caterpillar, 0);
-  follow.snap(caterpillar);
+  follow.snap(caterpillar, sim.layout.gladeRadius);
   syncInputOverlayState();
   hud.sync(sim);
 
@@ -173,6 +174,13 @@ async function boot() {
         case 'pupation_complete':
           audio.playPupationComplete();
           break;
+        case 'open_hide_hint':
+          hud.showToast(
+            'No cover here! Crawl beneath a fern or fallen oak leaf, then hold Hide.',
+            'warn',
+          );
+          break;
+        case 'collision':
         case 'game_over':
         case 'plant_finished':
         case 'bird_swoop':
@@ -218,8 +226,10 @@ async function boot() {
         elapsed,
         sim.phase,
         caterpillar,
+        sim.caterpillar.speed,
         sim.caterpillar.isHiding,
         sim.pupationStem,
+        sim.layout.gladeRadius,
       );
       hud.sync(sim);
     }

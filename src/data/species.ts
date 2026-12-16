@@ -16,6 +16,8 @@ export interface PlantSpecies {
   nutrition: number;
   /** How many bites a single plant cluster can supply before it is stripped. */
   bites: number;
+  /** Solid core stalk radius the caterpillar slides around while feeding. */
+  stalkRadius: number;
   /** Reserved for future species like the Cinnabar moth feeding on ragwort. */
   toxinGain: number;
   /** Short naturalist hint shown in the Field Guide and on discovery. */
@@ -28,13 +30,15 @@ export interface PredatorSpecies {
   scientificName: string;
   modelKey: string;
   patrolSpeed: number;
+  /** Slow precession rate (rad/s) so the patrol sweeps the entire clearing. */
+  patrolPrecession: number;
   patrolAltitude: number;
   spotRadius: number;
   /** Seconds of warning shadow and chirp before the dive begins. */
   telegraphDuration: number;
   swoopDuration: number;
   strikeRadius: number;
-  /** Rest period after a swoop or dodge before the bird can spot again. */
+  /** Rest period in patrol after a swoop or dodge before spotting again. */
   cooldown: number;
 }
 
@@ -46,8 +50,10 @@ export interface SpeciesConfig {
   chrysalisModelKey: string;
   /** World units per second at full stick push. */
   maxSpeed: number;
-  /** Radians per second when turning. */
+  /** Radians per second when turning normally. */
   turnSpeed: number;
+  /** Base physical collision radius at bodyScale = 1. */
+  baseBodyRadius: number;
   /** Growth percentages (0-100) where instars L1..L5 begin. */
   instarThresholds: readonly [number, number, number, number, number];
   /** Visual body scale multiplier for instars L1..L5. */
@@ -78,8 +84,9 @@ export const CUCKOOFLOWER: PlantSpecies = {
   scientificName: 'Cardamine pratensis',
   modelKey: 'plant.cuckooflower',
   isHost: true,
-  nutrition: 14,
+  nutrition: 10,
   bites: 3,
+  stalkRadius: 0.2,
   toxinGain: 0,
   fieldNote:
     'Cuckooflower — pale lilac four-petalled blooms and tender seedpods, a favourite of Orange-tip larvae.',
@@ -91,8 +98,9 @@ export const GARLIC_MUSTARD: PlantSpecies = {
   scientificName: 'Alliaria petiolata',
   modelKey: 'plant.garlic_mustard',
   isHost: true,
-  nutrition: 12,
+  nutrition: 9,
   bites: 3,
+  stalkRadius: 0.22,
   toxinGain: 0,
   fieldNote:
     'Garlic Mustard — crisp white cross-shaped flowers and heart-shaped leaves along shady woodland edges.',
@@ -106,6 +114,7 @@ export const MEADOW_BUTTERCUP: PlantSpecies = {
   isHost: false,
   nutrition: 0,
   bites: 0,
+  stalkRadius: 0.18,
   toxinGain: 0,
   fieldNote:
     'Meadow Buttercup — not a host plant! Look for pale lilac Cuckooflower or white Garlic Mustard.',
@@ -116,13 +125,14 @@ export const EUROPEAN_ROBIN: PredatorSpecies = {
   commonName: 'European Robin',
   scientificName: 'Erithacus rubecula',
   modelKey: 'bird.robin',
-  patrolSpeed: 0.34,
+  patrolSpeed: 0.48,
+  patrolPrecession: 0.17,
   patrolAltitude: 6.4,
-  spotRadius: 3.5,
-  telegraphDuration: 2.1,
+  spotRadius: 3.6,
+  telegraphDuration: 2.65,
   swoopDuration: 0.85,
-  strikeRadius: 1.15,
-  cooldown: 4.8,
+  strikeRadius: 1.38,
+  cooldown: 4.0,
 };
 
 export const ORANGE_TIP_SPECIES: SpeciesConfig = {
@@ -131,8 +141,9 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
   scientificName: 'Anthocharis cardamines',
   caterpillarModelKey: 'caterpillar.orange_tip',
   chrysalisModelKey: 'chrysalis.orange_tip',
-  maxSpeed: 1.85,
-  turnSpeed: 3.1,
+  maxSpeed: 1.9,
+  turnSpeed: 4.8,
+  baseBodyRadius: 0.24,
   instarThresholds: [0, 18, 38, 62, 84],
   instarScales: [0.72, 0.84, 0.96, 1.08, 1.2],
   maxVitality: 3,
@@ -156,8 +167,8 @@ export const WOODLAND_EDGE_HABITAT: HabitatConfig = {
   gladeRadius: 16,
   hostPlantCount: 14,
   distractorCount: 8,
-  shelterCount: 10,
-  pupationStemDistance: 10.8,
+  shelterCount: 12,
+  pupationStemDistance: 10.6,
 };
 
 export function findPlantSpecies(

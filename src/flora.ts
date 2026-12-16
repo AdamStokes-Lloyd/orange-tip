@@ -1,6 +1,7 @@
 // Builds the woodland-edge plants, broadleaf shelters, and the pupation stem.
-// Every species can be swapped with a Blender .glb via AssetManager while
-// defaulting to botanically recognisable low-poly meshes.
+// Shelter arches sit comfortably above L5 caterpillar height so nothing clips,
+// dappled shade discs stay stationary on the moss, and every species supports
+// drop-in Blender .glb swaps via AssetManager.
 
 import {
   CanvasTexture,
@@ -43,7 +44,6 @@ interface PlantVisualEntry {
   root: Group;
   edibleParts: Group[];
   swayPhase: number;
-  baseScale: number;
   lastBites: number;
 }
 
@@ -55,12 +55,25 @@ export function createFloraVisuals(
   const container = new Group();
   scene.add(container);
 
-  // Shared geometries & materials keep draw setup light for phones.
+  // Shared geometries & materials keep draw setup light and prevent restart leaks.
   const stemGeo = new CylinderGeometry(0.025, 0.038, 1, 5);
   const petalGeo = new SphereGeometry(0.11, 5, 4);
   const leafGeo = new SphereGeometry(0.22, 6, 4);
   const podGeo = new CylinderGeometry(0.012, 0.016, 0.34, 4);
   const centreGeo = new SphereGeometry(0.055, 5, 4);
+  const shadeGeo = new CircleGeometry(1, 20);
+  const fernCrownGeo = new CylinderGeometry(0.12, 0.16, 0.72, 6);
+  const fernFrondGeo = new ConeGeometry(0.42, 1.95, 4);
+  const oakCanopyGeo = new SphereGeometry(
+    1,
+    10,
+    6,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI * 0.34,
+  );
+  const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 0.92, 6);
 
   const stemMat = new MeshLambertMaterial({ color: 0x4c8a36, flatShading: true });
   const darkLeafMat = new MeshLambertMaterial({ color: 0x3b742c, flatShading: true });
@@ -84,23 +97,13 @@ export function createFloraVisuals(
   });
   const stamenMat = new MeshLambertMaterial({ color: 0xebd36a, flatShading: true });
   const fernMat = new MeshLambertMaterial({ color: 0x3e7d34, flatShading: true });
+  const fernCrownMat = new MeshLambertMaterial({ color: 0x4e462d, flatShading: true });
   const oakLeafMat = new MeshLambertMaterial({
-    color: 0x9b6636,
+    color: 0x9e6938,
     flatShading: true,
     side: DoubleSide,
   });
   const woodyStemMat = new MeshLambertMaterial({ color: 0x6f5737, flatShading: true });
-  const shadeGeo = new CircleGeometry(1, 20);
-  const fernFrondGeo = new ConeGeometry(0.46, 1.85, 4);
-  const oakCanopyGeo = new SphereGeometry(
-    1,
-    8,
-    5,
-    0,
-    Math.PI * 2,
-    0,
-    Math.PI * 0.48,
-  );
 
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
@@ -162,40 +165,41 @@ export function createFloraVisuals(
       root,
       edibleParts,
       swayPhase: i * 1.17,
-      baseScale: 1,
       lastBites: plant.bitesRemaining,
     });
   }
 
-  // Shelters (ferns & curled fallen oak leaves) with dappled shade discs on the grass.
-  const shelterCanopies: { group: Group; phase: number }[] = [];
+  // Shelters: stationary shade disc on the moss + high-clearance swaying foliage canopy.
+  const shelterSwayGroups: { canopy: Group; phase: number }[] = [];
   for (let i = 0; i < layout.shelters.length; i++) {
     const shelter = layout.shelters[i];
-    const group = new Group();
-    group.position.set(shelter.x, 0, shelter.z);
-    group.rotation.y = shelter.rotation;
+    const anchor = new Group();
+    anchor.position.set(shelter.x, 0, shelter.z);
+    anchor.rotation.y = shelter.rotation;
 
+    // Stationary dappled shade disc (never sways underground).
     const shade = new Mesh(shadeGeo, shadeMat);
     shade.scale.setScalar(shelter.coverRadius * 0.96);
     shade.rotation.x = -Math.PI / 2;
-    shade.position.y = 0.018;
-    group.add(shade);
+    shade.position.y = 0.004;
+    anchor.add(shade);
 
+    const canopy = new Group();
     const modelKey = `shelter.${shelter.kind}`;
     const custom = assets.instantiate(modelKey);
     if (custom) {
-      group.add(custom);
+      canopy.add(custom);
     } else if (shelter.kind === 'fern') {
-      buildFernShelter(group, shelter, fernFrondGeo, fernMat);
+      buildFernShelter(canopy, shelter, fernCrownGeo, fernFrondGeo, fernCrownMat, fernMat);
     } else {
-      buildOakLeafShelter(group, shelter, oakCanopyGeo, oakLeafMat);
+      buildOakLeafShelter(canopy, shelter, oakCanopyGeo, oakTwigGeo, oakLeafMat, woodyStemMat);
     }
+    anchor.add(canopy);
 
-    container.add(group);
-    shelterCanopies.push({ group, phase: i * 0.9 });
+    container.add(anchor);
+    shelterSwayGroups.push({ canopy, phase: i * 0.9 });
   }
 
-  // Pupation stem + sunlit beacon + emerging thorn-shaped Orange-tip chrysalis.
   const stemVisual = buildPupationStem(
     layout.pupationStem,
     woodyStemMat,
@@ -212,7 +216,7 @@ export function createFloraVisuals(
         if (!state) continue;
 
         const isBeingMunched = munchTargetId === entry.id;
-        const swayAmp = isBeingMunched ? 0.08 : 0.028;
+        const swayAmp = isBeingMunched ? 0.08 : 0.026;
         const swayFreq = isBeingMunched ? 11 : 1.5;
         entry.root.rotation.z =
           Math.sin(time * swayFreq + entry.swayPhase) * swayAmp;
@@ -224,7 +228,6 @@ export function createFloraVisuals(
               entry.edibleParts[p].visible = p < state.bitesRemaining;
             }
           } else {
-            // Custom .glb fallback visual feedback: gently shrink as eaten.
             const ratio =
               state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
             entry.root.scale.setScalar(0.45 + ratio * 0.55);
@@ -232,12 +235,11 @@ export function createFloraVisuals(
         }
       }
 
-      for (const shelter of shelterCanopies) {
-        shelter.group.rotation.z =
-          Math.sin(time * 1.15 + shelter.phase) * 0.016;
+      for (const item of shelterSwayGroups) {
+        item.canopy.rotation.z =
+          Math.sin(time * 1.15 + item.phase) * 0.015;
       }
 
-      // Beacon pulses gently once the caterpillar is mature (L5, 100% growth).
       stemVisual.beaconRing.visible = pupationReady && pupationProgress === 0;
       stemVisual.beaconGlow.visible = pupationReady && pupationProgress === 0;
       if (stemVisual.beaconRing.visible) {
@@ -246,11 +248,10 @@ export function createFloraVisuals(
         stemVisual.beaconGlow.position.y = 1.9 + Math.sin(time * 2.6) * 0.14;
       }
 
-      // Reveal and grow the thorn-shaped chrysalis during metamorphosis.
-      if (pupationProgress > 0) {
+      if (pupationProgress > 0.3) {
         stemVisual.chrysalis.visible = true;
-        const s = Math.min(1, 0.2 + pupationProgress * 0.85);
-        stemVisual.chrysalis.scale.setScalar(s);
+        const reveal = Math.min(1, (pupationProgress - 0.3) / 0.7);
+        stemVisual.chrysalis.scale.setScalar(0.2 + reveal * 0.8);
       } else {
         stemVisual.chrysalis.visible = false;
       }
@@ -263,8 +264,10 @@ export function createFloraVisuals(
       podGeo.dispose();
       centreGeo.dispose();
       shadeGeo.dispose();
+      fernCrownGeo.dispose();
       fernFrondGeo.dispose();
       oakCanopyGeo.dispose();
+      oakTwigGeo.dispose();
       stemMat.dispose();
       darkLeafMat.dispose();
       lilacPetalMat.dispose();
@@ -272,6 +275,7 @@ export function createFloraVisuals(
       yellowPetalMat.dispose();
       stamenMat.dispose();
       fernMat.dispose();
+      fernCrownMat.dispose();
       oakLeafMat.dispose();
       woodyStemMat.dispose();
       shadeMat.map?.dispose();
@@ -293,21 +297,19 @@ function buildCuckooflower(
   petalMat: MeshLambertMaterial,
   stamenMat: MeshLambertMaterial,
 ) {
-  // Basal rosette leaves hugging the moss.
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
     const leaf = new Mesh(leafGeo, stemMat);
     leaf.scale.set(0.85, 0.22, 1.35);
-    leaf.position.set(Math.cos(angle) * 0.26, 0.06, Math.sin(angle) * 0.26);
+    leaf.position.set(Math.cos(angle) * 0.24, 0.06, Math.sin(angle) * 0.24);
     leaf.rotation.y = -angle;
     root.add(leaf);
   }
 
-  // Three slender stems with 4-petalled pale lilac blooms & tender seedpods (1 per bite).
   const stalks = [
     { x: 0, z: 0, h: 1.55, leanX: 0.05, leanZ: -0.04 },
-    { x: -0.24, z: 0.14, h: 1.25, leanX: -0.1, leanZ: 0.06 },
-    { x: 0.22, z: -0.12, h: 1.35, leanX: 0.08, leanZ: -0.08 },
+    { x: -0.14, z: 0.1, h: 1.25, leanX: -0.09, leanZ: 0.05 },
+    { x: 0.14, z: -0.09, h: 1.35, leanX: 0.07, leanZ: -0.07 },
   ];
 
   for (const s of stalks) {
@@ -320,7 +322,6 @@ function buildCuckooflower(
     const head = new Group();
     head.position.set(s.x + s.leanX * s.h * 0.4, s.h, s.z + s.leanZ * s.h * 0.4);
 
-    // Classic crucifer 4-petal cross flower.
     for (let p = 0; p < 4; p++) {
       const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
       const petal = new Mesh(petalGeo, petalMat);
@@ -334,7 +335,6 @@ function buildCuckooflower(
     centre.position.y = 0.05;
     head.add(centre);
 
-    // Tender upright green seedpod (siliqua) alongside the bloom.
     const pod = new Mesh(podGeo, stemMat);
     pod.position.set(0.08, -0.14, 0.04);
     pod.rotation.z = -0.35;
@@ -357,11 +357,10 @@ function buildGarlicMustard(
   whitePetalMat: MeshLambertMaterial,
   stamenMat: MeshLambertMaterial,
 ) {
-  // Heart-shaped broad leaves stepped up the main stalks.
   const stalks = [
     { x: 0, z: 0, h: 1.75 },
-    { x: -0.25, z: -0.16, h: 1.38 },
-    { x: 0.26, z: 0.16, h: 1.48 },
+    { x: -0.15, z: -0.12, h: 1.38 },
+    { x: 0.16, z: 0.12, h: 1.48 },
   ];
 
   for (let idx = 0; idx < stalks.length; idx++) {
@@ -371,21 +370,19 @@ function buildGarlicMustard(
     stalk.position.set(s.x, s.h * 0.5, s.z);
     root.add(stalk);
 
-    // Permanent lower heart-shaped leaves.
     for (let l = 0; l < 2; l++) {
       const a = idx * 2.1 + l * Math.PI;
       const leaf = new Mesh(leafGeo, leafMat);
       leaf.scale.set(1.3, 0.25, 1.45);
       leaf.position.set(
-        s.x + Math.cos(a) * 0.26,
-        0.3 + l * 0.34,
-        s.z + Math.sin(a) * 0.26,
+        s.x + Math.cos(a) * 0.24,
+        0.34 + l * 0.36,
+        s.z + Math.sin(a) * 0.24,
       );
       leaf.rotation.set(0.25, -a, 0);
       root.add(leaf);
     }
 
-    // Edible upper white cross-shaped flower cluster + upper tender leaf & pods.
     const cluster = new Group();
     cluster.position.set(s.x, s.h, s.z);
 
@@ -431,13 +428,13 @@ function buildButtercup(
     const a = (i / 4) * Math.PI * 2;
     const leaf = new Mesh(leafGeo, leafMat);
     leaf.scale.set(0.95, 0.22, 1.1);
-    leaf.position.set(Math.cos(a) * 0.24, 0.06, Math.sin(a) * 0.24);
+    leaf.position.set(Math.cos(a) * 0.22, 0.06, Math.sin(a) * 0.22);
     root.add(leaf);
   }
 
   const blooms = [
     { x: 0, z: 0, h: 1.15 },
-    { x: 0.22, z: -0.14, h: 0.96 },
+    { x: 0.15, z: -0.1, h: 0.96 },
   ];
   for (const b of blooms) {
     const stalk = new Mesh(stemGeo, leafMat);
@@ -465,20 +462,28 @@ function buildButtercup(
 function buildFernShelter(
   group: Group,
   shelter: ShelterInstance,
+  crownGeo: CylinderGeometry,
   frondGeo: ConeGeometry,
+  crownMat: MeshLambertMaterial,
   fernMat: MeshLambertMaterial,
 ) {
+  // Grounded mossy fern crown matching the solid collider (r = 0.16).
+  const crown = new Mesh(crownGeo, crownMat);
+  crown.position.y = 0.36;
+  group.add(crown);
+
+  // Six arching fronds rising from the top of the crown (y >= 0.72) so even a
+  // full-size L5 caterpillar (top y = 0.59) crawls cleanly underneath with no clipping.
   const count = 6;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
     const frondPivot = new Group();
     frondPivot.rotation.y = angle;
 
-    // Arch outward high enough for the caterpillar to crawl comfortably underneath.
     const frond = new Mesh(frondGeo, fernMat);
-    frond.scale.set(1, 1, 0.18);
-    frond.position.set(0, 0.82, -shelter.coverRadius * 0.55);
-    frond.rotation.x = -Math.PI * 0.36;
+    frond.scale.set(1, 1, 0.16);
+    frond.position.set(0, 1.04, -shelter.coverRadius * 0.52);
+    frond.rotation.x = -Math.PI * 0.41;
     frondPivot.add(frond);
 
     group.add(frondPivot);
@@ -489,13 +494,25 @@ function buildOakLeafShelter(
   group: Group,
   shelter: ShelterInstance,
   canopyGeo: SphereGeometry,
+  twigGeo: CylinderGeometry,
   oakLeafMat: MeshLambertMaterial,
+  woodyMat: MeshLambertMaterial,
 ) {
-  // Large curled fallen woodland oak leaf creating a rustic miniature canopy.
-  const radius = shelter.coverRadius * 0.82;
+  // Propped woody twig anchor at the rear edge (matches shelter.solidX/Z).
+  const propOffset = shelter.coverRadius * 0.72;
+  const twig = new Mesh(twigGeo, woodyMat);
+  twig.position.set(0, 0.46, propOffset);
+  twig.rotation.x = -0.18;
+  group.add(twig);
+
+  // High-arched curled fallen oak leaf canopy: rim sits at y >= 0.74, giving generous
+  // vertical clearance for L1..L5 caterpillars AND unobstructed sightlines underneath.
+  const radius = shelter.coverRadius * 0.95;
   const canopy = new Mesh(canopyGeo, oakLeafMat);
-  canopy.scale.set(radius * 1.15, radius * 0.72, radius * 1.32);
-  canopy.position.set(0, 0.14, 0);
+  canopy.scale.set(radius * 1.15, radius * 0.75, radius * 1.24);
+  canopy.position.set(0, 0.18, 0);
+  // Tilt slightly down towards the rear prop twig so it looks like a natural lean-to.
+  canopy.rotation.x = 0.08;
   group.add(canopy);
 }
 
@@ -508,10 +525,10 @@ function buildPupationStem(
   const root = new Group();
   root.position.set(stem.x, 0, stem.z);
 
-  const mainGeo = new CylinderGeometry(0.065, 0.105, 2.7, 7);
+  const mainGeo = new CylinderGeometry(0.07, 0.115, 2.7, 7);
   const mainStem = new Mesh(mainGeo, woodyMat);
   mainStem.position.y = 1.35;
-  mainStem.rotation.z = 0.08;
+  mainStem.rotation.z = 0.06;
   root.add(mainStem);
 
   const twigGeo = new CylinderGeometry(0.03, 0.05, 0.85, 5);
@@ -526,18 +543,19 @@ function buildPupationStem(
   leaf.position.set(-0.52, 1.85, 0.05);
   root.add(leaf);
 
-  // Warm golden-amber beacon shown only when the caterpillar reaches 100% growth.
-  const ringGeo = new RingGeometry(0.95, 1.25, 28);
+  const ringGeo = new RingGeometry(1.0, 1.3, 28);
   const ringMat = new MeshBasicMaterial({
     color: 0xffdf7a,
     transparent: true,
     opacity: 0.65,
     side: DoubleSide,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
   });
   const beaconRing = new Mesh(ringGeo, ringMat);
   beaconRing.rotation.x = -Math.PI / 2;
-  beaconRing.position.y = 0.03;
+  beaconRing.position.y = 0.007;
   beaconRing.visible = false;
   root.add(beaconRing);
 
@@ -552,10 +570,11 @@ function buildPupationStem(
   beaconGlow.visible = false;
   root.add(beaconGlow);
 
-  // Orange-tip chrysalis: distinctive pointed thorn silhouette attached to the stem.
+  // Orange-tip chrysalis resting tangentially against the outside of the bark
+  // (no wood embedding) with a pale silk girdle.
   const chrysalis = new Group();
-  chrysalis.position.set(0.08, 1.05, 0.06);
-  chrysalis.rotation.z = -0.32;
+  chrysalis.position.set(0.23, 1.05, 0.04);
+  chrysalis.rotation.z = -0.26;
   chrysalis.visible = false;
 
   const customChrysalis = assets.instantiate('chrysalis.orange_tip');
@@ -574,18 +593,18 @@ function buildPupationStem(
       emissiveIntensity: 0.25,
       flatShading: true,
     });
-    chrysalisGeoA = new ConeGeometry(0.14, 0.56, 6);
+    chrysalisGeoA = new ConeGeometry(0.13, 0.56, 6);
     const upperSpire = new Mesh(chrysalisGeoA, chrysalisMat);
     upperSpire.position.y = 0.26;
     chrysalis.add(upperSpire);
 
-    chrysalisGeoB = new ConeGeometry(0.14, 0.34, 6);
+    chrysalisGeoB = new ConeGeometry(0.13, 0.34, 6);
     const lowerTail = new Mesh(chrysalisGeoB, chrysalisMat);
     lowerTail.rotation.x = Math.PI;
     lowerTail.position.y = -0.17;
     chrysalis.add(lowerTail);
 
-    silkGeo = new RingGeometry(0.13, 0.155, 12);
+    silkGeo = new RingGeometry(0.125, 0.15, 12);
     silkMat = new MeshBasicMaterial({
       color: 0xfff8e6,
       side: DoubleSide,
@@ -640,5 +659,7 @@ function createDappledShadeMaterial(): MeshBasicMaterial {
     map: texture,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
   });
 }

@@ -1,5 +1,7 @@
 // The spring woodland-edge clearing: mottled grass, warm dappled light,
-// instanced grass blades, woodland trees framing the edge, and sunlit pollen motes.
+// layout-aware instanced grass blades (never poking through oak leaves or
+// flower rosettes), perimeter bushes aligned with solid colliders, woodland
+// trees safely outside the flight corridor, and sunlit pollen motes.
 
 import {
   AmbientLight,
@@ -26,7 +28,7 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three';
-import { mulberry32 } from './game/worldLayout';
+import { mulberry32, type WorldLayout } from './game/worldLayout';
 
 /** How big one copy of the grass picture is, in world units. */
 const TILE_SIZE = 4;
@@ -35,16 +37,17 @@ const HAZE = new Color(0xe4cba6);
 
 export interface World {
   scene: Scene;
+  /** Rebuilds layout-dependent grass exclusion & perimeter bushes on restart. */
+  rebuildEnvironment(layout: WorldLayout): void;
   /** Gently drifts pollen motes each frame. */
   update(dt: number, time: number): void;
   dispose(): void;
 }
 
-export function createWorld(gladeRadius: number): World {
+export function createWorld(initialLayout: WorldLayout): World {
   const scene = new Scene();
   scene.background = HAZE;
-  // Soft golden spring haze — keeps nearby macro details crisp while blurring the woods.
-  scene.fog = new FogExp2(HAZE, 0.028);
+  scene.fog = new FogExp2(HAZE, 0.026);
 
   scene.add(new AmbientLight(0xfff3e6, 0.42));
   scene.add(new HemisphereLight(0xffe9c6, 0x4b7931, 0.68));
@@ -60,12 +63,20 @@ export function createWorld(gladeRadius: number): World {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const grassVisual = buildInstancedGrass(scene, gladeRadius);
-  const woodsVisual = buildWoodlandEdge(scene, gladeRadius);
-  const pollenVisual = buildPollenMotes(scene, gladeRadius);
+  const treesVisual = buildWoodlandTrees(scene, initialLayout.gladeRadius);
+  const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
+
+  let grassVisual = buildInstancedGrass(scene, initialLayout);
+  let bushesVisual = buildPerimeterBushes(scene, initialLayout);
 
   return {
     scene,
+    rebuildEnvironment(layout) {
+      grassVisual.dispose();
+      bushesVisual.dispose();
+      grassVisual = buildInstancedGrass(scene, layout);
+      bushesVisual = buildPerimeterBushes(scene, layout);
+    },
     update(dt, time) {
       pollenVisual.update(dt, time);
     },
@@ -75,43 +86,77 @@ export function createWorld(gladeRadius: number): World {
       groundMat.dispose();
       groundTexture.dispose();
       grassVisual.dispose();
-      woodsVisual.dispose();
+      bushesVisual.dispose();
+      treesVisual.dispose();
       pollenVisual.dispose();
     },
   };
 }
 
-function buildInstancedGrass(scene: Scene, gladeRadius: number) {
-  const count = 900;
-  const bladeGeo = new ConeGeometry(0.055, 0.42, 3);
-  bladeGeo.translate(0, 0.21, 0);
+function buildInstancedGrass(scene: Scene, layout: WorldLayout) {
+  const targetCount = 850;
+  const bladeGeo = new ConeGeometry(0.052, 0.4, 3);
+  bladeGeo.translate(0, 0.2, 0);
   const bladeMat = new MeshLambertMaterial({
     color: 0xffffff,
     flatShading: true,
   });
 
-  const mesh = new InstancedMesh(bladeGeo, bladeMat, count);
   const dummy = new Object3D();
   const colour = new Color();
-  const rand = mulberry32(913);
-
+  const rand = mulberry32(layout.seed ^ 0x913);
   const palette = [0x5e9c3b, 0x71b346, 0x4b8530, 0x89be52];
-  for (let i = 0; i < count; i++) {
+
+  const matrices: Matrix4[] = [];
+  const colours: number[] = [];
+
+  for (let attempt = 0; attempt < targetCount * 3 && matrices.length < targetCount; attempt++) {
     const angle = rand() * Math.PI * 2;
-    const r = Math.sqrt(rand()) * (gladeRadius + 3.5);
-    dummy.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+    const r = Math.sqrt(rand()) * (layout.gladeRadius + 2.8);
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+
+    // Exclude grass inside spawn patch, shelters, plant rosettes, and the pupation stem.
+    if (Math.hypot(x, z) < 0.85) continue;
+    if (Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.95) {
+      continue;
+    }
+
+    let blocked = false;
+    for (const shelter of layout.shelters) {
+      if (Math.hypot(x - shelter.x, z - shelter.z) < shelter.coverRadius * 0.96) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+
+    for (const plant of layout.plants) {
+      if (Math.hypot(x - plant.x, z - plant.z) < 0.65) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+
+    dummy.position.set(x, 0, z);
     dummy.rotation.set(
-      (rand() - 0.5) * 0.42,
+      (rand() - 0.5) * 0.4,
       rand() * Math.PI * 2,
-      (rand() - 0.5) * 0.42,
+      (rand() - 0.5) * 0.4,
     );
-    const scaleY = 0.65 + rand() * 0.95;
-    const scaleXZ = 0.75 + rand() * 0.65;
+    const scaleY = 0.6 + rand() * 0.85;
+    const scaleXZ = 0.72 + rand() * 0.6;
     dummy.scale.set(scaleXZ, scaleY, scaleXZ);
     dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
+    matrices.push(dummy.matrix.clone());
+    colours.push(palette[Math.floor(rand() * palette.length)]);
+  }
 
-    colour.setHex(palette[Math.floor(rand() * palette.length)]);
+  const mesh = new InstancedMesh(bladeGeo, bladeMat, matrices.length);
+  for (let i = 0; i < matrices.length; i++) {
+    mesh.setMatrixAt(i, matrices[i]);
+    colour.setHex(colours[i]);
     mesh.setColorAt(i, colour);
   }
   mesh.instanceMatrix.needsUpdate = true;
@@ -127,30 +172,53 @@ function buildInstancedGrass(scene: Scene, gladeRadius: number) {
   };
 }
 
-function buildWoodlandEdge(scene: Scene, gladeRadius: number) {
+function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
+  const bushGeo = new DodecahedronGeometry(1.15, 0);
+  const bushMat = new MeshLambertMaterial({ color: 0x3b6e2c, flatShading: true });
+  const bushes = new InstancedMesh(bushGeo, bushMat, layout.bushes.length);
+  const dummy = new Object3D();
+
+  for (let i = 0; i < layout.bushes.length; i++) {
+    const b = layout.bushes[i];
+    dummy.position.set(b.x, 0.45, b.z);
+    dummy.rotation.set(0, b.rotation, 0);
+    dummy.scale.set(b.scaleXZ, b.scaleY, b.scaleXZ);
+    dummy.updateMatrix();
+    bushes.setMatrixAt(i, dummy.matrix);
+  }
+  bushes.instanceMatrix.needsUpdate = true;
+  scene.add(bushes);
+
+  return {
+    dispose() {
+      scene.remove(bushes);
+      bushGeo.dispose();
+      bushMat.dispose();
+    },
+  };
+}
+
+function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   const rand = mulberry32(303);
-  const trunkGeo = new CylinderGeometry(0.32, 0.52, 9.5, 7);
-  trunkGeo.translate(0, 4.75, 0);
+  const trunkGeo = new CylinderGeometry(0.32, 0.52, 10, 7);
+  trunkGeo.translate(0, 5, 0);
   const trunkMat = new MeshLambertMaterial({ color: 0x6b4f39, flatShading: true });
 
   const canopyGeo = new DodecahedronGeometry(2.5, 0);
   const canopyMat = new MeshLambertMaterial({ color: 0x467a32, flatShading: true });
 
-  const bushGeo = new DodecahedronGeometry(1.15, 0);
-  const bushMat = new MeshLambertMaterial({ color: 0x3b6e2c, flatShading: true });
-
   const treeCount = 28;
   const trunks = new InstancedMesh(trunkGeo, trunkMat, treeCount);
   const canopies = new InstancedMesh(canopyGeo, canopyMat, treeCount);
   const dummy = new Object3D();
-  const matrix = new Matrix4();
 
   for (let i = 0; i < treeCount; i++) {
     const angle = (i / treeCount) * Math.PI * 2 + (rand() - 0.5) * 0.16;
-    const r = gladeRadius + 2.4 + rand() * 7.5;
+    // Place trees safely beyond the glade so canopies never overhang the Robin's swoops.
+    const r = gladeRadius + 5.0 + rand() * 6.5;
     const x = Math.cos(angle) * r;
     const z = Math.sin(angle) * r;
-    const hScale = 0.85 + rand() * 0.65;
+    const hScale = 0.85 + rand() * 0.6;
 
     dummy.position.set(x, 0, z);
     dummy.rotation.set(
@@ -158,15 +226,15 @@ function buildWoodlandEdge(scene: Scene, gladeRadius: number) {
       rand() * Math.PI * 2,
       (rand() - 0.5) * 0.08,
     );
-    dummy.scale.set(0.8 + rand() * 0.55, hScale, 0.8 + rand() * 0.55);
+    dummy.scale.set(0.8 + rand() * 0.5, hScale, 0.8 + rand() * 0.5);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(x, 7.6 * hScale, z);
+    dummy.position.set(x, 8.2 * hScale, z);
     dummy.scale.set(
-      1.1 + rand() * 0.65,
-      0.85 + rand() * 0.45,
-      1.1 + rand() * 0.65,
+      1.1 + rand() * 0.55,
+      0.85 + rand() * 0.4,
+      1.1 + rand() * 0.55,
     );
     dummy.updateMatrix();
     canopies.setMatrixAt(i, dummy.matrix);
@@ -176,37 +244,14 @@ function buildWoodlandEdge(scene: Scene, gladeRadius: number) {
   scene.add(trunks);
   scene.add(canopies);
 
-  // Soft hedgerow & mossy shrubs hugging the perimeter of the clearing.
-  const bushCount = 46;
-  const bushes = new InstancedMesh(bushGeo, bushMat, bushCount);
-  for (let i = 0; i < bushCount; i++) {
-    const angle = (i / bushCount) * Math.PI * 2 + (rand() - 0.5) * 0.1;
-    const r = gladeRadius + 0.9 + rand() * 2.2;
-    dummy.position.set(Math.cos(angle) * r, 0.45, Math.sin(angle) * r);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.set(
-      0.95 + rand() * 0.7,
-      0.6 + rand() * 0.5,
-      0.95 + rand() * 0.7,
-    );
-    dummy.updateMatrix();
-    matrix.copy(dummy.matrix);
-    bushes.setMatrixAt(i, matrix);
-  }
-  bushes.instanceMatrix.needsUpdate = true;
-  scene.add(bushes);
-
   return {
     dispose() {
       scene.remove(trunks);
       scene.remove(canopies);
-      scene.remove(bushes);
       trunkGeo.dispose();
       trunkMat.dispose();
       canopyGeo.dispose();
       canopyMat.dispose();
-      bushGeo.dispose();
-      bushMat.dispose();
     },
   };
 }
@@ -296,7 +341,6 @@ function paintGrass(seed: number): Texture {
   ctx.fillStyle = '#6eae46';
   ctx.fillRect(0, 0, size, size);
 
-  // Small soft patches, drawn across edges so the picture repeats without a seam.
   blotch(ctx, rand, size, '#8fc85a', 48, 14, 40, 0.2);
   blotch(ctx, rand, size, '#4d8a32', 40, 12, 34, 0.22);
   blotch(ctx, rand, size, '#c6b25c', 16, 8, 22, 0.14);
