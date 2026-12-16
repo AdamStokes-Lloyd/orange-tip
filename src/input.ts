@@ -108,10 +108,13 @@ export function createInput(canvas: HTMLCanvasElement): { read: () => MoveInput 
     hideStick();
   });
 
-  // A backup for the CSS: never let a touch drag scroll the page.
+  // A backup for the CSS: never let a touch drag on the canvas scroll the page,
+  // while still allowing scrollable Field Guide / Journal drawers to scroll.
   document.addEventListener(
     'touchmove',
     (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-scrollable="true"]')) return;
       event.preventDefault();
     },
     { passive: false },

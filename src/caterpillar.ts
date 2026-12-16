@@ -231,7 +231,8 @@ export function createCaterpillar(scene: Scene): Caterpillar {
       segment.position.set(here.x, y, here.z);
 
       if (i === 0) {
-        segment.rotation.set(0, yaw, 0);
+        // Three.js rotates +Y counter-clockwise, while +yaw turns clockwise towards +X.
+        segment.rotation.set(0, -yaw, 0);
         position.set(here.x, y, here.z);
       } else {
         pointBehind(Math.max(0, distance - 0.18), ahead);

@@ -29,8 +29,8 @@ renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 
 function resize() {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const width = Math.round(window.visualViewport?.width ?? window.innerWidth);
+  const height = Math.round(window.visualViewport?.height ?? window.innerHeight);
   // Dense phone screens (a Pixel 8 Pro is well over 2x) do not need every
   // physical pixel drawn for a scene this simple.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -50,7 +50,7 @@ let last = performance.now();
 function frame(now: number) {
   requestAnimationFrame(frame);
   // Cap the step so a pause (switching apps) does not fling the caterpillar.
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
 
   const move = input.read();
