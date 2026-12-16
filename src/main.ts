@@ -1,63 +1,204 @@
-// Starts the game and redraws it every frame.
+// Entry point: boots the optional Blender glTF asset manifest, starts the
+// woodland-edge simulation, and drives the Three.js macro camera, HUD, and audio.
 
 import {
   ACESFilmicToneMapping,
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
-import { createCaterpillar } from './caterpillar';
+import { createAssetManager } from './assets/assetManager';
+import { createNatureAudio } from './audio';
+import { createBirdVisual } from './bird';
+import { createCaterpillarVisual } from './caterpillar';
+import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
+import { createFloraVisuals, type FloraVisuals } from './flora';
 import { createFollowCamera } from './followCamera';
+import { createGameSimulation, type GameEvent } from './game/simulation';
+import { createHud } from './hud';
 import { createInput } from './input';
 import { createWorld } from './world';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#game');
-if (!canvas) throw new Error('Missing the #game canvas');
+async function boot() {
+  const canvas = document.querySelector<HTMLCanvasElement>('#game');
+  if (!canvas) throw new Error('Missing the #game canvas');
 
-const world = createWorld();
-const caterpillar = createCaterpillar(world.scene);
-const follow = createFollowCamera();
-const input = createInput(canvas);
+  const assets = createAssetManager('./models/manifest.json');
+  await assets.loadManifest();
 
-const renderer = new WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: 'high-performance',
-});
-renderer.outputColorSpace = SRGBColorSpace;
-// Softens the bright parts of the picture and keeps the warm sunlight from blowing out.
-renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+  const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT);
+  const world = createWorld(WOODLAND_EDGE_HABITAT.gladeRadius);
+  let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
+  const caterpillar = createCaterpillarVisual(world.scene, assets);
+  const bird = createBirdVisual(world.scene, assets);
+  const follow = createFollowCamera();
+  const input = createInput(canvas);
+  const audio = createNatureAudio();
 
-function resize() {
-  const width = Math.round(window.visualViewport?.width ?? window.innerWidth);
-  const height = Math.round(window.visualViewport?.height ?? window.innerHeight);
-  // Dense phone screens (a Pixel 8 Pro is well over 2x) do not need every
-  // physical pixel drawn for a scene this simple.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height);
-  follow.resize(width, height);
-}
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = SRGBColorSpace;
+  // Softens bright sunlit highlights so the warm spring palette stays photographic.
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.14;
 
-resize();
-window.addEventListener('resize', resize);
-window.visualViewport?.addEventListener('resize', resize);
+  const hud = createHud({
+    onStart() {
+      audio.unlock();
+      sim.start();
+      hud.showToast(sim.species.instarNotes[0], 'info');
+    },
+    onRestart() {
+      audio.unlock();
+      sim.reset();
+      flora.dispose();
+      flora = createFloraVisuals(world.scene, sim.layout, assets);
+      caterpillar.resetTrail(sim.caterpillar.x, sim.caterpillar.z);
+      caterpillar.update(0, 0, sim.caterpillar, 0);
+      follow.snap(caterpillar);
+      hud.showToast(sim.species.instarNotes[0], 'info');
+    },
+    onToggleMute() {
+      audio.unlock();
+      const nextMuted = !audio.isMuted();
+      audio.setMuted(nextMuted);
+      return nextMuted;
+    },
+    onHideHoldChange(held) {
+      input.setExternalHide(held);
+    },
+  });
 
-follow.snap(caterpillar);
-world.follow(caterpillar.position.x, caterpillar.position.z);
+  function resize() {
+    const width = Math.max(
+      1,
+      Math.round(window.visualViewport?.width ?? window.innerWidth),
+    );
+    const height = Math.max(
+      1,
+      Math.round(window.visualViewport?.height ?? window.innerHeight),
+    );
+    // Cap pixel ratio at 2 so high-DPI phones stay cool and smooth at 60fps.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    follow.resize(width, height);
+  }
 
-let last = performance.now();
+  resize();
+  window.addEventListener('resize', resize);
+  window.visualViewport?.addEventListener('resize', resize);
 
-function frame(now: number) {
+  caterpillar.update(0, 0, sim.caterpillar, 0);
+  follow.snap(caterpillar);
+  hud.sync(sim);
+
+  let last = performance.now();
+  let elapsed = 0;
+  let paused = document.hidden;
+  const worldWish = { wishX: 0, wishZ: 0 };
+
+  document.addEventListener('visibilitychange', () => {
+    paused = document.hidden;
+    if (!paused) {
+      last = performance.now();
+    }
+  });
+
+  function handleEvents(events: GameEvent[]) {
+    for (const event of events) {
+      switch (event.type) {
+        case 'munch':
+          audio.playMunch();
+          break;
+        case 'wrong_plant':
+          audio.playWrongPlant();
+          hud.showToast(event.note, 'warn');
+          break;
+        case 'instar_up':
+          audio.playInstarUp();
+          hud.showToast(event.note, 'good');
+          break;
+        case 'bird_spotting':
+          audio.playBirdWarning();
+          break;
+        case 'bird_dodged':
+          audio.playBirdDodged();
+          hud.showToast('The Robin flew past — well hidden!', 'good');
+          break;
+        case 'player_hit':
+          audio.playHit();
+          if (event.vitalityRemaining > 0) {
+            hud.showToast(
+              'Close call! Duck under a fern or fallen oak leaf and hold Hide.',
+              'warn',
+            );
+          }
+          break;
+        case 'pupation_ready':
+          audio.playInstarUp();
+          hud.showToast(
+            'Full size! Follow the golden glow to the pupation stem.',
+            'good',
+          );
+          break;
+        case 'pupating_started':
+          hud.showToast('Spinning a silk girdle on the stem…', 'good');
+          break;
+        case 'pupation_complete':
+          audio.playPupationComplete();
+          break;
+        case 'game_over':
+        case 'plant_finished':
+        case 'bird_swoop':
+          break;
+      }
+    }
+  }
+
+  function frame(now: number) {
+    requestAnimationFrame(frame);
+    if (paused) return;
+
+    // Cap the step so switching phone apps never flings the caterpillar.
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = now;
+    elapsed += dt;
+
+    const reading = input.read();
+    input.toWorldWish(follow.camera, worldWish);
+
+    const events = sim.step(dt, {
+      wishX: worldWish.wishX,
+      wishZ: worldWish.wishZ,
+      hideHeld: reading.hideHeld,
+    });
+    handleEvents(events);
+
+    world.update(dt, elapsed);
+    caterpillar.update(dt, elapsed, sim.caterpillar, sim.pupationProgress);
+    flora.update(
+      elapsed,
+      sim.plants,
+      sim.phase === 'ready_to_pupate',
+      sim.pupationProgress,
+      sim.caterpillar.munchTargetId,
+    );
+    bird.update(sim.bird, elapsed);
+    follow.update(
+      dt,
+      elapsed,
+      sim.phase,
+      caterpillar,
+      sim.caterpillar.isHiding,
+      sim.pupationStem,
+    );
+    hud.sync(sim);
+    renderer.render(world.scene, follow.camera);
+  }
+
   requestAnimationFrame(frame);
-  // Cap the step so a pause (switching apps) does not fling the caterpillar.
-  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-  last = now;
-
-  const move = input.read();
-  caterpillar.update(dt, move.x, move.y, follow.camera);
-  world.follow(caterpillar.position.x, caterpillar.position.z);
-  follow.update(dt, caterpillar);
-  renderer.render(world.scene, follow.camera);
 }
 
-requestAnimationFrame(frame);
+void boot();

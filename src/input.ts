@@ -1,13 +1,24 @@
-// Keyboard (for trying the game on a computer) and the floating thumbstick
-// (for a phone). The stick appears wherever you touch on the left half of
-// the screen, and hides again when you let go.
+// Keyboard (WASD / Arrows + Space/Shift to Hide) and floating left-half phone
+// thumbstick, combined with the mobile Hide button state.
 
-export type MoveInput = {
+import { type Camera, Vector3 } from 'three';
+
+export interface PlayerInputReading {
   /** Right on the screen is positive. Range -1 to 1. */
   x: number;
   /** Up the screen is positive. Range -1 to 1. */
   y: number;
-};
+  /** True while holding Hide (keyboard Space/Shift or mobile Hide button). */
+  hideHeld: boolean;
+}
+
+export interface InputController {
+  read(): PlayerInputReading;
+  setExternalHide(held: boolean): void;
+  /** Converts screen-relative stick input into a world-space X/Z wish direction. */
+  toWorldWish(camera: Camera, out: { wishX: number; wishZ: number }): void;
+  dispose(): void;
+}
 
 /** How far the knob can slide from the centre of the stick, in pixels. */
 const STICK_RADIUS = 46;
@@ -15,15 +26,19 @@ const STICK_RADIUS = 46;
 /** A small resting zone, so a still thumb does not make the caterpillar creep. */
 const DEAD_ZONE = 0.16;
 
-const reading: MoveInput = { x: 0, y: 0 };
-
-export function createInput(canvas: HTMLCanvasElement): { read: () => MoveInput } {
+export function createInput(canvas: HTMLCanvasElement): InputController {
   const keys = new Set<string>();
   let activePointer: number | null = null;
   let originX = 0;
   let originY = 0;
   let stickX = 0;
   let stickY = 0;
+  let externalHide = false;
+
+  const reading: PlayerInputReading = { x: 0, y: 0, hideHeld: false };
+  const camForward = new Vector3();
+  const camRight = new Vector3();
+  const wish = new Vector3();
 
   const stick = document.createElement('div');
   stick.id = 'stick';
@@ -40,7 +55,7 @@ export function createInput(canvas: HTMLCanvasElement): { read: () => MoveInput 
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!isMoveKey(event.code)) return;
+    if (!isControlKey(event.code)) return;
     keys.add(event.code);
     event.preventDefault();
   }
@@ -51,8 +66,9 @@ export function createInput(canvas: HTMLCanvasElement): { read: () => MoveInput 
 
   function onPointerDown(event: PointerEvent) {
     if (activePointer !== null || event.button !== 0) return;
-    // The right half of the screen is left alone for later (looking around, and so on).
-    if (event.clientX >= window.innerWidth * 0.5) return;
+    const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+    // Left half of the screen spawns the thumbstick; right half is for the Hide button.
+    if (event.clientX >= viewportWidth * 0.55) return;
 
     activePointer = event.pointerId;
     originX = event.clientX;
@@ -96,62 +112,112 @@ export function createInput(canvas: HTMLCanvasElement): { read: () => MoveInput 
     hideStick();
   }
 
+  function onBlur() {
+    keys.clear();
+    activePointer = null;
+    externalHide = false;
+    hideStick();
+  }
+
+  function onTouchMove(event: TouchEvent) {
+    // Allow scrollable Field Guide / Journal overlays to scroll while locking the canvas.
+    if (
+      event.target instanceof Element &&
+      event.target.closest('[data-scrollable="true"]')
+    ) {
+      return;
+    }
+    event.preventDefault();
+  }
+
+  function onContextMenu(event: MouseEvent) {
+    event.preventDefault();
+  }
+
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerEnd);
   canvas.addEventListener('pointercancel', onPointerEnd);
-  window.addEventListener('blur', () => {
-    keys.clear();
-    activePointer = null;
-    hideStick();
-  });
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('contextmenu', onContextMenu);
 
-  // A backup for the CSS: never let a touch drag on the canvas scroll the page,
-  // while still allowing scrollable Field Guide / Journal drawers to scroll.
-  document.addEventListener(
-    'touchmove',
-    (event) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[data-scrollable="true"]')) return;
-      event.preventDefault();
-    },
-    { passive: false },
-  );
+  function read(): PlayerInputReading {
+    const keyHide =
+      keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
+    reading.hideHeld = externalHide || keyHide;
 
-  window.addEventListener('contextmenu', (event) => event.preventDefault());
+    if (activePointer !== null) {
+      reading.x = stickX;
+      reading.y = stickY;
+      return reading;
+    }
+
+    let x = 0;
+    let y = 0;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
+
+    const length = Math.hypot(x, y);
+    if (length > 0) {
+      reading.x = x / length;
+      reading.y = y / length;
+    } else {
+      reading.x = 0;
+      reading.y = 0;
+    }
+    return reading;
+  }
 
   return {
-    read() {
-      // While a finger is down, the thumbstick wins over the keyboard.
-      if (activePointer !== null) {
-        reading.x = stickX;
-        reading.y = stickY;
-        return reading;
+    read,
+    setExternalHide(held) {
+      externalHide = held;
+    },
+    toWorldWish(camera, out) {
+      const current = read();
+      if (Math.hypot(current.x, current.y) < 0.01) {
+        out.wishX = 0;
+        out.wishZ = 0;
+        return;
       }
 
-      let x = 0;
-      let y = 0;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
-      if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
-      if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
+      camera.updateMatrixWorld();
+      const m = camera.matrixWorld.elements;
+      camRight.set(m[0], 0, m[2]);
+      camForward.set(-m[8], 0, -m[10]);
+      if (camRight.lengthSq() < 1e-8) camRight.set(1, 0, 0);
+      else camRight.normalize();
+      if (camForward.lengthSq() < 1e-8) camForward.set(0, 0, -1);
+      else camForward.normalize();
 
-      const length = Math.hypot(x, y);
-      if (length > 0) {
-        reading.x = x / length;
-        reading.y = y / length;
-      } else {
-        reading.x = 0;
-        reading.y = 0;
-      }
-      return reading;
+      wish
+        .copy(camRight)
+        .multiplyScalar(current.x)
+        .addScaledVector(camForward, current.y);
+      out.wishX = wish.x;
+      out.wishZ = wish.z;
+    },
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerEnd);
+      canvas.removeEventListener('pointercancel', onPointerEnd);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('contextmenu', onContextMenu);
+      stick.remove();
     },
   };
 }
 
-function isMoveKey(code: string): boolean {
+function isControlKey(code: string): boolean {
   return (
     code === 'KeyW' ||
     code === 'KeyA' ||
@@ -160,6 +226,9 @@ function isMoveKey(code: string): boolean {
     code === 'ArrowUp' ||
     code === 'ArrowDown' ||
     code === 'ArrowLeft' ||
-    code === 'ArrowRight'
+    code === 'ArrowRight' ||
+    code === 'Space' ||
+    code === 'ShiftLeft' ||
+    code === 'ShiftRight'
   );
 }

@@ -164,6 +164,46 @@ export function createWorldLayout(
     occupied.push({ x: pos.x, z: pos.z, r: 1.8 });
   }
 
+  // Guarantee enough total host nutrition (>= 100) even in compact custom habitats.
+  let totalHostNutrition = plants.reduce((sum, p) => {
+    if (!p.isHost) return sum;
+    const info = species.hostPlants.find((h) => h.id === p.kind);
+    return sum + (info ? info.nutrition * p.bitesTotal : 0);
+  }, 0);
+  let fallbackAttempts = 0;
+  while (
+    totalHostNutrition < 100 &&
+    species.hostPlants.length > 0 &&
+    fallbackAttempts < 12
+  ) {
+    const plantSpecies =
+      species.hostPlants[fallbackAttempts % species.hostPlants.length];
+    const pos = placeNearAngle(
+      rand,
+      rand() * Math.PI * 2,
+      2.6,
+      habitat.gladeRadius - 1.5,
+      1.1,
+      habitat.gladeRadius - 1.4,
+      occupied,
+    );
+    fallbackAttempts++;
+    if (!pos) continue;
+    plants.push({
+      id: `plant-${plants.length}`,
+      kind: plantSpecies.id,
+      isHost: true,
+      x: pos.x,
+      z: pos.z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.15,
+      bitesTotal: plantSpecies.bites,
+      bitesRemaining: plantSpecies.bites,
+    });
+    occupied.push({ x: pos.x, z: pos.z, r: 1.2 });
+    totalHostNutrition += plantSpecies.nutrition * plantSpecies.bites;
+  }
+
   // Place non-host wildflowers (Meadow Buttercups) as realistic distractions.
   for (let i = 0; i < habitat.distractorCount; i++) {
     const distractor =
@@ -213,13 +253,14 @@ function placeNearAngle(
   hardMaxRadius: number,
   occupied: PlacedCircle[],
 ): { x: number; z: number } | null {
+  const upper = Math.min(maxRadius, hardMaxRadius);
+  const lower = Math.min(minRadius, upper);
   for (let attempt = 0; attempt < 36; attempt++) {
     const angle =
       attempt < 12
         ? preferredAngle + (rand() - 0.5) * 0.7
         : rand() * Math.PI * 2;
-    const dist =
-      minRadius + rand() * Math.max(0.5, Math.min(maxRadius, hardMaxRadius) - minRadius);
+    const dist = lower + rand() * Math.max(0, upper - lower);
     const x = Math.cos(angle) * dist;
     const z = Math.sin(angle) * dist;
 

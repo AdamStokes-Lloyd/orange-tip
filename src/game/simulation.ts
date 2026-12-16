@@ -145,6 +145,8 @@ export function createGameSimulation(
   let patrolTime = 0;
   let birdStateTimer = 0;
   let hiddenDuringTelegraphTimer = 0;
+  let telegraphStartAngle = 0;
+  let telegraphRadius = 2.6;
   let swoopStartX = 0;
   let swoopStartY = species.predator.patrolAltitude;
   let swoopStartZ = 0;
@@ -170,6 +172,8 @@ export function createGameSimulation(
     patrolTime = 0;
     birdStateTimer = 0;
     hiddenDuringTelegraphTimer = 0;
+    telegraphStartAngle = 0;
+    telegraphRadius = 2.6;
     swoopStrikeChecked = false;
   }
 
@@ -179,12 +183,12 @@ export function createGameSimulation(
 
     if (phase === 'title') {
       // Let the Robin glide peacefully in the background behind the title card.
-      advancePatrol(dt);
+      advancePassiveBird(dt);
       return events;
     }
 
     if (phase === 'complete' || phase === 'caught') {
-      advancePatrol(dt);
+      advancePassiveBird(dt);
       return events;
     }
 
@@ -193,7 +197,8 @@ export function createGameSimulation(
       caterpillar.speed = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
-      advancePatrol(dt);
+      caterpillar.isHidden = false;
+      advancePassiveBird(dt);
       if (pupationTimer >= PUPATION_DURATION) {
         pupationTimer = PUPATION_DURATION;
         phase = 'complete';
@@ -376,19 +381,19 @@ export function createGameSimulation(
   }
 
   function checkInstarUpgrade(events: GameEvent[]) {
-    let nextInstar = 1;
+    let targetInstar = 1;
     for (let i = 0; i < species.instarThresholds.length; i++) {
       if (caterpillar.growth >= species.instarThresholds[i]) {
-        nextInstar = i + 1;
+        targetInstar = i + 1;
       }
     }
-    if (nextInstar > caterpillar.instar) {
-      caterpillar.instar = nextInstar;
-      caterpillar.bodyScale = species.instarScales[nextInstar - 1];
+    while (caterpillar.instar < targetInstar) {
+      caterpillar.instar += 1;
+      caterpillar.bodyScale = species.instarScales[caterpillar.instar - 1];
       events.push({
         type: 'instar_up',
-        instar: nextInstar,
-        note: species.instarNotes[nextInstar - 1],
+        instar: caterpillar.instar,
+        note: species.instarNotes[caterpillar.instar - 1],
       });
     }
   }
@@ -404,13 +409,26 @@ export function createGameSimulation(
       pupationTimer = 0;
       caterpillar.speed = 0;
       caterpillar.isMunching = false;
+      caterpillar.isHiding = false;
+      caterpillar.isHidden = false;
       // Gently snap towards the stem base for the metamorphosis close-up.
       caterpillar.x = layout.pupationStem.x;
       caterpillar.z = layout.pupationStem.z;
-      // Cancel any in-progress bird telegraph once metamorphosis begins.
-      bird.state = 'patrol';
+      // Ease the Robin back to patrol smoothly instead of snapping its position.
+      if (bird.state !== 'patrol') {
+        bird.state = 'recover';
+        birdStateTimer = 0;
+      }
       bird.telegraphProgress = 0;
       events.push({ type: 'pupating_started' });
+    }
+  }
+
+  function advancePassiveBird(dt: number) {
+    if (bird.state === 'patrol') {
+      advancePatrol(dt);
+    } else {
+      advanceRecover(dt);
     }
   }
 
@@ -466,6 +484,15 @@ export function createGameSimulation(
         bird.telegraphProgress = 0;
         bird.targetX = caterpillar.x;
         bird.targetZ = caterpillar.z;
+        // Start circling from the bird's actual current angle & radius so there is no jump.
+        telegraphStartAngle = Math.atan2(
+          bird.z - bird.targetZ,
+          bird.x - bird.targetX,
+        );
+        telegraphRadius = Math.max(
+          2.6,
+          Math.hypot(bird.x - bird.targetX, bird.z - bird.targetZ),
+        );
         events.push({ type: 'bird_spotting' });
       }
       return;
@@ -476,14 +503,22 @@ export function createGameSimulation(
       bird.telegraphProgress = Math.min(1, birdStateTimer / pred.telegraphDuration);
       bird.wingPhase += dt * 13;
 
+      // Smoothly tighten the orbit radius from entry distance down to 2.6 units.
+      const radiusEase = 1 - Math.exp(-3.5 * dt);
+      telegraphRadius += (2.6 - telegraphRadius) * radiusEase;
+
       // Circle slightly above the spotted patch while preparing to dive.
-      const bankAngle = birdStateTimer * 2.2;
+      const bankAngle = telegraphStartAngle + birdStateTimer * 2.1;
       const prevX = bird.x;
       const prevZ = bird.z;
-      bird.x = bird.targetX + Math.cos(bankAngle) * 2.6;
-      bird.z = bird.targetZ + Math.sin(bankAngle) * 2.6;
+      bird.x = bird.targetX + Math.cos(bankAngle) * telegraphRadius;
+      bird.z = bird.targetZ + Math.sin(bankAngle) * telegraphRadius;
       bird.y = pred.patrolAltitude - bird.telegraphProgress * 1.1;
-      bird.yaw = Math.atan2(bird.x - prevX, -(bird.z - prevZ));
+      const dx = bird.x - prevX;
+      const dz = bird.z - prevZ;
+      if (Math.hypot(dx, dz) > 1e-5) {
+        bird.yaw = Math.atan2(dx, -dz);
+      }
       bird.pitch = -0.18;
 
       if (caterpillar.isHidden) {
@@ -581,6 +616,10 @@ export function createGameSimulation(
           });
           if (caterpillar.vitality <= 0) {
             phase = 'caught';
+            // Pull up smoothly from the swoop instead of teleporting back to patrol.
+            bird.state = 'recover';
+            birdStateTimer = 0;
+            bird.telegraphProgress = 0;
             events.push({ type: 'game_over' });
           }
         } else {
@@ -598,7 +637,11 @@ export function createGameSimulation(
       return;
     }
 
-    // Recover: smoothly return to the patrol path.
+    advanceRecover(dt);
+  }
+
+  function advanceRecover(dt: number) {
+    const pred = species.predator;
     birdStateTimer += dt;
     const t = Math.min(1, birdStateTimer / RECOVER_DURATION);
     const orbitRadius = layout.gladeRadius * 0.62;

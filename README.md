@@ -1,65 +1,49 @@
 # Orange-tip
 
-A small open-source 3D game about the life of an orange-tip, a butterfly you can see across the UK in spring (*Anthocharis cardamines*).
+An open-source 3D UK naturalist game where you play through the life cycle of an **Orange-tip** (*Anthocharis cardamines*), styled around macro nature photography.
 
-This first step is a phone-friendly prototype: you play as the caterpillar and crawl along the ground. Plants, eating, birds, hiding, pupation, sound, and menus come later. They are not in this version.
+## Version 1 — Woodland Edge Caterpillar
 
-The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, and [three.js](https://threejs.org/).
+Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clearing:
 
-## Run it on your computer
+- **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
+- **Dodge a patrolling European Robin:** watch the grass for the bird's sweeping shadow and listen for its warning chirp. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it flies past.
+- **Pupate:** once fully grown (100%), follow the golden glow to the sturdy pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
 
-You need [Node.js](https://nodejs.org/), which includes npm.
-
-```bash
-npm install
-npm run dev
-```
-
-Vite prints a local address, usually http://localhost:5173/. Open that in a browser.
-
-On a computer, crawl with the **W A S D** keys or the arrow keys.
-
-## Try it on your phone
-
-The phone and the computer need to be on the same Wi-Fi.
-
-```bash
-npm run dev -- --host
-```
-
-Vite prints a **Network** address as well as the local one. It looks like `http://192.168.x.x:5173/`. Type that network address into Chrome on the phone.
-
-Touch the **left half** of the screen and slide your thumb. A thumbstick appears under your finger. Slide it to crawl and steer. Let go to stop.
-
-## Build a copy you can host
-
-```bash
-npm run build
-```
-
-That writes a `dist` folder of plain HTML, CSS, and JavaScript. Upload the folder to any static web host.
-
-Paths in the build are relative (`base: './'` in `vite.config.ts`), so the site still works if it lives in a subfolder, for example `example.com/games/orange-tip/`, or if the files are served as a plain static folder.
-
-To check the build on your own machine:
-
-```bash
-npm run preview -- --host
-```
-
-## What each file does
-
-- `index.html` — the page. A full-screen canvas, plus the title and the phone viewport settings.
-- `src/style.css` — makes the page fill the screen, styles the thumbstick, and stops the phone scrolling or zooming when you touch it.
-- `src/main.ts` — starts everything and runs the loop: read the controls, move the caterpillar, update the camera, draw.
-- `src/world.ts` — the grass, the warm sunlight, and the soft haze.
-- `src/caterpillar.ts` — builds the caterpillar from simple shapes. The head moves, and the rest of the body follows the path the head has walked.
-- `src/followCamera.ts` — the camera. It sits low behind the caterpillar and catches up smoothly.
-- `src/input.ts` — the thumbstick and the keyboard.
-- `vite.config.ts` — settings for Vite. `base: './'` keeps the built file paths relative.
-- `LICENSE` — the MIT licence. Copyright Adam Stokes-Lloyd. You can use this code in your own projects.
+The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
-- **Phone:** put a thumb on the left half of the screen, then slide. The caterpillar crawls that way relative to the camera.
-- **Computer:** W A S D, or the arrow keys. W / up crawls away from the camera, A / left and D / right steer.
+- **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf.
+- **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide.
+
+## Run locally & try on your phone
+
+```bash
+npm install
+npm run dev -- --host
+```
+
+Open the local URL on your computer, or type the **Network** address (e.g. `http://192.168.x.x:5173/`) into your phone's browser on the same Wi-Fi.
+
+## Tests & Production Build
+
+```bash
+npm test
+npm run build
+```
+
+`npm run build` outputs a static site in `dist/` using relative paths (`base: './'`). A GitHub Actions workflow in `.github/workflows/deploy.yml` is included to automatically test, build, and deploy to **GitHub Pages** whenever you push to `main` (enable Pages → Source: **GitHub Actions** in your repository settings).
+
+## Swapping in Your Own Blender Models
+
+All procedural low-poly models sit behind `src/assets/assetManager.ts` and `public/models/manifest.json`. See [`docs/blender-asset-guide.md`](docs/blender-asset-guide.md) for Blender `.glb` export conventions and zero-code model swapping.
+
+## Project Structure
+
+- `src/data/species.ts` — UK species and habitat data (structured so Small Heath, Cinnabar moth, Brimstone, and the *Cotesia glomerata* parasitic wasp can be added cleanly).
+- `src/game/worldLayout.ts` — seeded woodland-edge glade generator.
+- `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, Robin AI, pupation) with unit tests in `src/game/simulation.test.ts`.
+- `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.
+- `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/bird.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.
+- `src/input.ts`, `src/hud.ts`, `src/audio.ts`, `src/main.ts` — mobile thumbstick/keyboard controls, Field Guide HUD, procedural Web Audio nature soundscape, and main loop.
