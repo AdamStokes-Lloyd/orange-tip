@@ -86,6 +86,7 @@ function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
   });
 
   const box = new Box3().setFromObject(root);
+  if (box.isEmpty()) return wrapper;
   const size = new Vector3();
   const centre = new Vector3();
   box.getSize(size);

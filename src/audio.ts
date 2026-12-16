@@ -5,6 +5,7 @@
 export interface NatureAudio {
   unlock(): void;
   setMuted(muted: boolean): void;
+  setPaused(paused: boolean): void;
   isMuted(): boolean;
   playMunch(): void;
   playWrongPlant(): void;
@@ -137,8 +138,19 @@ export function createNatureAudio(): NatureAudio {
     },
     setMuted(nextMuted) {
       muted = nextMuted;
+      if (!muted) {
+        ensureContext();
+      }
       if (masterGain && ctx) {
         masterGain.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.04);
+      }
+    },
+    setPaused(paused) {
+      if (!ctx) return;
+      if (paused) {
+        if (ctx.state === 'running') void ctx.suspend();
+      } else if (!muted && ctx.state === 'suspended') {
+        void ctx.resume();
       }
     },
     isMuted: () => muted,

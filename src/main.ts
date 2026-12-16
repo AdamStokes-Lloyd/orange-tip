@@ -44,30 +44,53 @@ async function boot() {
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.14;
 
+  let tabHidden = document.hidden;
+  let guideOpen = false;
+
+  function syncInputOverlayState() {
+    const inPlay =
+      sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
+    input.setOverlayActive(!inPlay || guideOpen);
+  }
+
   const hud = createHud({
     onStart() {
       audio.unlock();
       sim.start();
+      syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
     onRestart() {
       audio.unlock();
+      guideOpen = false;
+      input.clearActiveInputs();
       sim.reset();
       flora.dispose();
       flora = createFloraVisuals(world.scene, sim.layout, assets);
-      caterpillar.resetTrail(sim.caterpillar.x, sim.caterpillar.z);
+      caterpillar.resetTrail(
+        sim.caterpillar.x,
+        sim.caterpillar.z,
+        sim.caterpillar.bodyScale,
+      );
       caterpillar.update(0, 0, sim.caterpillar, 0);
       follow.snap(caterpillar);
+      syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
     onToggleMute() {
-      audio.unlock();
       const nextMuted = !audio.isMuted();
       audio.setMuted(nextMuted);
       return nextMuted;
     },
     onHideHoldChange(held) {
       input.setExternalHide(held);
+    },
+    onGuideToggle(open) {
+      guideOpen = open;
+      syncInputOverlayState();
+      if (!open) {
+        last = performance.now();
+      }
     },
   });
 
@@ -92,16 +115,17 @@ async function boot() {
 
   caterpillar.update(0, 0, sim.caterpillar, 0);
   follow.snap(caterpillar);
+  syncInputOverlayState();
   hud.sync(sim);
 
   let last = performance.now();
   let elapsed = 0;
-  let paused = document.hidden;
   const worldWish = { wishX: 0, wishZ: 0 };
 
   document.addEventListener('visibilitychange', () => {
-    paused = document.hidden;
-    if (!paused) {
+    tabHidden = document.hidden;
+    audio.setPaused(tabHidden);
+    if (!tabHidden) {
       last = performance.now();
     }
   });
@@ -159,42 +183,47 @@ async function boot() {
 
   function frame(now: number) {
     requestAnimationFrame(frame);
-    if (paused) return;
+    if (tabHidden) return;
 
     // Cap the step so switching phone apps never flings the caterpillar.
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
-    elapsed += dt;
 
-    const reading = input.read();
-    input.toWorldWish(follow.camera, worldWish);
+    if (!guideOpen) {
+      elapsed += dt;
 
-    const events = sim.step(dt, {
-      wishX: worldWish.wishX,
-      wishZ: worldWish.wishZ,
-      hideHeld: reading.hideHeld,
-    });
-    handleEvents(events);
+      const reading = input.read();
+      input.toWorldWish(follow.camera, worldWish);
 
-    world.update(dt, elapsed);
-    caterpillar.update(dt, elapsed, sim.caterpillar, sim.pupationProgress);
-    flora.update(
-      elapsed,
-      sim.plants,
-      sim.phase === 'ready_to_pupate',
-      sim.pupationProgress,
-      sim.caterpillar.munchTargetId,
-    );
-    bird.update(sim.bird, elapsed);
-    follow.update(
-      dt,
-      elapsed,
-      sim.phase,
-      caterpillar,
-      sim.caterpillar.isHiding,
-      sim.pupationStem,
-    );
-    hud.sync(sim);
+      const events = sim.step(dt, {
+        wishX: worldWish.wishX,
+        wishZ: worldWish.wishZ,
+        hideHeld: reading.hideHeld,
+      });
+      handleEvents(events);
+      syncInputOverlayState();
+
+      world.update(dt, elapsed);
+      caterpillar.update(dt, elapsed, sim.caterpillar, sim.pupationProgress);
+      flora.update(
+        elapsed,
+        sim.plants,
+        sim.phase === 'ready_to_pupate',
+        sim.pupationProgress,
+        sim.caterpillar.munchTargetId,
+      );
+      bird.update(sim.bird, elapsed);
+      follow.update(
+        dt,
+        elapsed,
+        sim.phase,
+        caterpillar,
+        sim.caterpillar.isHiding,
+        sim.pupationStem,
+      );
+      hud.sync(sim);
+    }
+
     renderer.render(world.scene, follow.camera);
   }
 

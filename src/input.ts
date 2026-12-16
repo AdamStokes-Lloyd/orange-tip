@@ -15,6 +15,9 @@ export interface PlayerInputReading {
 export interface InputController {
   read(): PlayerInputReading;
   setExternalHide(held: boolean): void;
+  /** Disables canvas/keyboard interception while an overlay (title, guide, journal) is open. */
+  setOverlayActive(active: boolean): void;
+  clearActiveInputs(): void;
   /** Converts screen-relative stick input into a world-space X/Z wish direction. */
   toWorldWish(camera: Camera, out: { wishX: number; wishZ: number }): void;
   dispose(): void;
@@ -34,6 +37,7 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   let stickX = 0;
   let stickY = 0;
   let externalHide = false;
+  let overlayActive = true;
 
   const reading: PlayerInputReading = { x: 0, y: 0, hideHeld: false };
   const camForward = new Vector3();
@@ -55,7 +59,7 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!isControlKey(event.code)) return;
+    if (overlayActive || !isControlKey(event.code)) return;
     keys.add(event.code);
     event.preventDefault();
   }
@@ -65,7 +69,7 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (activePointer !== null || event.button !== 0) return;
+    if (overlayActive || activePointer !== null || event.button !== 0) return;
     const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
     // Left half of the screen spawns the thumbstick; right half is for the Hide button.
     if (event.clientX >= viewportWidth * 0.55) return;
@@ -112,11 +116,19 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
     hideStick();
   }
 
-  function onBlur() {
+  function clearActiveInputs() {
     keys.clear();
     activePointer = null;
     externalHide = false;
     hideStick();
+  }
+
+  function onBlur() {
+    clearActiveInputs();
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) clearActiveInputs();
   }
 
   function onTouchMove(event: TouchEvent) {
@@ -140,7 +152,9 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerEnd);
   canvas.addEventListener('pointercancel', onPointerEnd);
+  canvas.addEventListener('lostpointercapture', onPointerEnd);
   window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   document.addEventListener('touchmove', onTouchMove, { passive: false });
   window.addEventListener('contextmenu', onContextMenu);
 
@@ -178,6 +192,11 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
     setExternalHide(held) {
       externalHide = held;
     },
+    setOverlayActive(active) {
+      overlayActive = active;
+      if (active) clearActiveInputs();
+    },
+    clearActiveInputs,
     toWorldWish(camera, out) {
       const current = read();
       if (Math.hypot(current.x, current.y) < 0.01) {
@@ -209,7 +228,9 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerEnd);
       canvas.removeEventListener('pointercancel', onPointerEnd);
+      canvas.removeEventListener('lostpointercapture', onPointerEnd);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('contextmenu', onContextMenu);
       stick.remove();

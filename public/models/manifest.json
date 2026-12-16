@@ -10,7 +10,7 @@
     "chrysalis.orange_tip": {
       "glb": null,
       "targetHeight": 0.9,
-      "yOffset": 0.15,
+      "yOffset": -0.45,
       "rotationY": 0
     },
     "plant.cuckooflower": {

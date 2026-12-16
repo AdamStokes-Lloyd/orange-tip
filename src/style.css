@@ -280,6 +280,13 @@ body {
   color: #fffdf5;
 }
 
+@media (max-width: 640px) {
+  .status-pill {
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 106px);
+    max-width: 88vw;
+  }
+}
+
 /* Bottom-right mobile Hide / Freeze button */
 .hide-btn {
   pointer-events: auto;

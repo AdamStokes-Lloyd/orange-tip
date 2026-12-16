@@ -41,7 +41,7 @@ export interface CaterpillarVisual {
   getYaw(): number;
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
-  resetTrail(x: number, z: number): void;
+  resetTrail(x: number, z: number, bodyScale?: number): void;
   update(
     dt: number,
     time: number,
@@ -59,11 +59,15 @@ export function createCaterpillarVisual(
   scene.add(root);
 
   const customModel = assets.instantiate('caterpillar.orange_tip');
+  let customPivot: Group | null = null;
   const segments: Group[] = [];
   const ownedDisposables: { dispose(): void }[] = [];
 
   if (customModel) {
-    root.add(customModel);
+    // Keep customModel inside a pivot so manifest rotationY is preserved when turning.
+    customPivot = new Group();
+    customPivot.add(customModel);
+    root.add(customPivot);
   } else {
     // A little colour in the shadows, so the unlit side stays blue-green rather than black.
     const bodyMaterial = new MeshLambertMaterial({
@@ -154,10 +158,13 @@ export function createCaterpillarVisual(
 
   resetTrail(0, 0);
 
-  function resetTrail(x: number, z: number) {
+  function resetTrail(x: number, z: number, bodyScale = 0.72) {
     headX = x;
     headZ = z;
     yaw = 0;
+    smoothScale = bodyScale;
+    hideBlend = 0;
+    crawlPhase = 0;
     trail.length = 0;
     const baseLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
     const steps = Math.max(8, Math.round(baseLength / TRAIL_STEP));
@@ -219,10 +226,10 @@ export function createCaterpillarVisual(
     const bodyLength = (RADII.length - 1) * gap;
     const squashFactor = 1 - hideBlend * 0.28;
 
-    if (customModel) {
-      customModel.position.set(headX, 0, headZ);
-      customModel.rotation.set(0, -yaw, 0);
-      customModel.scale.set(
+    if (customPivot) {
+      customPivot.position.set(headX, 0, headZ);
+      customPivot.rotation.set(0, -yaw, 0);
+      customPivot.scale.set(
         smoothScale,
         smoothScale * squashFactor,
         smoothScale,

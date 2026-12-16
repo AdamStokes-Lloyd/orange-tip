@@ -90,6 +90,17 @@ export function createFloraVisuals(
     side: DoubleSide,
   });
   const woodyStemMat = new MeshLambertMaterial({ color: 0x6f5737, flatShading: true });
+  const shadeGeo = new CircleGeometry(1, 20);
+  const fernFrondGeo = new ConeGeometry(0.46, 1.85, 4);
+  const oakCanopyGeo = new SphereGeometry(
+    1,
+    8,
+    5,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI * 0.48,
+  );
 
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
@@ -164,10 +175,8 @@ export function createFloraVisuals(
     group.position.set(shelter.x, 0, shelter.z);
     group.rotation.y = shelter.rotation;
 
-    const shade = new Mesh(
-      new CircleGeometry(shelter.coverRadius * 0.96, 20),
-      shadeMat,
-    );
+    const shade = new Mesh(shadeGeo, shadeMat);
+    shade.scale.setScalar(shelter.coverRadius * 0.96);
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.018;
     group.add(shade);
@@ -177,9 +186,9 @@ export function createFloraVisuals(
     if (custom) {
       group.add(custom);
     } else if (shelter.kind === 'fern') {
-      buildFernShelter(group, shelter, fernMat);
+      buildFernShelter(group, shelter, fernFrondGeo, fernMat);
     } else {
-      buildOakLeafShelter(group, shelter, oakLeafMat);
+      buildOakLeafShelter(group, shelter, oakCanopyGeo, oakLeafMat);
     }
 
     container.add(group);
@@ -253,6 +262,9 @@ export function createFloraVisuals(
       leafGeo.dispose();
       podGeo.dispose();
       centreGeo.dispose();
+      shadeGeo.dispose();
+      fernFrondGeo.dispose();
+      oakCanopyGeo.dispose();
       stemMat.dispose();
       darkLeafMat.dispose();
       lilacPetalMat.dispose();
@@ -453,9 +465,9 @@ function buildButtercup(
 function buildFernShelter(
   group: Group,
   shelter: ShelterInstance,
+  frondGeo: ConeGeometry,
   fernMat: MeshLambertMaterial,
 ) {
-  const frondGeo = new ConeGeometry(0.46, 1.85, 4);
   const count = 6;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
@@ -476,12 +488,13 @@ function buildFernShelter(
 function buildOakLeafShelter(
   group: Group,
   shelter: ShelterInstance,
+  canopyGeo: SphereGeometry,
   oakLeafMat: MeshLambertMaterial,
 ) {
   // Large curled fallen woodland oak leaf creating a rustic miniature canopy.
-  const canopyGeo = new SphereGeometry(shelter.coverRadius * 0.82, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.48);
+  const radius = shelter.coverRadius * 0.82;
   const canopy = new Mesh(canopyGeo, oakLeafMat);
-  canopy.scale.set(1.15, 0.72, 1.32);
+  canopy.scale.set(radius * 1.15, radius * 0.72, radius * 1.32);
   canopy.position.set(0, 0.14, 0);
   group.add(canopy);
 }

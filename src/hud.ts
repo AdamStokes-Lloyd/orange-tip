@@ -8,6 +8,7 @@ export interface HudCallbacks {
   onRestart(): void;
   onToggleMute(): boolean;
   onHideHoldChange(held: boolean): void;
+  onGuideToggle(open: boolean): void;
 }
 
 export interface HudController {
@@ -148,17 +149,32 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   let toastTimer: number | null = null;
   let hidePointerId: number | null = null;
+  let guideOpen = false;
   let lastPhase = '';
   let lastVitality = -1;
   let lastMaxVitality = -1;
 
   const onStartClick = () => callbacks.onStart();
   const onRestartClick = () => {
+    releaseHide();
+    setGuideOpen(false);
     endOverlay.classList.add('hidden');
     callbacks.onRestart();
   };
-  const onGuideOpen = () => guideOverlay.classList.remove('hidden');
-  const onGuideClose = () => guideOverlay.classList.add('hidden');
+  const setGuideOpen = (open: boolean) => {
+    if (guideOpen === open) return;
+    guideOpen = open;
+    guideOverlay.classList.toggle('hidden', !open);
+    if (open) releaseHide();
+    callbacks.onGuideToggle(open);
+  };
+  const onGuideOpen = () => setGuideOpen(true);
+  const onGuideClose = () => setGuideOpen(false);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.code === 'Escape' && guideOpen) {
+      setGuideOpen(false);
+    }
+  };
   const onMuteClick = () => {
     const muted = callbacks.onToggleMute();
     muteBtn.textContent = muted ? '×♪' : '♪';
@@ -183,6 +199,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
   };
 
   const onBlur = () => releaseHide();
+  const onVisibilityChange = () => {
+    if (document.hidden) releaseHide();
+  };
 
   startBtn.addEventListener('click', onStartClick);
   restartBtn.addEventListener('click', onRestartClick);
@@ -192,7 +211,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
   hideBtn.addEventListener('pointerdown', onHidePointerDown);
   hideBtn.addEventListener('pointerup', releaseHide);
   hideBtn.addEventListener('pointercancel', releaseHide);
+  hideBtn.addEventListener('lostpointercapture', releaseHide);
   window.addEventListener('blur', onBlur);
+  window.addEventListener('keydown', onKeyDown);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   function showToast(message: string, tone: 'info' | 'warn' | 'good' = 'info') {
     toastEl.textContent = message;
@@ -258,6 +280,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       }
 
       if (!inPlay) {
+        // Release any active Hide touch before hiding the button so pointer state never sticks.
+        releaseHide();
+        if (guideOpen) setGuideOpen(false);
         statusPill.classList.add('hidden');
         return;
       }
@@ -327,7 +352,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
       hideBtn.removeEventListener('pointerdown', onHidePointerDown);
       hideBtn.removeEventListener('pointerup', releaseHide);
       hideBtn.removeEventListener('pointercancel', releaseHide);
+      hideBtn.removeEventListener('lostpointercapture', releaseHide);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       root.remove();
     },
   };
