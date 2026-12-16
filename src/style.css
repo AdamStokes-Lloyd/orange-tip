@@ -1,0 +1,48 @@
+/* Full-screen game page. Nothing scrolls, and touches must not zoom the page. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+  background: #e4cba6;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* The thumbstick is positioned from JavaScript, centred on the finger. */
+#stick {
+  display: none;
+  position: fixed;
+  z-index: 2;
+  width: 148px;
+  height: 148px;
+  margin: -74px 0 0 -74px;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.18);
+  border: 2px solid rgba(255, 250, 240, 0.55);
+  pointer-events: none;
+}
+
+#knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(255, 250, 240, 0.82);
+  transform: translate(-50%, -50%);
+}
