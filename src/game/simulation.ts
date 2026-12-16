@@ -169,9 +169,9 @@ export function createGameSimulation(
   let activeContacts: CollisionContact[] = [];
   let prevContactIds = new Set<string>();
 
-  // Pupation climb start coordinates (smoothly climbs onto bark without teleporting).
-  let pupationStartX = 0;
-  let pupationStartZ = 0;
+  // Pupation climb start polar state (arcs smoothly around bark without cutting through stem).
+  let pupationStartAngle = 0;
+  let pupationStartDist = 0.5;
 
   // Internal bird flight state
   let patrolTime = 0;
@@ -239,14 +239,20 @@ export function createGameSimulation(
       caterpillar.hiddenDuration = 0;
       activeContacts = [];
 
-      // Smoothly glide onto the woody bark and climb up to the silk girdle height (y=1.05).
+      // Smoothly skirt around the bark surface (never cutting through stem wood)
+      // and climb vertically to the silk girdle anchor (x + 0.23, y = 0.95, z + 0.04).
       const climbT = Math.min(1, progress / 0.38);
       const easeClimb = climbT * climbT * (3 - 2 * climbT);
-      const barkOffset = layout.pupationStem.solidRadius + caterpillar.bodyRadius * 0.65;
-      const goalX = layout.pupationStem.x + barkOffset;
-      const goalZ = layout.pupationStem.z + 0.04;
-      caterpillar.x = pupationStartX + (goalX - pupationStartX) * easeClimb;
-      caterpillar.z = pupationStartZ + (goalZ - pupationStartZ) * easeClimb;
+      const goalAngle = Math.atan2(0.04, 0.23);
+      const goalDist = Math.hypot(0.23, 0.04);
+      const angleDiff = Math.atan2(
+        Math.sin(goalAngle - pupationStartAngle),
+        Math.cos(goalAngle - pupationStartAngle),
+      );
+      const curAngle = pupationStartAngle + angleDiff * easeClimb;
+      const curDist = pupationStartDist + (goalDist - pupationStartDist) * easeClimb;
+      caterpillar.x = layout.pupationStem.x + Math.cos(curAngle) * curDist;
+      caterpillar.z = layout.pupationStem.z + Math.sin(curAngle) * curDist;
       caterpillar.y = easeClimb * 0.95;
 
       advancePassiveBird(dt);
@@ -529,8 +535,13 @@ export function createGameSimulation(
     if (dist <= layout.pupationStem.radius) {
       phase = 'pupating';
       pupationTimer = 0;
-      pupationStartX = caterpillar.x;
-      pupationStartZ = caterpillar.z;
+      const dx = caterpillar.x - layout.pupationStem.x;
+      const dz = caterpillar.z - layout.pupationStem.z;
+      pupationStartAngle = Math.atan2(dz, dx);
+      pupationStartDist = Math.max(
+        layout.pupationStem.solidRadius + caterpillar.bodyRadius,
+        Math.hypot(dx, dz),
+      );
       caterpillar.speed = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
@@ -684,7 +695,8 @@ export function createGameSimulation(
         bird.yaw = Math.atan2(dx, -dz);
       }
       bird.pitch += (-0.18 - bird.pitch) * posEase;
-      const targetRoll = telegraphOrbitDir * 0.58;
+      // Negative roll drops the inner right wing on a clockwise (+1) orbit.
+      const targetRoll = -telegraphOrbitDir * 0.58;
       bird.roll += (targetRoll - bird.roll) * posEase;
 
       if (caterpillar.isHidden) {
@@ -743,6 +755,12 @@ export function createGameSimulation(
         const diveTrack = 1 - Math.exp(-3.2 * dt);
         bird.targetX += (caterpillar.x - bird.targetX) * diveTrack;
         bird.targetZ += (caterpillar.z - bird.targetZ) * diveTrack;
+        const enteredShelter = layout.shelters.some(
+          (s) =>
+            Math.hypot(bird.targetX - s.x, bird.targetZ - s.z) <=
+            s.coverRadius + 0.3,
+        );
+        if (enteredShelter) swoopTroughY = 1.48;
       }
 
       // Energy-consistent smoothstep timing: accelerates downhill (fastest at trough t=0.5),

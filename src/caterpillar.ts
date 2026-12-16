@@ -261,6 +261,7 @@ export function createCaterpillarVisual(
       position.set(headX, headY + 0.22 * smoothScale, headZ);
       shadow.position.set(headX, 0.005, headZ);
       shadow.scale.setScalar(smoothScale);
+      shadow.visible = headY < 0.35;
       sideReach = 0;
       return;
     }

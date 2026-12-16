@@ -116,8 +116,8 @@ function buildInstancedGrass(scene: Scene, layout: WorldLayout) {
     const x = Math.cos(angle) * r;
     const z = Math.sin(angle) * r;
 
-    // Exclude grass inside spawn patch, shelters, plant rosettes, and the pupation stem.
-    if (Math.hypot(x, z) < 0.85) continue;
+    // Exclude grass inside spawn patch (covers full L1 tail), shelters, plant rosettes, and stem.
+    if (Math.hypot(x, z) < 1.5) continue;
     if (Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.95) {
       continue;
     }
@@ -166,6 +166,7 @@ function buildInstancedGrass(scene: Scene, layout: WorldLayout) {
   return {
     dispose() {
       scene.remove(mesh);
+      mesh.dispose();
       bladeGeo.dispose();
       bladeMat.dispose();
     },
@@ -192,6 +193,7 @@ function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
   return {
     dispose() {
       scene.remove(bushes);
+      bushes.dispose();
       bushGeo.dispose();
       bushMat.dispose();
     },
@@ -248,6 +250,8 @@ function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
     dispose() {
       scene.remove(trunks);
       scene.remove(canopies);
+      trunks.dispose();
+      canopies.dispose();
       trunkGeo.dispose();
       trunkMat.dispose();
       canopyGeo.dispose();

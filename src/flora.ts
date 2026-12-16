@@ -73,7 +73,7 @@ export function createFloraVisuals(
     0,
     Math.PI * 0.34,
   );
-  const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 0.92, 6);
+  const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 1.18, 6);
 
   const stemMat = new MeshLambertMaterial({ color: 0x4c8a36, flatShading: true });
   const darkLeafMat = new MeshLambertMaterial({ color: 0x3b742c, flatShading: true });
@@ -498,21 +498,20 @@ function buildOakLeafShelter(
   oakLeafMat: MeshLambertMaterial,
   woodyMat: MeshLambertMaterial,
 ) {
-  // Propped woody twig anchor at the rear edge (matches shelter.solidX/Z).
+  // Propped woody twig anchor at the rear edge (matches shelter.solidX/Z and meets canopy underside).
   const propOffset = shelter.coverRadius * 0.72;
   const twig = new Mesh(twigGeo, woodyMat);
-  twig.position.set(0, 0.46, propOffset);
-  twig.rotation.x = -0.18;
+  twig.position.set(0, 0.56, propOffset);
+  twig.rotation.x = -0.15;
   group.add(twig);
 
-  // High-arched curled fallen oak leaf canopy: rim sits at y >= 0.74, giving generous
-  // vertical clearance for L1..L5 caterpillars AND unobstructed sightlines underneath.
+  // High-arched curled fallen oak leaf canopy: all rims (including rear) sit at
+  // y >= 0.78, giving generous clearance for L1..L5 caterpillars and clear sightlines.
   const radius = shelter.coverRadius * 0.95;
   const canopy = new Mesh(canopyGeo, oakLeafMat);
   canopy.scale.set(radius * 1.15, radius * 0.75, radius * 1.24);
-  canopy.position.set(0, 0.18, 0);
-  // Tilt slightly down towards the rear prop twig so it looks like a natural lean-to.
-  canopy.rotation.x = 0.08;
+  canopy.position.set(0, 0.34, 0);
+  canopy.rotation.x = 0.05;
   group.add(canopy);
 }
 

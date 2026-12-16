@@ -71,20 +71,29 @@ export function createFollowCamera(): FollowCamera {
     // Keep camera inside the clearing so it never clips into perimeter bushes or trees.
     const maxCamR = Math.max(2, gladeRadius - 0.65);
     const radial = Math.hypot(camX, camZ);
+    let clampedRatio = 0;
     if (radial > maxCamR && radial > 1e-5) {
-      const pullRatio = (radial - maxCamR) / Math.max(1, back);
+      clampedRatio = Math.min(1, (radial - maxCamR) / Math.max(1, back));
       camX = (camX / radial) * maxCamR;
       camZ = (camZ / radial) * maxCamR;
       // Lift slightly when backed up against the hedgerow so sightlines stay clear.
-      height += Math.min(1.1, pullRatio * 1.4);
+      height += Math.min(1.1, clampedRatio * 1.4);
     }
 
     desired.set(camX, height, camZ);
-    look.set(
-      head.x + Math.sin(caterpillar.getYaw()) * LOOK_AHEAD,
-      LOOK_HEIGHT + head.y * 0.4,
-      head.z - Math.cos(caterpillar.getYaw()) * LOOK_AHEAD,
-    );
+
+    // Damp look-ahead when clamped at the perimeter so `look` can never cross
+    // radially behind the camera and flip screen-forward 180°.
+    const effectiveLookAhead = LOOK_AHEAD * (1 - clampedRatio);
+    let lookX = head.x + Math.sin(caterpillar.getYaw()) * effectiveLookAhead;
+    let lookZ = head.z - Math.cos(caterpillar.getYaw()) * effectiveLookAhead;
+    const lookR = Math.hypot(lookX, lookZ);
+    const maxLookR = Math.max(1, maxCamR - 0.2);
+    if (lookR > maxLookR && lookR > 1e-5) {
+      lookX = (lookX / lookR) * maxLookR;
+      lookZ = (lookZ / lookR) * maxLookR;
+    }
+    look.set(lookX, LOOK_HEIGHT + head.y * 0.4, lookZ);
   }
 
   return {
