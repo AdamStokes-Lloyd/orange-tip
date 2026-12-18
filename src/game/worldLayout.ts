@@ -1,0 +1,538 @@
+// Generates the layout of a woodland-edge clearing: host plants, non-host
+// wildflowers, broadleaf shelters, perimeter bushes, a sturdy pupation stem,
+// and solid WorldColliders. Guarantees every host plant and the pupation stem
+// has a reachable shelter nearby so dodging the Robin is always fair.
+
+import {
+  findPlantSpecies,
+  type HabitatConfig,
+  type PlantKind,
+  type ShelterKind,
+  type SpeciesConfig,
+} from '../data/species';
+import type { WorldCollider } from './collision';
+
+export interface PlantInstance {
+  id: string;
+  kind: PlantKind;
+  isHost: boolean;
+  x: number;
+  z: number;
+  rotation: number;
+  /** Feeding / nudge trigger radius around the stalks. */
+  radius: number;
+  /** Solid stalk core radius the caterpillar slides around. */
+  solidRadius: number;
+  bitesTotal: number;
+  bitesRemaining: number;
+}
+
+export interface ShelterInstance {
+  id: string;
+  kind: ShelterKind;
+  x: number;
+  z: number;
+  rotation: number;
+  /** Radius under the foliage where holding Hide camouflages the caterpillar. */
+  coverRadius: number;
+  /** Solid support anchor (fern rhizome crown or oak-leaf prop twig). */
+  solidX: number;
+  solidZ: number;
+  solidRadius: number;
+}
+
+export interface PupationStem {
+  x: number;
+  z: number;
+  /** Trigger radius to start climbing the stem once mature. */
+  radius: number;
+  /** Solid woody trunk radius while still foraging. */
+  solidRadius: number;
+}
+
+export interface PerimeterBush {
+  id: string;
+  x: number;
+  z: number;
+  rotation: number;
+  scaleXZ: number;
+  scaleY: number;
+  solidRadius: number;
+}
+
+export interface WorldLayout {
+  seed: number;
+  gladeRadius: number;
+  plants: PlantInstance[];
+  shelters: ShelterInstance[];
+  pupationStem: PupationStem;
+  bushes: PerimeterBush[];
+  colliders: WorldCollider[];
+}
+
+type PlacedCircle = { x: number; z: number; r: number };
+
+const FERN_COVER_RADIUS = 1.85;
+const OAK_COVER_RADIUS = 1.65;
+/** Maximum fair distance from any host/pupation stem edge to nearest shelter cover edge. */
+const MAX_SHELTER_GAP = 2.45;
+const PUPATION_ORBIT_CLEARANCE = 2.65;
+/** Woody trunk the caterpillar cannot overlap. */
+const PUPATION_STEM_SOLID_RADIUS = 0.16;
+/**
+ * How far past body-to-bark contact pupation may begin.
+ * Final-instar contact is this solid radius plus the grown body radius
+ * (about 0.45 for the Orange-tip), so 0.25 of slack puts the trigger near 0.70.
+ * The previous 1.5 radius started the climb while the larva was still a
+ * body-length away from the trunk.
+ */
+export const PUPATION_TRIGGER_SLACK = 0.25;
+
+function pupationTriggerRadius(species: SpeciesConfig): number {
+  const scales = species.instarScales;
+  const matureScale = scales[scales.length - 1] ?? 1;
+  return (
+    PUPATION_STEM_SOLID_RADIUS +
+    species.baseBodyRadius * matureScale +
+    PUPATION_TRIGGER_SLACK
+  );
+}
+
+export function createWorldLayout(
+  species: SpeciesConfig,
+  habitat: HabitatConfig,
+  seed: number,
+): WorldLayout {
+  const rand = mulberry32(seed);
+  const occupied: PlacedCircle[] = [
+    // Keep the caterpillar's starting patch clear so it never spawns inside a stem.
+    { x: 0, z: 0, r: 2.2 },
+  ];
+
+  const plants: PlantInstance[] = [];
+  const shelters: ShelterInstance[] = [];
+
+  // Place the pupation stem anywhere around the clearing perimeter so it isn't
+  // stuck in one fixed compass quadrant.
+  const stemAngle = rand() * Math.PI * 2;
+  const pupationStem: PupationStem = {
+    x: Math.cos(stemAngle) * habitat.pupationStemDistance,
+    z: Math.sin(stemAngle) * habitat.pupationStemDistance,
+    radius: pupationTriggerRadius(species),
+    solidRadius: PUPATION_STEM_SOLID_RADIUS,
+  };
+  // Reserve extra space so the r=2.8 victory camera orbit stays unobstructed.
+  occupied.push({ x: pupationStem.x, z: pupationStem.z, r: PUPATION_ORBIT_CLEARANCE });
+
+  // Place a welcoming starter host plant and nearby fern ahead of spawn.
+  const starterHost = species.hostPlants[0];
+  if (starterHost) {
+    const x = -0.9;
+    const z = -3.7;
+    plants.push({
+      id: 'plant-0',
+      kind: starterHost.id,
+      isHost: true,
+      x,
+      z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.2,
+      solidRadius: starterHost.stalkRadius,
+      bitesTotal: starterHost.bites,
+      bitesRemaining: starterHost.bites,
+    });
+    occupied.push({ x, z, r: 1.45 });
+  }
+
+  const starterShelter = makeShelter('shelter-0', 'fern', 2.2, -3.5, rand() * Math.PI * 2);
+  shelters.push(starterShelter);
+  occupied.push({
+    x: starterShelter.x,
+    z: starterShelter.z,
+    r: starterShelter.coverRadius + 0.35,
+  });
+
+  // Guarantee a shelter within fair reach of the pupation stem while keeping the
+  // r = 2.75 victory camera orbit unobstructed (4.65 - 1.65 = 3.00 > 2.75).
+  const stemShelterAngle = stemAngle + (rand() < 0.5 ? 0.42 : -0.42);
+  const stemShelterPos = placeNearTarget(
+    rand,
+    pupationStem.x,
+    pupationStem.z,
+    PUPATION_ORBIT_CLEARANCE + OAK_COVER_RADIUS + 0.35,
+    PUPATION_ORBIT_CLEARANCE + OAK_COVER_RADIUS + 0.85,
+    OAK_COVER_RADIUS + 0.3,
+    habitat.gladeRadius - 2.0,
+    occupied,
+    stemShelterAngle,
+  );
+  if (stemShelterPos) {
+    const sh = makeShelter(
+      `shelter-${shelters.length}`,
+      'oak_leaf',
+      stemShelterPos.x,
+      stemShelterPos.z,
+      rand() * Math.PI * 2,
+    );
+    shelters.push(sh);
+    occupied.push({ x: sh.x, z: sh.z, r: sh.coverRadius + 0.3 });
+  }
+
+  // Distribute remaining shelters evenly across inner & outer rings so cover is everywhere.
+  const remainingShelters = Math.max(0, habitat.shelterCount - shelters.length);
+  for (let i = 0; i < remainingShelters; i++) {
+    const ringAngle =
+      ((i + 0.5) / remainingShelters) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const isOuter = i % 2 === 1;
+    const minR = isOuter ? 8.2 : 4.2;
+    const maxR = isOuter ? habitat.gladeRadius - 2.4 : 8.2;
+    const kind: ShelterKind = i % 2 === 0 ? 'oak_leaf' : 'fern';
+    const coverR = kind === 'fern' ? FERN_COVER_RADIUS : OAK_COVER_RADIUS;
+
+    const pos = placeNearAngle(
+      rand,
+      ringAngle,
+      minR,
+      maxR,
+      coverR + 0.35,
+      habitat.gladeRadius - 2.1,
+      occupied,
+    );
+    if (!pos) continue;
+
+    const sh = makeShelter(
+      `shelter-${shelters.length}`,
+      kind,
+      pos.x,
+      pos.z,
+      rand() * Math.PI * 2,
+    );
+    shelters.push(sh);
+    occupied.push({ x: sh.x, z: sh.z, r: coverR + 0.35 });
+  }
+
+  // Place host plants near shelters so no host plant ever becomes an unfair death trap.
+  const remainingHosts = Math.max(0, habitat.hostPlantCount - plants.length);
+  for (let i = 0; i < remainingHosts; i++) {
+    const plantSpecies =
+      species.hostPlants[(i + 1) % species.hostPlants.length];
+
+    let pos: { x: number; z: number } | null = null;
+    for (let sOffset = 0; sOffset < shelters.length && !pos; sOffset++) {
+      const anchorShelter = shelters[(i + 1 + sOffset) % shelters.length];
+      const desiredMin = anchorShelter.coverRadius + 1.45;
+      const desiredMax = anchorShelter.coverRadius + MAX_SHELTER_GAP + 0.5;
+      pos = placeNearTarget(
+        rand,
+        anchorShelter.x,
+        anchorShelter.z,
+        desiredMin,
+        desiredMax,
+        1.35,
+        habitat.gladeRadius - 1.9,
+        occupied,
+      );
+    }
+    if (!pos) continue;
+
+    plants.push({
+      id: `plant-${plants.length}`,
+      kind: plantSpecies.id,
+      isHost: true,
+      x: pos.x,
+      z: pos.z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.2,
+      solidRadius: plantSpecies.stalkRadius,
+      bitesTotal: plantSpecies.bites,
+      bitesRemaining: plantSpecies.bites,
+    });
+    occupied.push({ x: pos.x, z: pos.z, r: 1.4 });
+  }
+
+  // Guarantee enough total host nutrition (>= 100) even in compact custom habitats.
+  let totalHostNutrition = plants.reduce((sum, p) => {
+    if (!p.isHost) return sum;
+    const info = findPlantSpecies(species, p.kind);
+    return sum + info.nutrition * p.bitesTotal;
+  }, 0);
+  let fallbackAttempts = 0;
+  while (
+    totalHostNutrition < 100 &&
+    species.hostPlants.length > 0 &&
+    fallbackAttempts < 12
+  ) {
+    const plantSpecies =
+      species.hostPlants[fallbackAttempts % species.hostPlants.length];
+    const anchorShelter = shelters[fallbackAttempts % shelters.length];
+    const pos = placeNearTarget(
+      rand,
+      anchorShelter.x,
+      anchorShelter.z,
+      anchorShelter.coverRadius + 1.35,
+      anchorShelter.coverRadius + MAX_SHELTER_GAP + 0.5,
+      1.15,
+      habitat.gladeRadius - 1.6,
+      occupied,
+    );
+    fallbackAttempts++;
+    if (!pos) continue;
+    plants.push({
+      id: `plant-${plants.length}`,
+      kind: plantSpecies.id,
+      isHost: true,
+      x: pos.x,
+      z: pos.z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.2,
+      solidRadius: plantSpecies.stalkRadius,
+      bitesTotal: plantSpecies.bites,
+      bitesRemaining: plantSpecies.bites,
+    });
+    occupied.push({ x: pos.x, z: pos.z, r: 1.2 });
+    totalHostNutrition += plantSpecies.nutrition * plantSpecies.bites;
+  }
+
+  // Place non-host wildflowers (Meadow Buttercups) as realistic distractions.
+  for (let i = 0; i < habitat.distractorCount; i++) {
+    const distractor =
+      species.distractorPlants[i % species.distractorPlants.length];
+    if (!distractor) break;
+    const pos = placeNearAngle(
+      rand,
+      rand() * Math.PI * 2,
+      3.5,
+      habitat.gladeRadius - 2.1,
+      1.3,
+      habitat.gladeRadius - 1.9,
+      occupied,
+    );
+    if (!pos) continue;
+
+    plants.push({
+      id: `plant-${plants.length}`,
+      kind: distractor.id,
+      isHost: false,
+      x: pos.x,
+      z: pos.z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.05,
+      solidRadius: distractor.stalkRadius,
+      bitesTotal: 0,
+      bitesRemaining: 0,
+    });
+    occupied.push({ x: pos.x, z: pos.z, r: 1.3 });
+  }
+
+  // Generate deterministic perimeter bushes cleanly outside the playable glade so
+  // visuals and boundary collisions match with zero clipping.
+  const bushes = buildPerimeterBushes(habitat.gladeRadius, seed ^ 0x51a7);
+  const colliders = buildColliders(plants, shelters, pupationStem, bushes);
+
+  return {
+    seed,
+    gladeRadius: habitat.gladeRadius,
+    plants,
+    shelters,
+    pupationStem,
+    bushes,
+    colliders,
+  };
+}
+
+function makeShelter(
+  id: string,
+  kind: ShelterKind,
+  x: number,
+  z: number,
+  rotation: number,
+): ShelterInstance {
+  const coverRadius = kind === 'fern' ? FERN_COVER_RADIUS : OAK_COVER_RADIUS;
+  if (kind === 'fern') {
+    // Grounded central fern rhizome crown; fronds arch high above it.
+    return {
+      id,
+      kind,
+      x,
+      z,
+      rotation,
+      coverRadius,
+      solidX: x,
+      solidZ: z,
+      solidRadius: 0.16,
+    };
+  }
+  // Fallen oak leaf is propped up at one rear edge by a mossy twig anchor,
+  // leaving the entire underside open for the caterpillar to crawl beneath.
+  const propOffset = coverRadius * 0.72;
+  const solidX = x + Math.sin(rotation) * propOffset;
+  const solidZ = z + Math.cos(rotation) * propOffset;
+  return {
+    id,
+    kind,
+    x,
+    z,
+    rotation,
+    coverRadius,
+    solidX,
+    solidZ,
+    solidRadius: 0.14,
+  };
+}
+
+function buildPerimeterBushes(
+  gladeRadius: number,
+  seed: number,
+): PerimeterBush[] {
+  const rand = mulberry32(seed);
+  const count = 46;
+  const bushes: PerimeterBush[] = [];
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+    const scaleXZ = 0.95 + rand() * 0.65;
+    const scaleY = 0.65 + rand() * 0.45;
+    const visualRadius = 1.15 * scaleXZ;
+    // Place bush centres far enough out that foliage frames the edge cleanly
+    // without intruding into the playable glade radius.
+    const r = gladeRadius + visualRadius + 0.35 + rand() * 1.1;
+    bushes.push({
+      id: `bush-${i}`,
+      x: Math.cos(angle) * r,
+      z: Math.sin(angle) * r,
+      rotation: rand() * Math.PI * 2,
+      scaleXZ,
+      scaleY,
+      solidRadius: visualRadius * 0.85,
+    });
+  }
+  return bushes;
+}
+
+function buildColliders(
+  plants: readonly PlantInstance[],
+  shelters: readonly ShelterInstance[],
+  pupationStem: PupationStem,
+  bushes: readonly PerimeterBush[],
+): WorldCollider[] {
+  const colliders: WorldCollider[] = [];
+
+  for (const plant of plants) {
+    colliders.push({
+      id: plant.id,
+      kind: 'plant_stem',
+      x: plant.x,
+      z: plant.z,
+      radius: plant.solidRadius,
+      height: plant.kind === 'garlic_mustard' ? 1.85 : plant.kind === 'cuckooflower' ? 1.65 : 1.25,
+    });
+  }
+
+  for (const shelter of shelters) {
+    colliders.push({
+      id: shelter.id,
+      kind: 'shelter_crown',
+      x: shelter.solidX,
+      z: shelter.solidZ,
+      radius: shelter.solidRadius,
+      height: shelter.kind === 'fern' ? 1.35 : 1.15,
+    });
+  }
+
+  colliders.push({
+    id: 'pupation-stem',
+    kind: 'pupation_stem',
+    x: pupationStem.x,
+    z: pupationStem.z,
+    radius: pupationStem.solidRadius,
+    height: 2.7,
+  });
+
+  for (const bush of bushes) {
+    colliders.push({
+      id: bush.id,
+      kind: 'bush',
+      x: bush.x,
+      z: bush.z,
+      radius: bush.solidRadius,
+      height: bush.scaleY * 1.6,
+    });
+  }
+
+  return colliders;
+}
+
+function placeNearTarget(
+  rand: () => number,
+  targetX: number,
+  targetZ: number,
+  minDist: number,
+  maxDist: number,
+  ownRadius: number,
+  hardMaxRadius: number,
+  occupied: PlacedCircle[],
+  preferredAngle?: number,
+): { x: number; z: number } | null {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const angle =
+      preferredAngle !== undefined && attempt < 12
+        ? preferredAngle + (rand() - 0.5) * 0.5
+        : rand() * Math.PI * 2;
+    const dist = minDist + rand() * Math.max(0.1, maxDist - minDist);
+    const x = targetX + Math.cos(angle) * dist;
+    const z = targetZ + Math.sin(angle) * dist;
+    if (Math.hypot(x, z) > hardMaxRadius) continue;
+
+    if (isClear(x, z, ownRadius, occupied)) return { x, z };
+  }
+  return null;
+}
+
+function placeNearAngle(
+  rand: () => number,
+  preferredAngle: number,
+  minRadius: number,
+  maxRadius: number,
+  ownRadius: number,
+  hardMaxRadius: number,
+  occupied: PlacedCircle[],
+): { x: number; z: number } | null {
+  const upper = Math.min(maxRadius, hardMaxRadius);
+  const lower = Math.min(minRadius, upper);
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const angle =
+      attempt < 14
+        ? preferredAngle + (rand() - 0.5) * 0.6
+        : rand() * Math.PI * 2;
+    const dist = lower + rand() * Math.max(0, upper - lower);
+    const x = Math.cos(angle) * dist;
+    const z = Math.sin(angle) * dist;
+
+    if (isClear(x, z, ownRadius, occupied)) return { x, z };
+  }
+  return null;
+}
+
+function isClear(
+  x: number,
+  z: number,
+  ownRadius: number,
+  occupied: PlacedCircle[],
+): boolean {
+  for (const item of occupied) {
+    if (Math.hypot(x - item.x, z - item.z) < ownRadius + item.r) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Simple, fast seeded pseudo-random generator (returns 0..1). */
+export function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
