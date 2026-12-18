@@ -77,6 +77,26 @@ const OAK_COVER_RADIUS = 1.65;
 /** Maximum fair distance from any host/pupation stem edge to nearest shelter cover edge. */
 const MAX_SHELTER_GAP = 2.45;
 const PUPATION_ORBIT_CLEARANCE = 2.65;
+/** Woody trunk the caterpillar cannot overlap. */
+const PUPATION_STEM_SOLID_RADIUS = 0.16;
+/**
+ * How far past body-to-bark contact pupation may begin.
+ * Final-instar contact is this solid radius plus the grown body radius
+ * (about 0.45 for the Orange-tip), so 0.25 of slack puts the trigger near 0.70.
+ * The previous 1.5 radius started the climb while the larva was still a
+ * body-length away from the trunk.
+ */
+export const PUPATION_TRIGGER_SLACK = 0.25;
+
+function pupationTriggerRadius(species: SpeciesConfig): number {
+  const scales = species.instarScales;
+  const matureScale = scales[scales.length - 1] ?? 1;
+  return (
+    PUPATION_STEM_SOLID_RADIUS +
+    species.baseBodyRadius * matureScale +
+    PUPATION_TRIGGER_SLACK
+  );
+}
 
 export function createWorldLayout(
   species: SpeciesConfig,
@@ -98,8 +118,8 @@ export function createWorldLayout(
   const pupationStem: PupationStem = {
     x: Math.cos(stemAngle) * habitat.pupationStemDistance,
     z: Math.sin(stemAngle) * habitat.pupationStemDistance,
-    radius: 1.5,
-    solidRadius: 0.16,
+    radius: pupationTriggerRadius(species),
+    solidRadius: PUPATION_STEM_SOLID_RADIUS,
   };
   // Reserve extra space so the r=2.8 victory camera orbit stays unobstructed.
   occupied.push({ x: pupationStem.x, z: pupationStem.z, r: PUPATION_ORBIT_CLEARANCE });

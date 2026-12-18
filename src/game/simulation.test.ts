@@ -7,8 +7,15 @@ import {
 } from '../data/species';
 import { createFollowCamera } from '../followCamera';
 import { resolveCircleCollisions } from './collision';
-import { createGameSimulation, type GameEvent } from './simulation';
-import { createWorldLayout } from './worldLayout';
+import {
+  createGameSimulation,
+  isChrysalisVisible,
+  isLarvaVisible,
+  PUPATION_CLIMB_END,
+  PUPATION_GROUND_APPROACH,
+  type GameEvent,
+} from './simulation';
+import { createWorldLayout, PUPATION_TRIGGER_SLACK } from './worldLayout';
 
 function stepMany(
   sim: ReturnType<typeof createGameSimulation>,
@@ -391,5 +398,239 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     // Across 10 realistic runs, the Robin must actively engage the player (no dead runs).
     expect(totalSpottings).toBeGreaterThanOrEqual(8);
     expect(totalDodges).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('feeding pause and pupation approach', () => {
+  const calmPredator = {
+    ...ORANGE_TIP_SPECIES.predator,
+    spotRadius: 0,
+  };
+
+  it('pauses bite progress while Hide is held, then resumes the same bite', () => {
+    const sim = createGameSimulation(
+      { ...ORANGE_TIP_SPECIES, predator: calmPredator },
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    sim.start();
+
+    const host = sim.plants[0];
+    const approach = crawlTowards(sim, host.x + 0.85, host.z, 0.08);
+    expect(approach.arrived).toBe(true);
+    expect(Math.hypot(sim.caterpillar.x - host.x, sim.caterpillar.z - host.z)).toBeLessThanOrEqual(
+      host.radius,
+    );
+
+    let guard = 0;
+    while (sim.caterpillar.munchProgress < 0.35 && guard < 40) {
+      sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
+      guard++;
+    }
+    expect(sim.caterpillar.munchProgress).toBeGreaterThanOrEqual(0.35);
+    expect(sim.caterpillar.munchProgress).toBeLessThan(1);
+
+    const pausedAt = sim.caterpillar.munchProgress;
+    const targetId = sim.caterpillar.munchTargetId;
+    const growthBefore = sim.caterpillar.growth;
+    expect(targetId).toBe(host.id);
+
+    for (let i = 0; i < 12; i++) {
+      sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: true });
+      expect(sim.caterpillar.isHiding).toBe(true);
+      expect(sim.caterpillar.isMunching).toBe(false);
+      expect(sim.caterpillar.munchProgress).toBeCloseTo(pausedAt, 5);
+      expect(sim.caterpillar.munchTargetId).toBe(targetId);
+      expect(sim.caterpillar.growth).toBe(growthBefore);
+    }
+
+    sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
+    expect(sim.caterpillar.isMunching).toBe(true);
+    expect(sim.caterpillar.munchProgress).toBeGreaterThan(pausedAt);
+    expect(sim.caterpillar.munchTargetId).toBe(targetId);
+
+    const resumed: GameEvent[] = [];
+    for (let i = 0; i < 30; i++) {
+      resumed.push(...sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false }));
+    }
+    expect(resumed.some((event) => event.type === 'munch' && event.plantId === host.id)).toBe(
+      true,
+    );
+    expect(sim.caterpillar.growth).toBeGreaterThan(growthBefore);
+  });
+
+  it('clears a bite only after the caterpillar leaves the plant', () => {
+    const sim = createGameSimulation(
+      { ...ORANGE_TIP_SPECIES, predator: calmPredator },
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    sim.start();
+
+    const host = sim.plants[0];
+    expect(crawlTowards(sim, host.x + 0.85, host.z, 0.08).arrived).toBe(true);
+    let guard = 0;
+    while (sim.caterpillar.munchProgress < 0.35 && guard < 40) {
+      sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
+      guard++;
+    }
+    expect(sim.caterpillar.munchProgress).toBeGreaterThanOrEqual(0.35);
+
+    const left = crawlTowards(sim, 0, 0, 0.25);
+    expect(left.arrived).toBe(true);
+    expect(
+      Math.hypot(sim.caterpillar.x - host.x, sim.caterpillar.z - host.z),
+    ).toBeGreaterThan(host.radius);
+    expect(sim.caterpillar.munchProgress).toBe(0);
+    expect(sim.caterpillar.munchTargetId).toBeNull();
+    expect(sim.caterpillar.isMunching).toBe(false);
+  });
+
+  it('pupates against the trunk, crawls to the bark on the ground, then climbs straight up', () => {
+    const matureScale =
+      ORANGE_TIP_SPECIES.instarScales[ORANGE_TIP_SPECIES.instarScales.length - 1];
+    const quick = createGameSimulation(
+      {
+        ...ORANGE_TIP_SPECIES,
+        predator: calmPredator,
+        hostPlants: [
+          { ...ORANGE_TIP_SPECIES.hostPlants[0], nutrition: 100, bites: 1 },
+          ...ORANGE_TIP_SPECIES.hostPlants.slice(1),
+        ],
+      },
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    quick.start();
+
+    const contact =
+      quick.pupationStem.solidRadius + ORANGE_TIP_SPECIES.baseBodyRadius * matureScale;
+    expect(quick.pupationStem.radius).toBeCloseTo(contact + PUPATION_TRIGGER_SLACK, 5);
+    expect(quick.pupationStem.radius).toBeGreaterThan(contact);
+    expect(quick.pupationStem.radius).toBeLessThan(1);
+
+    const host = quick.plants[0];
+    let ready = false;
+    for (let i = 0; i < 500; i++) {
+      const dx = host.x - quick.caterpillar.x;
+      const dz = host.z - quick.caterpillar.z;
+      quick.step(0.05, { wishX: dx, wishZ: dz, hideHeld: false });
+      if (quick.phase === 'ready_to_pupate') {
+        ready = true;
+        break;
+      }
+    }
+    expect(ready).toBe(true);
+    expect(quick.caterpillar.bodyRadius).toBeCloseTo(
+      ORANGE_TIP_SPECIES.baseBodyRadius * matureScale,
+      5,
+    );
+
+    const stem = quick.pupationStem;
+    const toStemX = stem.x - quick.caterpillar.x;
+    const toStemZ = stem.z - quick.caterpillar.z;
+    const toStem = Math.hypot(toStemX, toStemZ);
+    const stageX = stem.x - (toStemX / toStem) * (stem.radius + 0.3);
+    const stageZ = stem.z - (toStemZ / toStem) * (stem.radius + 0.3);
+
+    let staged = false;
+    for (let i = 0; i < 900; i++) {
+      const dx = stageX - quick.caterpillar.x;
+      const dz = stageZ - quick.caterpillar.z;
+      const stemDist = Math.hypot(quick.caterpillar.x - stem.x, quick.caterpillar.z - stem.z);
+      if (Math.hypot(dx, dz) < 0.25 && stemDist > stem.radius) {
+        staged = true;
+        break;
+      }
+      expect(quick.phase).toBe('ready_to_pupate');
+      quick.step(0.05, { wishX: dx, wishZ: dz, hideHeld: false });
+    }
+    expect(staged).toBe(true);
+
+    const stagedDist = Math.hypot(quick.caterpillar.x - stem.x, quick.caterpillar.z - stem.z);
+    expect(stagedDist).toBeGreaterThan(stem.radius);
+    expect(stagedDist).toBeLessThan(1.5);
+    for (let i = 0; i < 8; i++) {
+      quick.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
+    }
+    expect(quick.phase).toBe('ready_to_pupate');
+
+    let startedDist = -1;
+    for (let i = 0; i < 200; i++) {
+      const dx = stem.x - quick.caterpillar.x;
+      const dz = stem.z - quick.caterpillar.z;
+      const events = quick.step(0.05, { wishX: dx, wishZ: dz, hideHeld: false });
+      if (events.some((event) => event.type === 'pupating_started')) {
+        startedDist = Math.hypot(quick.caterpillar.x - stem.x, quick.caterpillar.z - stem.z);
+        break;
+      }
+    }
+    expect(startedDist).toBeGreaterThan(contact);
+    expect(startedDist).toBeLessThanOrEqual(stem.radius + 1e-4);
+    expect(quick.caterpillar.y).toBe(0);
+
+    const grip = stem.solidRadius + quick.caterpillar.bodyRadius;
+    let sawGround = false;
+    let firstGroundDist = 0;
+    let lastGroundDist = 0;
+    let sawClimb = false;
+    let climbX = 0;
+    let climbZ = 0;
+    let firstClimbY = 0;
+    let lastClimbY = 0;
+
+    while (quick.phase === 'pupating') {
+      quick.step(0.05, { wishX: 1, wishZ: 1, hideHeld: true });
+      const progress = quick.pupationProgress;
+      const dist = Math.hypot(quick.caterpillar.x - stem.x, quick.caterpillar.z - stem.z);
+      if (progress < PUPATION_GROUND_APPROACH) {
+        sawGround = true;
+        expect(quick.caterpillar.y).toBe(0);
+        expect(dist).toBeGreaterThanOrEqual(grip - 1e-4);
+        if (!firstGroundDist) firstGroundDist = dist;
+        lastGroundDist = dist;
+      } else if (progress < PUPATION_CLIMB_END) {
+        expect(dist).toBeCloseTo(grip, 4);
+        expect(dist).toBeGreaterThan(0.35);
+        if (!sawClimb) {
+          sawClimb = true;
+          climbX = quick.caterpillar.x;
+          climbZ = quick.caterpillar.z;
+          firstClimbY = quick.caterpillar.y;
+        } else {
+          expect(quick.caterpillar.x).toBeCloseTo(climbX, 5);
+          expect(quick.caterpillar.z).toBeCloseTo(climbZ, 5);
+          expect(quick.caterpillar.y).toBeGreaterThanOrEqual(firstClimbY - 1e-6);
+        }
+        lastClimbY = quick.caterpillar.y;
+      }
+    }
+
+    expect(sawGround).toBe(true);
+    expect(lastGroundDist).toBeLessThan(firstGroundDist);
+    expect(sawClimb).toBe(true);
+    expect(lastClimbY).toBeGreaterThan(firstClimbY + 0.4);
+    expect(quick.phase).toBe('complete');
+    expect(quick.pupationProgress).toBe(1);
+  });
+
+  it('hands the larva off to the chrysalis with no shared frame', () => {
+    expect(PUPATION_GROUND_APPROACH).toBeLessThan(PUPATION_CLIMB_END);
+    expect(isLarvaVisible(0)).toBe(true);
+    expect(isChrysalisVisible(0)).toBe(false);
+
+    for (let step = 0; step <= 200; step++) {
+      const progress = step / 200;
+      const larva = isLarvaVisible(progress);
+      const chrysalis = isChrysalisVisible(progress);
+      expect(larva && chrysalis).toBe(false);
+      if (progress < PUPATION_CLIMB_END) {
+        expect(larva).toBe(true);
+        expect(chrysalis).toBe(false);
+      } else {
+        expect(larva).toBe(false);
+        expect(chrysalis).toBe(true);
+      }
+    }
   });
 });

@@ -21,6 +21,7 @@ import {
   type Scene,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
+import { isChrysalisVisible, PUPATION_CLIMB_END } from './game/simulation';
 import type {
   PlantInstance,
   PupationStem,
@@ -248,9 +249,10 @@ export function createFloraVisuals(
         stemVisual.beaconGlow.position.y = 1.9 + Math.sin(time * 2.6) * 0.14;
       }
 
-      if (pupationProgress > 0.3) {
+      if (isChrysalisVisible(pupationProgress)) {
         stemVisual.chrysalis.visible = true;
-        const reveal = Math.min(1, (pupationProgress - 0.3) / 0.7);
+        const span = Math.max(0.001, 1 - PUPATION_CLIMB_END);
+        const reveal = Math.min(1, (pupationProgress - PUPATION_CLIMB_END) / span);
         stemVisual.chrysalis.scale.setScalar(0.2 + reveal * 0.8);
       } else {
         stemVisual.chrysalis.visible = false;

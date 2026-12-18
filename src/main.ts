@@ -218,7 +218,7 @@ async function boot() {
         sim.plants,
         sim.phase === 'ready_to_pupate',
         sim.pupationProgress,
-        sim.caterpillar.munchTargetId,
+        sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
       );
       bird.update(sim.bird, elapsed);
       follow.update(

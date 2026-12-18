@@ -147,6 +147,32 @@ const MUNCH_DURATION = 0.68;
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
 const PUPATION_DURATION = 3.6;
+/**
+ * Pupation progress when the larva finishes the climb and the chrysalis takes over.
+ * The larva mesh hides below this value; the chrysalis mesh shows at and above it,
+ * so the two never share a frame.
+ */
+export const PUPATION_CLIMB_END = 0.38;
+/**
+ * Pupation progress spent walking along the ground to the foot of the stem.
+ * The vertical climb only starts after this, so the body does not rise while
+ * it is still closing the gap to the bark.
+ */
+export const PUPATION_GROUND_APPROACH = 0.14;
+/** Silk-girdle side of the stem. Matches the chrysalis anchor in flora.ts. */
+const PUPATION_GIRDLE_X = 0.23;
+const PUPATION_GIRDLE_Z = 0.04;
+const PUPATION_GIRDLE_HEIGHT = 0.95;
+
+/** True while the caterpillar mesh should be on screen. */
+export function isLarvaVisible(pupationProgress: number): boolean {
+  return pupationProgress < PUPATION_CLIMB_END;
+}
+
+/** True once the chrysalis mesh should be on screen. */
+export function isChrysalisVisible(pupationProgress: number): boolean {
+  return pupationProgress >= PUPATION_CLIMB_END;
+}
 const HIDE_BREAK_SIGHT_TIME = 0.3;
 const MIN_HIDDEN_TIME_TO_DODGE = 0.2;
 const SHELTER_FRINGE_GRACE = 0.22;
@@ -169,9 +195,11 @@ export function createGameSimulation(
   let activeContacts: CollisionContact[] = [];
   let prevContactIds = new Set<string>();
 
-  // Pupation climb start polar state (arcs smoothly around bark without cutting through stem).
+  // Ground approach from where pupation began, then a vertical climb at the bark.
   let pupationStartAngle = 0;
   let pupationStartDist = 0.5;
+  let pupationGoalAngle = 0;
+  let pupationGoalDist = 0.5;
 
   // Internal bird flight state
   let patrolTime = 0;
@@ -232,28 +260,41 @@ export function createGameSimulation(
     if (phase === 'pupating') {
       pupationTimer += dt;
       const progress = Math.min(1, pupationTimer / PUPATION_DURATION);
-      caterpillar.speed = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
       caterpillar.isHidden = false;
       caterpillar.hiddenDuration = 0;
       activeContacts = [];
 
-      // Smoothly skirt around the bark surface (never cutting through stem wood)
-      // and climb vertically to the silk girdle anchor (x + 0.23, y = 0.95, z + 0.04).
-      const climbT = Math.min(1, progress / 0.38);
-      const easeClimb = climbT * climbT * (3 - 2 * climbT);
-      const goalAngle = Math.atan2(0.04, 0.23);
-      const goalDist = Math.hypot(0.23, 0.04);
-      const angleDiff = Math.atan2(
-        Math.sin(goalAngle - pupationStartAngle),
-        Math.cos(goalAngle - pupationStartAngle),
-      );
-      const curAngle = pupationStartAngle + angleDiff * easeClimb;
-      const curDist = pupationStartDist + (goalDist - pupationStartDist) * easeClimb;
-      caterpillar.x = layout.pupationStem.x + Math.cos(curAngle) * curDist;
-      caterpillar.z = layout.pupationStem.z + Math.sin(curAngle) * curDist;
-      caterpillar.y = easeClimb * 0.95;
+      // Walk to the girdle side of the trunk on the ground, then climb straight up.
+      // Rising and moving inward at the same time reads as floating off the grass.
+      const stemX = layout.pupationStem.x;
+      const stemZ = layout.pupationStem.z;
+      if (progress < PUPATION_GROUND_APPROACH) {
+        const t = smoothstep(progress / PUPATION_GROUND_APPROACH);
+        const angleDiff = Math.atan2(
+          Math.sin(pupationGoalAngle - pupationStartAngle),
+          Math.cos(pupationGoalAngle - pupationStartAngle),
+        );
+        const curAngle = pupationStartAngle + angleDiff * t;
+        const curDist =
+          pupationStartDist + (pupationGoalDist - pupationStartDist) * t;
+        caterpillar.x = stemX + Math.cos(curAngle) * curDist;
+        caterpillar.z = stemZ + Math.sin(curAngle) * curDist;
+        caterpillar.y = 0;
+      } else {
+        caterpillar.x = stemX + Math.cos(pupationGoalAngle) * pupationGoalDist;
+        caterpillar.z = stemZ + Math.sin(pupationGoalAngle) * pupationGoalDist;
+        const climbSpan = PUPATION_CLIMB_END - PUPATION_GROUND_APPROACH;
+        const climbT = smoothstep(
+          Math.min(1, (progress - PUPATION_GROUND_APPROACH) / climbSpan),
+        );
+        caterpillar.y = climbT * PUPATION_GIRDLE_HEIGHT;
+      }
+      // A little crawl wave while the scripted climb is underway. Position is
+      // set above; this speed is only for the inchworm visual.
+      caterpillar.speed = progress < PUPATION_CLIMB_END ? 0.55 : 0;
+      faceStem();
 
       advancePassiveBird(dt);
       if (pupationTimer >= PUPATION_DURATION) {
@@ -394,11 +435,15 @@ export function createGameSimulation(
     }
   }
 
+  function clearBite() {
+    caterpillar.isMunching = false;
+    caterpillar.munchProgress = 0;
+    caterpillar.munchTargetId = null;
+  }
+
   function updateFeeding(dt: number, events: GameEvent[]) {
-    if (phase !== 'playing' || caterpillar.isHiding) {
-      caterpillar.isMunching = false;
-      caterpillar.munchProgress = 0;
-      caterpillar.munchTargetId = null;
+    if (phase !== 'playing') {
+      clearBite();
       return;
     }
 
@@ -428,6 +473,11 @@ export function createGameSimulation(
       if (caterpillar.munchTargetId !== nearestHost.id) {
         caterpillar.munchTargetId = nearestHost.id;
         caterpillar.munchProgress = 0;
+      }
+      // Holding Hide freezes the bite. A brief duck must not wipe the progress.
+      if (caterpillar.isHiding) {
+        caterpillar.isMunching = false;
+        return;
       }
       caterpillar.isMunching = true;
       caterpillar.munchProgress += dt / MUNCH_DURATION;
@@ -471,9 +521,9 @@ export function createGameSimulation(
       return;
     }
 
-    caterpillar.isMunching = false;
-    caterpillar.munchProgress = 0;
-    caterpillar.munchTargetId = null;
+    // Off the host plant the bite ends. Hide still must not count as tasting a distractor.
+    clearBite();
+    if (caterpillar.isHiding) return;
 
     if (
       nearestDistractor &&
@@ -526,6 +576,14 @@ export function createGameSimulation(
     }
   }
 
+  function faceStem() {
+    const inwardX = layout.pupationStem.x - caterpillar.x;
+    const inwardZ = layout.pupationStem.z - caterpillar.z;
+    if (inwardX * inwardX + inwardZ * inwardZ < 1e-8) return;
+    // yaw = 0 faces world -Z, matching normal steering.
+    caterpillar.yaw = Math.atan2(inwardX, -inwardZ);
+  }
+
   function updatePupationCheck(events: GameEvent[]) {
     if (phase !== 'ready_to_pupate') return;
     const dist = Math.hypot(
@@ -537,11 +595,11 @@ export function createGameSimulation(
       pupationTimer = 0;
       const dx = caterpillar.x - layout.pupationStem.x;
       const dz = caterpillar.z - layout.pupationStem.z;
+      const gripDist = layout.pupationStem.solidRadius + caterpillar.bodyRadius;
       pupationStartAngle = Math.atan2(dz, dx);
-      pupationStartDist = Math.max(
-        layout.pupationStem.solidRadius + caterpillar.bodyRadius,
-        Math.hypot(dx, dz),
-      );
+      pupationStartDist = Math.max(gripDist, Math.hypot(dx, dz));
+      pupationGoalAngle = Math.atan2(PUPATION_GIRDLE_Z, PUPATION_GIRDLE_X);
+      pupationGoalDist = gripDist;
       caterpillar.speed = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
@@ -922,6 +980,11 @@ export function createGameSimulation(
     },
     step,
   };
+}
+
+function smoothstep(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
 }
 
 function createInitialCaterpillar(species: SpeciesConfig): CaterpillarState {
