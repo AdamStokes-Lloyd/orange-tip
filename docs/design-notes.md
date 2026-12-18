@@ -24,6 +24,20 @@ Examples to build toward:
 
 Each new level should bring its own host plants, shelter, predator, and a place that is recognisable from the plants and the light. The layout generator and the simulation should stay general. Put the natural-history facts in `src/data/species.ts`, not in scattered `if` statements inside the renderer.
 
+## Weather, seasons, and wet levels
+
+Later levels can follow the real UK season and weather for that species, the way this first clearing is a spring woodland. A Small Heath day on the hills wants bright upland light. A high-summer Cinnabar verge wants a warmer sky of its own.
+
+Adult flight might pick up a little of that weather too. A windy day could add light gusts that nudge the butterfly as it flies, the way a breeze moves through a real meadow. Keep any gust gentle, so the flight stays lush and enjoyable. This is an idea to explore beside the pacing question below, and it should stay in that calm spirit.
+
+Wet levels are a high-priority picture, and a very British one:
+
+- A level in light rain, or in the quiet just after a summer downpour.
+- Translucent raindrops clinging to plant stems.
+- Golden hour after morning rain: heavy dew on the flowers, and butterflies glistening in the warm light like little jewels.
+
+Build the drops and dew where the player can actually see them, on stems, petals, and wings. Keep the effect light enough that a phone still runs smoothly.
+
 ## Open question: should later levels get harder?
 
 This is not decided.
