@@ -294,9 +294,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
       goalLabel.textContent =
         phase === 'ready_to_pupate'
           ? 'Find the glowing stem to pupate!'
-          : caterpillar.isMunching
-            ? 'Munching host plant…'
-            : 'Eat Cuckooflower & Garlic Mustard';
+          : caterpillar.isHiding && caterpillar.munchProgress > 0
+            ? 'Bite paused…'
+            : caterpillar.isMunching
+              ? 'Munching host plant…'
+              : 'Eat Cuckooflower & Garlic Mustard';
 
       renderVitality(caterpillar.vitality, caterpillar.maxVitality);
 

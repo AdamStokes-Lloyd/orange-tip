@@ -16,7 +16,7 @@ import {
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
-import type { CaterpillarState } from './game/simulation';
+import { isLarvaVisible, type CaterpillarState } from './game/simulation';
 
 const BODY_COLOUR = 0x5ecfc0;
 const STRIPE_COLOUR = 0xfff6e8;
@@ -341,7 +341,7 @@ export function createCaterpillarVisual(
       recordHead(bodyLength);
       layout(time, state.isMunching);
 
-      if (pupationProgress > 0.38) {
+      if (!isLarvaVisible(pupationProgress)) {
         root.visible = false;
       } else if (state.graceTimer > 0) {
         root.visible = Math.floor(time * 14) % 2 === 0;
