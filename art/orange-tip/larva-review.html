@@ -1,0 +1,105 @@
+﻿<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orange-tip · Caterpillar comparison</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;color:var(--foreground,light-dark(#183222,#eff3ea));font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+main{max-width:1150px;margin:auto}
+nav,footer,section{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+nav,footer{justify-content:space-between}
+nav{margin-bottom:10px}
+button{font:inherit;font-size:13px;font-weight:550;border:1px solid transparent;background:none;border-radius:30px;padding:6px 12px;cursor:pointer;color:inherit}
+button[aria-pressed=true]{background:var(--foreground,light-dark(#173324,#f0f2ed));color:var(--background,light-dark(#fff,#18251d))}
+button:is(:focus-visible,:hover){border-color:currentColor}
+#versions{border:1px solid var(--border,light-dark(#d7ded3,#526055));padding:2px;border-radius:30px;gap:1px}
+#versions button{padding:4px 11px}
+#stage{position:relative;aspect-ratio:25/16;overflow:hidden;border-radius:var(--radius,12px);cursor:zoom-in;touch-action:pan-y;user-select:none}
+#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transform-origin:var(--x,50%) var(--y,50%)}
+#stage[data-zoom=true]{cursor:zoom-out;touch-action:none}
+#stage[data-zoom=true] img{transform:scale(2.4)}
+#stage:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+footer{margin-top:10px;font-size:13px}
+#hint{opacity:.75;font-size:12px}
+@media(max-width:540px){nav{gap:3px}section{gap:0}button,#versions button{font-size:12px;padding:5px 7px}footer{gap:4px}}
+@media(max-width:370px){button,#versions button{font-size:11px;padding:5px}}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Compare the two models">
+<section id="views" aria-label="Camera">
+<button aria-pressed="true">Head</button>
+<button aria-pressed="false">Body</button>
+<button aria-pressed="false">Meadow</button>
+</section>
+<section id="versions" aria-label="Version">
+<button aria-pressed="false">Earlier</button>
+<button aria-pressed="true">Refined</button>
+</section>
+</nav>
+<div id="stage" role="button" aria-label="Magnify view" tabindex="0" aria-pressed="false">
+<img src="At the bud.png" alt="Refined head with fine curved hairs and jointed thoracic legs">
+<img hidden src="Earlier At the bud.png" alt="Previous head from the same camera">
+<img hidden src="Silique.png" alt="Profile of the larva gripping a seedpod">
+<img hidden src="Earlier Silique.png" alt="Previous caterpillar profile">
+<img hidden src="Meadow feeding.png" alt="The refined caterpillar feeding on cuckooflower">
+<img hidden src="Meadow light.png" alt="The previous Meadow light composition">
+</div>
+<footer><span id="caption" aria-live="polite">Look at the collar, the tiny eyes and the curve of the front legs.</span><span id="hint">Tap to magnify</span></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id);
+const stage=get('stage'), images=stage.querySelectorAll('img');
+let view=0, earlier=false, zoomed=false;
+const captions=[get('caption').textContent,'Follow the pale stripe from the tail to the raised thorax.','Check the outline against the spring grasses.'];
+function show(){
+  images.forEach((im,i)=>im.hidden=i!==view*2+Number(earlier));
+  get('caption').textContent=captions[view];
+}
+function zoom(on){
+  zoomed=on;
+  stage.dataset.zoom=String(on);
+  stage.setAttribute('aria-pressed',String(on));
+  stage.setAttribute('aria-label',on?'Reset zoom':'Magnify view');
+  get('hint').textContent=on?'Move to inspect · tap to reset':'Tap to magnify';
+}
+function controls(group,select){
+  const buttons=get(group).querySelectorAll('button');
+  buttons.forEach((b,i)=>b.onclick=()=>{
+    buttons.forEach((other,j)=>other.setAttribute('aria-pressed',String(j===i)));
+    select(i);
+    show();
+  });
+}
+controls('views',i=>{view=i;zoom(false)});
+controls('versions',i=>earlier=i===0);
+function pan(e){
+  const r=stage.getBoundingClientRect();
+  for(const [axis,n] of [['x',e?(e.clientX-r.left)/r.width:.5],['y',e?(e.clientY-r.top)/r.height:.5]])
+    stage.style.setProperty('--'+axis,Math.max(0,Math.min(100,n*100))+'%');
+}
+let start,moved;
+stage.onpointerdown=e=>{
+  start=[e.clientX,e.clientY];moved=false;
+  stage.setPointerCapture(e.pointerId);
+};
+stage.onpointermove=e=>{
+  if(!start)return;
+  moved ||= Math.hypot(e.clientX-start[0],e.clientY-start[1])>5;
+  if(zoomed && moved)pan(e);
+};
+stage.onpointercancel=()=>{start=null};
+stage.onpointerup=e=>{
+  if(start && !moved){pan(e);zoom(!zoomed)}
+  start=null;
+};
+stage.onkeydown=e=>{
+  if(e.key==='Escape')zoom(false);
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();pan();zoom(!zoomed)}
+};
+</script>
+</body>
+</html>

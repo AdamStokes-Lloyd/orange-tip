@@ -1,7 +1,10 @@
-﻿"""Run inside Blender with Meadow light.blend open. No edits or rendering."""
+﻿"""Run inside Blender with Meadow light.blend or Silique.blend open. No edits or rendering."""
 from functools import lru_cache
 from mathutils.bvhtree import BVHTree
 import bpy
+
+# A just-constructed scene needs its parent transforms evaluated before BVH checks.
+bpy.context.view_layer.update()
 
 def find(prefix):
     matches = [ob for ob in bpy.context.scene.objects if ob.name.startswith(prefix)]
@@ -17,7 +20,8 @@ def tree(prefix):
     )
 
 assert not bpy.utils.blend_paths(), "External files required"
-assert len(bpy.data.cameras) == 4
+refined = "05   Larva on the silique" in bpy.data.cameras
+assert len(bpy.data.cameras) == (5 if refined else 4)
 assert tree("Legs and prolegs").overlap(tree("Silique")), "Grip misses fruit"
 assert any(tree("Paired mandibles").overlap(tree(name))
            for name in ("Folded petals", "Buds and sepals")), "Mouth misses bud"
@@ -43,4 +47,22 @@ for number in range(1, 4):
     assert gap_mm < .075, (key, gap_mm)
     print(f"{key}  {length_mm:.3f} mm long, base within {gap_mm:.3f} mm of stem")
 
-print("Passed: three attached eggs, jaw and foot contact, four cameras, no external files.")
+if refined:
+    # Check each paired proleg independently. The first ten patches are
+    # generated in tail-to-head order before the thoracic limbs.
+    def contacting_patches(prefix, other, verts_per_patch):
+        mesh = find(prefix).data
+        touching = tree(prefix).overlap(tree(other))
+        return {mesh.polygons[face].vertices[0] // verts_per_patch for face, _ in touching}
+
+    contacts = contacting_patches('Legs and prolegs', 'Silique', 32*28)
+    gripping = set(range(10))
+    print("Attached prolegs and claspers:", sorted(contacts & gripping))
+    assert gripping <= contacts, ("Missing gripping feet", gripping - contacts)
+    assert tree('Cervical membrane').overlap(tree('Cuticle')), "Detached collar"
+    assert tree('Cervical membrane').overlap(tree('Head capsule')), "Head misses collar"
+    assert len(contacting_patches('Six stemmata', 'Head capsule', 16*9)) == 12
+    assert len(find('Spiracles').data.vertices) == 18*9*20
+    print("Passed: ten grips, connected collar, twelve ocelli and eighteen spiracles.")
+
+print("Passed: three attached eggs, jaw and foot contact, cameras and self-contained scene.")

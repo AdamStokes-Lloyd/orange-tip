@@ -1,4 +1,30 @@
-﻿# Meadow light
+﻿# Silique · Orange-tip caterpillar
+
+[Open the caterpillar comparison](larva-review.html) in a browser. Pick **Head**, **Body** or **Meadow** and switch between **Earlier** and **Refined**. The camera stays put when you change models. Click or tap to enlarge a detail, drag to inspect it and tap again to reset.
+
+![Refined caterpillar reaching for a bud](At%20the%20bud.png)
+
+The [editable scene](Silique.blend) opens on the [full body](Silique.png). Camera 02 shows the [head and bud](At%20the%20bud.png), and camera 01 gives the [wider feeding view](Meadow%20feeding.png). The original Meadow light scene supplies the plant, backdrop and lighting. All renders use Cycles.
+
+In the head view, look for the small eyes, short antennae, folded neck, leg joints and hooked claws. Along the body, the folds change depth and spacing. The pale stripe runs beneath the breathing openings. Fine hairs and their sockets follow the folds. The abdominal prolegs curve round the pod, with a pair of claspers at the tail.
+
+This is an interpretation of a late-instar larva based on the references below. The distribution of hairs, colour and soft tissue shapes are artistic approximations. The study is posed for close-up review and has no animation rig. No game files depend on it.
+
+## Rebuild the refined study
+
+Use Blender 4.5 LTS from this directory. [larva.py](larva.py) loads geometry helpers from [orange_forms.py](orange_forms.py) and works on the Meadow light scene in memory. The first command recreates the two earlier camera views. The second replaces the larva and writes a separate scene and three PNGs. Back up any edits to those outputs first.
+
+```sh
+blender -b "Meadow light.blend" --python-exit-code 1 -P larva.py -- before face profile
+blender -b "Meadow light.blend" --python-exit-code 1 -P larva.py -- final face profile wide
+blender -b "Silique.blend" --python-exit-code 1 -P check_scene.py
+```
+
+The checks cover the grip of each of the ten abdominal feet, the head and collar joins, the mouth at the bud, the eyes and spiracles, plus the earlier egg and scene checks.
+
+---
+
+# Meadow light
 
 [Open the local review](review.html) in a browser, then choose Feeding, Flowers or Eggs. Tap a detail to magnify it, move across the image to inspect it and tap again to reset. First study shows the original composition for comparison. The viewer works offline when kept beside the four PNGs.
 
