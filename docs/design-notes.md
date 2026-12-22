@@ -12,6 +12,15 @@ The game is meant to be played on a phone, in the browser, with one hand.
 
 Do not build a separate desktop-only control scheme. Keyboard support is a convenience for the same actions.
 
+## Later movement: guided climbing and a more tactile ground
+
+Keep Version 1 on the 2D ground plane so the first clearing ships cleanly and stays easy to control one-handed on a phone. The scripted pupation climb is the one exception.
+
+A later feel pass can add macro-realism without changing that simple control:
+
+- **Guided stem climbing.** Pushing into a tall host plant stalk, such as Cuckooflower, latches the caterpillar onto that stem's path. Push up to climb toward the tall flower heads and seedpods; push down to climb back to the soil. The camera tilts gently to frame the stalk. Free-form 3D climbing on arbitrary surfaces would tangle mobile cameras and thumbstick controls, so later climbing stays on a guided path.
+- **Tactile ground obstacles and undulations.** Mossy twigs, pebbles, roots, and gentle soil contours let the player weave around small obstacles. The caterpillar's body segments drape naturally over bumps. The same one-handed thumbstick controls stay in place.
+
 ## Later levels: other UK species and places
 
 Version 1 is the Orange-tip at a woodland edge. The data is already split so a new level can be another species in another habitat, without rewriting the rules.
