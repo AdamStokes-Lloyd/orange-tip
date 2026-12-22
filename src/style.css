@@ -280,10 +280,16 @@ body {
   color: #fffdf5;
 }
 
-@media (max-width: 640px) {
+/* Lift the status line above the 96px Hide button on phone viewports.
+   Width alone misses landscape phones (Pixel 8 Pro is ~915–1000 CSS px
+   wide and ~412 px tall). Height and coarse-pointer landscape cover that
+   short edge without moving the desktop pill off the bottom. */
+@media (max-width: 640px),
+  (max-height: 520px),
+  ((orientation: landscape) and (pointer: coarse)) {
   .status-pill {
     bottom: calc(max(22px, env(safe-area-inset-bottom)) + 106px);
-    max-width: 88vw;
+    max-width: min(72vw, 28rem);
   }
 }
 

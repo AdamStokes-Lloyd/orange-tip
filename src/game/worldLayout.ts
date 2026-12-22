@@ -80,6 +80,16 @@ const PUPATION_ORBIT_CLEARANCE = 2.65;
 /** Woody trunk the caterpillar cannot overlap. */
 const PUPATION_STEM_SOLID_RADIUS = 0.16;
 /**
+ * Ground-distance trigger for host bites. Tightened from 1.2 so feeding
+ * starts when the hatchling is close enough to lift onto the low bowed
+ * pods, rather than stretching across most of a body-length. Automated
+ * playthroughs stop steering at 0.72, so this ring still covers that
+ * approach. The starter plant sits 0.9 to the left of spawn, so 0.95
+ * still lets a mostly-forward crawl begin the first bite. Shelter
+ * fairness is unchanged: it uses plant coordinates, not this trigger.
+ */
+export const HOST_FEED_RADIUS = 0.95;
+/**
  * How far past body-to-bark contact pupation may begin.
  * Final-instar contact is this solid radius plus the grown body radius
  * (about 0.45 for the Orange-tip), so 0.25 of slack puts the trigger near 0.70.
@@ -136,7 +146,7 @@ export function createWorldLayout(
       x,
       z,
       rotation: rand() * Math.PI * 2,
-      radius: 1.2,
+      radius: HOST_FEED_RADIUS,
       solidRadius: starterHost.stalkRadius,
       bitesTotal: starterHost.bites,
       bitesRemaining: starterHost.bites,
@@ -242,7 +252,7 @@ export function createWorldLayout(
       x: pos.x,
       z: pos.z,
       rotation: rand() * Math.PI * 2,
-      radius: 1.2,
+      radius: HOST_FEED_RADIUS,
       solidRadius: plantSpecies.stalkRadius,
       bitesTotal: plantSpecies.bites,
       bitesRemaining: plantSpecies.bites,
@@ -284,7 +294,7 @@ export function createWorldLayout(
       x: pos.x,
       z: pos.z,
       rotation: rand() * Math.PI * 2,
-      radius: 1.2,
+      radius: HOST_FEED_RADIUS,
       solidRadius: plantSpecies.stalkRadius,
       bitesTotal: plantSpecies.bites,
       bitesRemaining: plantSpecies.bites,
