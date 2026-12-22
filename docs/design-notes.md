@@ -75,11 +75,13 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 **The caterpillar and the chrysalis do not share a frame.** The larva hides and the chrysalis appears at the same progress, `PUPATION_CLIMB_END` (0.38), when the climb reaches the silk girdle. `isLarvaVisible` and `isChrysalisVisible` are the checks both meshes use. Previously the chrysalis appeared at 0.30 and the caterpillar hid at 0.38, so both showed for about a third of a second.
 
+**The first bite meets a low pod.** Cuckooflower and garlic mustard keep their tall recognising flowers, and add three bowed fruiting stems whose pods sit near hatchling mouth height. While munching, the front segments lift toward the active pod, the jaws close, and that stem recoils. Host feeding radius is `HOST_FEED_RADIUS` (0.95), down from 1.2, so the bite starts inside a short lean rather than a body-length stretch. Hide still pauses the bite and eases out of the pose; walking away cancels both at once.
+
+**The status line clears the Hide button on short phones.** `.status-pill` lifts above the Hide button on narrow portrait screens, on short viewports, and on coarse-pointer landscape, so a Pixel 8 Pro on its side no longer parks the two on the same bottom edge.
+
 ## Watchlist
 
 Things to look at again as the clearing and the art grow. None of these are bugs to fix before the next art pass.
 
-- **Mouth-to-food gap while feeding.** Bites are decided by distance on the ground, so the head can sit visibly short of the pod. Astra’s modelling plan already measures this on seed `101` and describes the first bite that should close it. See [the contact section of that plan](astra-3d/README.md).
 - **Phone performance as the clearing fills in.** Grass, bushes, and distant trees are instanced in `src/world.ts`. Host plants and shelters in `src/flora.ts` are still separate objects, and `src/main.ts` creates the renderer with antialiasing on (pixel ratio capped at 2). More plants will mean more draw calls. Measure on a phone before adding detail.
 - **Shadow flags on imported models.** `src/assets/assetManager.ts` sets `castShadow` and `receiveShadow` on every mesh from a `.glb`. The renderer does not turn shadows on yet, so those flags currently do nothing. Revisit them when real Blender models arrive, or when desktop shadow polish is added. Leaving them on without a shadow map is harmless today and expensive later.
-- **Landscape phone HUD.** In `src/style.css`, the status line is lifted above the Hide button only inside `@media (max-width: 640px)`. A phone in landscape is often wider than 640 CSS pixels and shorter than the portrait layout (a Pixel 8 Pro landscape view is on the order of 1000 pixels wide). The status line can then sit on the same bottom edge as the Hide button. Check that pair in landscape before calling the HUD finished. A height or orientation rule will likely fit better than width alone.

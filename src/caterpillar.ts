@@ -16,6 +16,7 @@ import {
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
+import type { BitePoint } from './floraBite';
 import { isLarvaVisible, type CaterpillarState } from './game/simulation';
 
 const BODY_COLOUR = 0x5ecfc0;
@@ -38,6 +39,9 @@ const TRAIL_STEP = 0.045;
 /** Pre-populate initial trail to full L5 length so growing never exhausts trail points. */
 const MAX_INSTAR_SCALE = 1.25;
 
+/** Front-segment lift weights while feeding; rear feet stay planted. */
+const FEED_LIFT_WEIGHTS = [1, 0.64, 0.3, 0.08];
+
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
   readonly position: Vector3;
@@ -50,6 +54,7 @@ export interface CaterpillarVisual {
     time: number,
     state: Readonly<CaterpillarState>,
     pupationProgress: number,
+    biteTarget?: BitePoint | null,
   ): void;
   dispose(): void;
 }
@@ -64,6 +69,7 @@ export function createCaterpillarVisual(
   const customModel = assets.instantiate('caterpillar.orange_tip');
   let customPivot: Group | null = null;
   const segments: Group[] = [];
+  const jaws: Mesh[] = [];
   const ownedDisposables: { dispose(): void }[] = [];
 
   if (customModel) {
@@ -124,6 +130,13 @@ export function createCaterpillarVisual(
           eye.position.set(side * radius * 0.4, radius * 0.2, -radius * 0.8);
           segment.add(eye);
         }
+        for (const side of [-1, 1]) {
+          const jaw = new Mesh(smallSphere, bodyMaterial);
+          jaw.scale.set(radius * 0.22, radius * 0.16, radius * 0.34);
+          jaw.position.set(side * radius * 0.16, -radius * 0.18, -radius * 0.92);
+          segment.add(jaw);
+          jaws.push(jaw);
+        }
       } else if (index > 1 && index < RADII.length - 1) {
         for (const side of [-1, 1]) {
           const foot = new Mesh(smallSphere, footMaterial);
@@ -153,7 +166,11 @@ export function createCaterpillarVisual(
   let sideReach = 0;
   let smoothScale = 0.72;
   let hideBlend = 0;
+  let feedBlend = 0;
   let crawlPhase = 0;
+  const biteTarget: BitePoint = { x: 0, y: 0, z: 0 };
+  let hasBiteTarget = false;
+  let biteProgress = 0;
 
   const position = new Vector3();
   const here = new Vector3();
@@ -168,7 +185,10 @@ export function createCaterpillarVisual(
     yaw = 0;
     smoothScale = bodyScale;
     hideBlend = 0;
+    feedBlend = 0;
     crawlPhase = 0;
+    hasBiteTarget = false;
+    biteProgress = 0;
     trail.length = 0;
     const maxLength = (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE;
     const steps = Math.max(12, Math.round(maxLength / TRAIL_STEP));
@@ -245,20 +265,28 @@ export function createCaterpillarVisual(
     );
   }
 
+  function feedLift(index: number): number {
+    if (feedBlend <= 0.001) return 0;
+    const weight = FEED_LIFT_WEIGHTS[index] ?? 0;
+    return weight * 0.26 * smoothScale * feedBlend;
+  }
+
   function layout(time: number, isMunching: boolean) {
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
     const squashFactor = 1 - hideBlend * 0.26;
+    const feeding = feedBlend > 0.02 && hasBiteTarget;
 
     if (customPivot) {
-      customPivot.position.set(headX, headY, headZ);
-      customPivot.rotation.set(0, -yaw, 0);
+      const lift = feedLift(0);
+      customPivot.position.set(headX, headY + lift, headZ);
+      customPivot.rotation.set(feeding ? -0.28 * feedBlend : 0, -yaw, 0);
       customPivot.scale.set(
         smoothScale,
         smoothScale * squashFactor,
         smoothScale,
       );
-      position.set(headX, headY + 0.22 * smoothScale, headZ);
+      position.set(headX, headY + 0.22 * smoothScale + lift, headZ);
       shadow.position.set(headX, 0.005, headZ);
       shadow.scale.setScalar(smoothScale);
       shadow.visible = headY < 0.35;
@@ -266,32 +294,59 @@ export function createCaterpillarVisual(
       return;
     }
 
+    let leanX = 0;
+    let leanZ = 0;
+    if (feeding) {
+      const dx = biteTarget.x - headX;
+      const dz = biteTarget.z - headZ;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 1e-4) {
+        const lean = Math.min(0.3, dist * 0.7) * feedBlend;
+        leanX = (dx / dist) * lean;
+        leanZ = (dz / dist) * lean;
+      }
+    }
+
+    const jawClose = feeding ? Math.min(1, biteProgress) : 1;
+    if (jaws.length === 2) {
+      const open = (1 - jawClose) * 0.11 * RADII[0];
+      jaws[0].position.x = -RADII[0] * 0.16 - open;
+      jaws[1].position.x = RADII[0] * 0.16 + open;
+      jaws[0].rotation.z = open * 1.8;
+      jaws[1].rotation.z = -open * 1.8;
+    }
+
     for (let i = 0; i < segments.length; i++) {
       const distance = i * gap;
       pointBehind(distance, here);
 
       const wave = waveHeight(i);
+      const lift = feedLift(i);
       const munchBob =
         i === 0 && isMunching
-          ? Math.abs(Math.sin(time * 13)) * 0.06 * smoothScale
+          ? Math.abs(Math.sin(time * 13)) * 0.025 * smoothScale * feedBlend
           : 0;
 
       // Rest belly cleanly above y = 0.006 so ground decals never slice lower flanks.
       const baseY =
         here.y + RADII[i] * SQUASH * smoothScale * squashFactor + 0.006;
-      const y = baseY + wave + munchBob;
+      const y = baseY + wave + lift + munchBob;
 
       const segment = segments[i];
-      segment.position.set(here.x, y, here.z);
+      const frontLean = i === 0 ? 1 : i === 1 ? 0.45 : 0;
+      segment.position.set(
+        here.x + leanX * frontLean,
+        y,
+        here.z + leanZ * frontLean,
+      );
       segment.scale.set(smoothScale, smoothScale * squashFactor, smoothScale);
 
       if (i === 0) {
-        segment.rotation.set(
-          isMunching ? Math.sin(time * 13) * 0.2 : 0,
-          -yaw,
-          0,
-        );
-        position.set(here.x, y, here.z);
+        const pitch = feeding
+          ? -0.55 * feedBlend + Math.sin(time * 13) * 0.06 * feedBlend
+          : 0;
+        segment.rotation.set(pitch, -yaw, 0);
+        position.set(segment.position.x, y, segment.position.z);
       } else {
         pointBehind(Math.max(0, distance - 0.16 * smoothScale), ahead);
         const aheadWave = waveHeight(Math.max(0, i - 1));
@@ -299,7 +354,12 @@ export function createCaterpillarVisual(
           ahead.y +
           RADII[i - 1] * SQUASH * smoothScale * squashFactor +
           0.006 +
-          aheadWave;
+          aheadWave +
+          feedLift(Math.max(0, i - 1));
+        if (i === 1) {
+          ahead.x += leanX;
+          ahead.z += leanZ;
+        }
         segment.lookAt(ahead);
       }
     }
@@ -321,17 +381,41 @@ export function createCaterpillarVisual(
     getYaw: () => yaw,
     getSideReach: () => sideReach,
     resetTrail,
-    update(dt, time, state, pupationProgress) {
+    update(dt, time, state, pupationProgress, nextBiteTarget = null) {
       headX = state.x;
       headY = state.y;
       headZ = state.z;
       yaw = state.yaw;
+      biteProgress = state.munchProgress;
 
       const scaleEase = 1 - Math.exp(-5 * dt);
       smoothScale += (state.bodyScale - smoothScale) * scaleEase;
 
       const targetHide = state.isHiding ? 1 : 0;
       hideBlend += (targetHide - hideBlend) * (1 - Math.exp(-10 * dt));
+
+      // Hide eases out of the feeding pose; walking off the plant drops it at once.
+      if (state.isMunching && nextBiteTarget) {
+        biteTarget.x = nextBiteTarget.x;
+        biteTarget.y = nextBiteTarget.y;
+        biteTarget.z = nextBiteTarget.z;
+        hasBiteTarget = true;
+        feedBlend += (1 - feedBlend) * (1 - Math.exp(-12 * dt));
+      } else if (state.isHiding && state.munchTargetId && hasBiteTarget) {
+        if (nextBiteTarget) {
+          biteTarget.x = nextBiteTarget.x;
+          biteTarget.y = nextBiteTarget.y;
+          biteTarget.z = nextBiteTarget.z;
+        }
+        feedBlend += (0 - feedBlend) * (1 - Math.exp(-10 * dt));
+        if (feedBlend < 0.02) {
+          feedBlend = 0;
+          hasBiteTarget = false;
+        }
+      } else {
+        feedBlend = 0;
+        hasBiteTarget = false;
+      }
 
       if (state.speed > 0.04) {
         crawlPhase += dt * (4.5 + state.speed * 4.2);
