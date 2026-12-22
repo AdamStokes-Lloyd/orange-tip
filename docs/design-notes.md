@@ -38,6 +38,15 @@ Wet levels are a high-priority picture, and a very British one:
 
 Build the drops and dew where the player can actually see them, on stems, petals, and wings. Keep the effect light enough that a phone still runs smoothly.
 
+## Night-flying moths
+
+Alongside day-flying moths like the Cinnabar, explore a **night-flying UK moth** level.
+
+- **Visual mood.** Dark, lush, and moody: limited visibility, with plants bathed in soft moonlight. The darker picture is also naturally friendly to mobile GPUs.
+- **Gameplay.** The moon could help with navigation or guidance, echoing how real moths orient themselves by moonlight.
+
+This is an idea to explore beside the other later levels. Version 1 stays the spring woodland clearing.
+
 ## Open question: should later levels get harder?
 
 This is not decided.
