@@ -1,7 +1,4 @@
-// Renders the Orange-tip caterpillar: blue-green with a pale stripe along each side.
-// The body is a chain of spheres following the path the head has walked, with
-// instar growth scaling, organic pitched inchworm crawl waves, munching head-bobs,
-// hiding tuck poses, smooth pupation bark climbing, and optional Blender .glb swap.
+// The skinned Orange-tip and procedural fallback share one path and camera anchor.
 
 import {
   CanvasTexture,
@@ -17,6 +14,7 @@ import {
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
 import type { CaterpillarState } from './game/simulation';
+import { createStrideAnimator, isStrideRig } from './stride';
 
 const BODY_COLOUR = 0x5ecfc0;
 const STRIPE_COLOUR = 0xfff6e8;
@@ -62,6 +60,7 @@ export function createCaterpillarVisual(
   scene.add(root);
 
   const customModel = assets.instantiate('caterpillar.orange_tip');
+  const motion = customModel && isStrideRig(customModel) ? createStrideAnimator(customModel) : null;
   let customPivot: Group | null = null;
   const segments: Group[] = [];
   const ownedDisposables: { dispose(): void }[] = [];
@@ -169,14 +168,21 @@ export function createCaterpillarVisual(
     smoothScale = bodyScale;
     hideBlend = 0;
     crawlPhase = 0;
+    motion?.reset();
+    motion?.animate(0, 0, smoothScale, 0, null);
+    root.visible = true;
     trail.length = 0;
     const maxLength = (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE;
     const steps = Math.max(12, Math.round(maxLength / TRAIL_STEP));
-    for (let i = steps; i >= 1; i--) {
-      const distance = i * TRAIL_STEP;
-      const bend = Math.sin((distance / maxLength) * Math.PI) * 0.16;
-      trail.push(new Vector3(x + bend, 0, z + distance));
+    let lastBend = 0;
+    let depth = z;
+    for (let i = 1; i <= steps; i++) {
+      const bend = Math.sin((i / steps) * Math.PI) * 0.16;
+      depth += Math.sqrt(TRAIL_STEP ** 2 - (bend - lastBend) ** 2);
+      trail.push(new Vector3(x + bend, 0, depth));
+      lastBend = bend;
     }
+    trail.reverse();
     layout(0, false);
   }
 
@@ -205,34 +211,20 @@ export function createCaterpillarVisual(
   }
 
   function pointBehind(distance: number, target: Vector3) {
-    let remaining = distance;
-    let newerX = headX;
-    let newerY = headY;
-    let newerZ = headZ;
-
-    for (let i = trail.length - 1; i >= 0; i--) {
-      const older = trail[i];
-      const span = Math.hypot(
-        newerX - older.x,
-        newerY - older.y,
-        newerZ - older.z,
-      );
-      if (span >= remaining && span > 0) {
-        const t = remaining / span;
-        target.set(
-          newerX + (older.x - newerX) * t,
-          newerY + (older.y - newerY) * t,
-          newerZ + (older.z - newerZ) * t,
-        );
-        return;
-      }
-      remaining -= span;
-      newerX = older.x;
-      newerY = older.y;
-      newerZ = older.z;
+    // Only the span to the newest point is partial. All previous spans are
+    // TRAIL_STEP long, so each joint can sample the path in constant time.
+    const last = trail.length - 1;
+    target.set(headX, headY, headZ);
+    const firstSpan = target.distanceTo(trail[last]);
+    if (distance <= firstSpan) {
+      if (firstSpan > 0) target.lerp(trail[last], distance / firstSpan);
+      return;
     }
-
-    target.set(newerX, newerY, newerZ);
+    const steps = (distance - firstSpan) / TRAIL_STEP;
+    const whole = Math.floor(steps);
+    const index = last - whole;
+    if (index <= 0) target.copy(trail[0]);
+    else target.lerpVectors(trail[index], trail[index - 1], steps - whole);
   }
 
   function waveHeight(index: number): number {
@@ -252,6 +244,16 @@ export function createCaterpillarVisual(
 
     if (customPivot) {
       customPivot.position.set(headX, headY, headZ);
+      if (motion) {
+        customPivot.scale.setScalar(smoothScale);
+        sideReach = motion.bend(smoothScale, yaw, pointBehind);
+        position.set(headX, headY + 0.21 * smoothScale, headZ);
+        pointBehind(bodyLength * 0.45, here);
+        shadow.position.set(here.x, 0.005, here.z);
+        shadow.scale.setScalar(smoothScale);
+        shadow.visible = headY < 0.35;
+        return;
+      }
       customPivot.rotation.set(0, -yaw, 0);
       customPivot.scale.set(
         smoothScale,
@@ -322,6 +324,7 @@ export function createCaterpillarVisual(
     getSideReach: () => sideReach,
     resetTrail,
     update(dt, time, state, pupationProgress) {
+      const travel = Math.hypot(state.x - headX, state.y - headY, state.z - headZ);
       headX = state.x;
       headY = state.y;
       headZ = state.z;
@@ -333,23 +336,27 @@ export function createCaterpillarVisual(
       const targetHide = state.isHiding ? 1 : 0;
       hideBlend += (targetHide - hideBlend) * (1 - Math.exp(-10 * dt));
 
-      if (state.speed > 0.04) {
+      if (!motion && state.speed > 0.04) {
         crawlPhase += dt * (4.5 + state.speed * 4.2);
       }
 
       const bodyLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
+      if (pupationProgress > 0.38) {
+        root.visible = false;
+        return;
+      }
+      motion?.animate(dt, travel, smoothScale, hideBlend, state.isMunching ? state.munchProgress : null);
       recordHead(bodyLength);
       layout(time, state.isMunching);
 
-      if (pupationProgress > 0.38) {
-        root.visible = false;
-      } else if (state.graceTimer > 0) {
+      if (state.graceTimer > 0) {
         root.visible = Math.floor(time * 14) % 2 === 0;
       } else {
         root.visible = true;
       }
     },
     dispose() {
+      motion?.dispose();
       scene.remove(root);
       for (const item of ownedDisposables) item.dispose();
       shadowGeo.dispose();

@@ -4,6 +4,8 @@
 
 import { Box3, Group, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { isStrideRig } from '../stride';
 
 export interface AssetManifestEntry {
   glb: string | null;
@@ -20,7 +22,7 @@ export interface AssetManager {
   /** Preload any configured .glb models listed in manifest.json. */
   loadManifest(): Promise<void>;
   /**
-   * Returns a cloned, height-normalised Group if a custom .glb is loaded for `key`,
+   * Returns a cloned Group (authored scale for Stride, normalised otherwise) if a custom .glb is loaded for `key`,
    * or null so the caller uses its procedural low-poly fallback.
    */
   instantiate(key: string): Group | null;
@@ -50,6 +52,7 @@ export function createAssetManager(
         if (!entry.glb) return;
         try {
           const gltf = await loader.loadAsync(entry.glb);
+          gltf.scene.animations = gltf.animations;
           const normalised = normaliseModel(gltf.scene, entry);
           prototypes.set(key, normalised);
         } catch (error) {
@@ -66,7 +69,9 @@ export function createAssetManager(
     loadManifest,
     instantiate(key) {
       const proto = prototypes.get(key);
-      return proto ? proto.clone(true) : null;
+      if (!proto) return null;
+      // Bone references must point into the new instance, never the prototype.
+      return cloneSkeleton(proto) as Group;
     },
     hasCustomModel(key) {
       return prototypes.has(key);
@@ -75,9 +80,6 @@ export function createAssetManager(
 }
 
 function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
-  const wrapper = new Group();
-  wrapper.add(root);
-
   root.traverse((obj) => {
     if (obj instanceof Mesh) {
       obj.castShadow = true;
@@ -85,6 +87,10 @@ function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
     }
   });
 
+  if (isStrideRig(root)) return root;
+
+  const wrapper = new Group();
+  wrapper.add(root);
   const box = new Box3().setFromObject(root);
   if (box.isEmpty()) return wrapper;
   const size = new Vector3();

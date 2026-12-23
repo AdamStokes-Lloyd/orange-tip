@@ -1,4 +1,43 @@
-﻿# Silique · Orange-tip caterpillar
+# Stride · playable Orange-tip
+
+[Open the motion review](motion.html) locally. Select **Crawl**, **Feed**, **Hide** or **Idle**. Drag the slider to scrub and select ¼× to follow individual footfalls. The player uses Blender renders. The game loads only [orange-tip.glb](../../public/models/orange-tip.glb).
+
+[Stride.blend](Stride.blend) opens on the 24-frame crawl. Press Space to play. Toggle overlays with Shift+Alt+Z to see the rig. Select OrangeTipRig and use the Dope Sheet’s Action Editor to choose a clip. The last frame of each loop repeats the first, so stop playback one frame early.
+
+| Action | Blender keys at 24 fps | In game |
+| --- | --- | --- |
+| Crawl | 1–25 | A wave runs from the claspers towards the head. One cycle advances 0.46 game units at scale 1. |
+| Feed | 1–13 | Each bite closes the mandibles in time with the food event. |
+| Hide | 1–9 | The head retracts and the belly settles. Slow movement still plays the crawl. |
+| Idle | 1–49 | The front lifts and searches while the feet remain planted. |
+
+The game mesh uses the body and head colours from Silique. I thickened the silhouette for the follow camera, painted fine markings into a 768 × 256 texture and omitted individual hairs. The same mesh scales through all five instars. The gait and timing are artistic approximations. Each leg pair shares a control, so individual left and right feet cannot grip different surfaces independently.
+
+The rig has 14 axial controls, eight grip controls and two mandibles. [The animator](../../src/stride.ts) bends each segment along the path recorded by the head. Blender supplies the in-place action. The game layers it over a bite or tuck using the first Hide frame as the neutral pose. Preserve the clip names, matching Crawl and Hide channels, bone names, head origin and stride property when editing.
+
+The GLB contains 1,952 triangles, one material and a single skinned mesh. It uses one draw call for the animal plus the existing separate ground shadow. Set the caterpillar GLB to `null` in [the manifest](../../public/models/manifest.json) to use the procedural fallback.
+
+## Rebuild Stride
+
+Run in this directory with Blender 4.5 LTS. The first command reads Silique and **replaces** Stride.blend and the game GLB. Save manual edits under another name before rebuilding. Blender may warn that the mesh has no armature parent during export. The modifier points to the sole armature. Keeping the mesh at the glTF scene root avoids inheriting a second transform. The editable scene restores the parent.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P stride.py
+blender -b Stride.blend --python-exit-code 1 -P motion_frames.py -- frames
+```
+
+The second command renders optional review frames. Use FFmpeg to tile them into the four local sheets for motion.html. The sheets stay outside the game build.
+
+```sh
+ffmpeg -i frames/Crawl-%02d.png -vf tile=4x6 -frames:v 1 -q:v 2 Crawl.jpg
+ffmpeg -i frames/Feed-%02d.png -vf tile=4x3 -frames:v 1 -q:v 2 Feed.jpg
+ffmpeg -i frames/Hide-%02d.png -vf tile=3x3 -frames:v 1 -q:v 2 Hide.jpg
+ffmpeg -i frames/Idle-%02d.png -vf tile=4x4 -frames:v 1 -q:v 2 Idle.jpg
+```
+
+Run `npm test` and `npm run build` from the project root. The rig tests use Three.js with a substitute image decoder and canvas. Check the texture, frame pacing and tight turns in the game on a phone as part of visual review.
+
+# Silique · Orange-tip caterpillar
 
 [Open the caterpillar comparison](larva-review.html) in a browser. Pick **Head**, **Body** or **Meadow** and switch between **Earlier** and **Refined**. The camera stays put when you change models. Click or tap to enlarge a detail, drag to inspect it and tap again to reset.
 
