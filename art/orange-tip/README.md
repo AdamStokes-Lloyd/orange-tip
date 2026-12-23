@@ -1,5 +1,19 @@
 # Woodland Edge — First Light
 
+## Woodland floor
+
+[Original ground](woodland-floor/before.jpg) · [Refined ground](woodland-floor/after.jpg) · [First approach](woodland-floor/path.jpg) · [Leaf litter](woodland-floor/litter.jpg) · [Rootlets](woodland-floor/roots.jpg)
+
+The first two captures use the same follow camera at 960 × 540 on High, with seed `101` and the HUD hidden. The others use closer review cameras. Compare [undisturbed moss](woodland-floor/moss.jpg) with [the caterpillar crossing it](woodland-floor/crossing.jpg) from the same angle.
+
+Adam’s May photograph informed the contrast between pale moss cushions and darker upright shoots. The September close-ups informed the curved needles and fine stalks. The spring woodland guided the pools of light and the broader leaves at the edge. Autumn and winter references supplied the folds and dark undersides of old litter. The originals stay outside the game and repository.
+
+[Blender’s floor script](floor.py) generates a seamless 1536 × 1536 [soil texture](../../public/models/woodland-floor.jpg) and a 512 × 512 [shared texture](../../public/models/floor-detail.png). The two moss types occupy the lower half and the two leaf silhouettes occupy the upper half. Run the floor command below to regenerate just these textures. The [Three.js ground cover](../../src/understory.ts) supplies the shape of each patch and places the rootlets at the fern crowns.
+
+The ground remains level for collision and foot placement. Six samples along the caterpillar’s trail press the cover down locally. The material restores it as the tail passes or the caterpillar climbs. The graphics settings adjust the viewing distance per layer. Groups outside the camera view are skipped with a margin for shadow casters. Small ground details provide no additional hiding bonus.
+
+## Original First Light study
+
 [See the clearing](first-light/clearing.jpg) · [Flower detail](first-light/bloom.jpg) · [Feeding](first-light/bite.jpg) · [Fern](first-light/shelter.jpg) · [Phone layout](first-light/play.jpg)
 
 The four close and angled views use review cameras in the Three.js scene. The phone layout shows the regular follow camera in a mobile Chromium viewport. Run the game with `?seed=101` to approach the same cuckooflower and fern. The Field Guide (**?**) contains the graphics settings.
@@ -8,15 +22,15 @@ Open [First Light.blend](First%20Light.blend) in Blender 4.5. Switch to Material
 
 The [flower](../../public/models/cuckooflower.glb) stores one bowed pod template. Keep its name `SiliqueArm`, base at the origin and tip one unit along local +Z (+Y after export). The game places three copies down low so the hatchling can feed from the ground. That height and the pull towards the mouth are gameplay choices. Each bite takes 20 frames at 24 fps. The [fern](../../public/models/fern.glb) uses a single vertex-coloured mesh. Both exports carry a `firstLight` marker to preserve authored origins and scale.
 
-The [ground tile](../../public/models/woodland-floor.jpg) repeats under broad patches of canopy shade. Small plants, dew, grit, twigs and leaf litter are decorative. They share instanced geometry and add no obstacles. Only nearby details are submitted for drawing.
+## Graphics settings and rebuilding
 
-| Field Guide setting | Pixel ratio cap | Shadow map | Ground detail radius |
+| Field Guide setting | Pixel ratio cap | Shadow map | Base detail radius |
 | --- | --- | --- | --- |
 | Performance | 1 | Off | 6, without dew |
 | High (default) | 1.5 | 1024 | 9 |
 | Ultra | 2 | 2048 | 14 |
 
-To regenerate the pair and the tile, run these commands in this directory. The scripts overwrite the scene, both GLBs and the JPEG. Save any manual changes separately first.
+To regenerate the plant pair and ground textures, run these commands in this directory. The scripts overwrite the scene, both GLBs, the JPEG and the PNG. Save any manual changes separately first.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P first_light.py

@@ -43,6 +43,8 @@ const FEED_LIFT_WEIGHTS = [1, 0.64, 0.3, 0.08];
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
   readonly position: Vector3;
+  /** Six points on the trail where vegetation yields under the body. */
+  readonly groundTrail: readonly Vector3[];
   /** Current jaw tip for visual contact with the food. */
   readonly mouth?: Vector3;
   getYaw(): number;
@@ -173,6 +175,7 @@ export function createCaterpillarVisual(
   let hasBiteTarget = false;
   let biteProgress = 0;
 
+  const groundTrail = Array.from({length: 6}, () => new Vector3());
   const position = new Vector3();
   const here = new Vector3();
   const mouth = new Vector3();
@@ -270,6 +273,9 @@ export function createCaterpillarVisual(
   function layout(bite: number | null) {
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
+    for (let i = 0; i < groundTrail.length; i++) {
+      pointBehind(bodyLength * i / (groundTrail.length - 1), groundTrail[i]);
+    }
     const squashFactor = 1 - hideBlend * 0.26;
     const feeding = feedBlend > 0.02 && hasBiteTarget;
 
@@ -383,6 +389,7 @@ export function createCaterpillarVisual(
 
   return {
     position,
+    groundTrail,
     mouth,
     getYaw: () => yaw,
     getSideReach: () => sideReach,
@@ -430,6 +437,7 @@ export function createCaterpillarVisual(
 
       const bodyLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
       if (!isLarvaVisible(pupationProgress)) {
+        for (const p of groundTrail) p.set(0, 100, 0);
         root.visible = false;
         return;
       }

@@ -297,6 +297,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     const follow = createFollowCamera();
     follow.resize(390, 844);
     const proxyCat = {
+      groundTrail: [],
       position: new Vector3(0, 0.2, 0),
       getYaw: () => sim.caterpillar.yaw,
       getSideReach: () => 0,

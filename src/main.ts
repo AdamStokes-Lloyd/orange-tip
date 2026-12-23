@@ -242,7 +242,6 @@ async function boot() {
       handleEvents(events);
       syncInputOverlayState();
 
-      world.update(dt, elapsed, sim.caterpillar);
       const biteTarget = flora.getActiveBiteTarget(
         sim.plants,
         sim.caterpillar.munchTargetId,
@@ -280,6 +279,7 @@ async function boot() {
       hud.sync(sim);
     }
 
+    world.update(guideOpen ? 0 : dt, elapsed, sim.caterpillar, caterpillar.groundTrail, follow.camera);
     renderer.render(world.scene, follow.camera);
   }
 

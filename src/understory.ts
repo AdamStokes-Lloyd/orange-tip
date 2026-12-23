@@ -3,33 +3,105 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  Frustum,
+  Matrix4,
+  type PerspectiveCamera,
+  Quaternion,
+  Sphere,
   InstancedMesh,
+  MeshDepthMaterial,
   MeshLambertMaterial,
   MeshPhongMaterial,
+  RGBADepthPacking,
   SphereGeometry,
   Object3D,
   type Scene,
+  type Texture,
   Vector3,
 } from 'three';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 
-// All the small details share a handful of draws. Keep litter below the
-// walking plane's visual tolerance and tall blades out of the first approach.
-export function addUnderstory(scene: Scene, layout: WorldLayout) {
+// Sample the same broad pools of light on the soil and everything rooted in it.
+export function canopyLight(x: number, z: number) {
+  const light =
+    Math.sin(1.3 * x - 0.8 * z) -
+    Math.sin(2.1 * z + 0.67 * x) +
+    0.65 * Math.cos(4 * x - 3 * z) +
+    0.58 * Math.sin(3.8 * z + x) +
+    0.29 * Math.cos(7 * z + 6 * x);
+  return Math.max(0, Math.min(1, light * 0.45 + 0.58));
+}
+
+// The ground stays walkable. Press the small vegetation beneath the curved
+// body, including when turning. Compare to the trail in 3D so the grass
+// springs back as the larva climbs. Shadow and colour passes share this code.
+const press = (drop: boolean) => `
+  #include <begin_vertex>
+  vec3 sampleAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+  sampleAt.y = 0.0;
+  vec3 delta = sampleAt - back[0];
+  float nearest = dot(delta,delta);
+  if (nearest < 12.25) {
+    for (int i=1; i<6; i++) {
+      delta = sampleAt - back[i];
+      nearest = min(nearest,dot(delta,delta));
+    }
+    float spring = mix(.045, 1., smoothstep(.088, .32, nearest));
+    ${drop ? 'transformed.y += (spring-1.) * instanceMatrix[3].y / length(instanceMatrix[1].xyz);' : 'transformed.y *= spring;'}
+  }
+`;
+
+export function addUnderstory(
+  scene: Scene,
+  layout: WorldLayout,
+  atlas: Texture | null = null,
+) {
   const random = mulberry32(layout.seed ^ 8045);
   const material = new MeshLambertMaterial({
     vertexColors: true,
     side: DoubleSide,
   });
+  const cutouts = new MeshPhongMaterial({
+    map: atlas,
+    vertexColors: true,
+    side: DoubleSide,
+    alphaTest: 0.49,
+
+    specular: 0x0e0d09,
+    shininess: 18,
+  });
+  const shadow = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  const back = Array.from({ length: 6 }, () => new Vector3(0, 100, 0));
   const meshes: InstancedMesh[] = [];
   const dewMaterial = new MeshPhongMaterial({
     color: 0x9ac3a1,
     specular: 0xffffff,
     shininess: 45,
     transparent: true,
-    opacity: 0.73,
+    opacity: 0.51,
     depthWrite: false,
   });
+  for (const mat of [material, cutouts, shadow, dewMaterial]) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.back = { value: back };
+      // A drop has its origin on the blade, unlike the other meshes.
+      const deform = press(mat === dewMaterial);
+      shader.vertexShader =
+        'uniform vec3 back[6];\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', deform);
+    };
+    mat.customProgramCacheKey = () =>
+      mat === dewMaterial ? 'dew' : 'ground-cover';
+  }
+  // Reject whole tufts behind or well outside the camera, allowing for
+  // displaced tips, shadows and small camera moves between compactions.
+  const frustum = new Frustum();
+  const clip = new Matrix4();
+  const lastEye = new Vector3();
+  const lastTurn = new Quaternion();
+  const bounds = new Sphere(new Vector3(), 2);
+  let lastFov = -1,
+    lastAspect = -1;
   const selectNearby: ((x: number, z: number, radius: number) => void)[] = [];
   const dummy = new Object3D();
   const colour = new Color();
@@ -38,7 +110,8 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
     new Vector3(Math.cos(a) * r, h, Math.sin(a) * r);
   const coords: number[] = [],
     colours: number[] = [],
-    indices: number[] = [];
+    indices: number[] = [],
+    uv: number[] = [];
   function pt(p: Vector3, hex: number, brightness = 1) {
     const c = colour.setHex(hex).multiplyScalar(brightness);
     colours.push(c.r, c.g, c.b);
@@ -49,58 +122,103 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
     indices.push(a, b, c, a, c, d);
   }
 
-  function scatter(name: string, count: number, size: number, tall = false) {
+  // Scatter in drifts, with a few colonies framing the starter path. Only
+  // the taller clumps need a wide exclusion around the food and shelters.
+  type Kind = 'grass' | 'litter' | 'wood' | 'moss' | 'spores' | 'spring';
+  const banks = [
+    [-1.08, 0.73],
+    [1.24, 0.36],
+    [-1.8, -2.6],
+    [0.73, -1.89],
+    [-0.73, 2.15],
+    [2.6, -0.75],
+  ];
+  for (let i = 0; i < 162; i++) {
+    const a = random() * tau;
+    const r = Math.sqrt(random()) * (layout.gladeRadius + 1);
+    banks.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  function scatter(
+    name: string,
+    kind: Kind,
+    count: number,
+    size: number,
+    range = 1,
+  ) {
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(coords, 3));
     geo.setAttribute('color', new Float32BufferAttribute(colours, 3));
+    if (uv.length) geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    coords.length = colours.length = indices.length = 0;
-    const mesh = new InstancedMesh(geo, material, count);
+    const mesh = new InstancedMesh(geo, uv.length ? cutouts : material, count);
+    coords.length = colours.length = indices.length = uv.length = 0;
+    const tall = kind === 'grass' || kind === 'spring';
     mesh.name = name;
     mesh.receiveShadow = true;
-    mesh.castShadow = tall;
+    mesh.castShadow = kind === 'grass' || kind === 'wood';
+    if (mesh.castShadow) mesh.customDepthMaterial = shadow;
     let i = 0;
-    for (let n = 0; n < count * 4 && i < count; n++) {
+    for (let n = 0; n < count * 6 && i < count; n++) {
       const a = random() * tau;
-      const r = Math.sqrt(random()) * (layout.gladeRadius + 2);
-      const x = r * Math.sin(a),
-        z = r * Math.cos(a);
-      const scale = (0.42 + 0.92 * random()) * size;
-      if (r < 1.45 || (z < 0 && z > -4 && Math.abs(x - 0.22 * z) < 0.66))
+      const bank = banks[n % banks.length];
+      const colony = kind === 'moss' || kind === 'spores';
+      const grouped = colony || random() < 0.58;
+      const r = grouped
+        ? 0.65 * random() ** 0.68 + (colony ? 0 : 0.47)
+        : Math.sqrt(random()) * (layout.gladeRadius + 2);
+      const x = r * Math.sin(a) + (grouped ? bank[0] : 0);
+      const z = r * Math.cos(a) + (grouped ? bank[1] : 0);
+      const scale = (0.55 + 0.74 * random()) * size;
+      if (kind === 'spring' && Math.hypot(x, z) < 4.7) continue;
+      // Leave a winding gap to the first host and clear the spawn trail.
+      if (
+        z > -4 &&
+        z < 2.8 &&
+        Math.abs(x - (z < 0 ? 0.23 * z : 0.09)) < (tall || colony ? 0.7 : 0.42)
+      )
         continue;
       if (
-        Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.85
+        Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.88
       )
         continue;
       if (
         layout.plants.some(
-          (p) => Math.hypot(x - p.x, z - p.z) < (tall ? 0.87 : 0.33),
+          (p) => Math.hypot(x - p.x, z - p.z) < (tall || colony ? 0.86 : 0.42),
         )
       )
         continue;
       if (
         layout.shelters.some(
-          (s) => Math.hypot(x - s.x, z - s.z) < (tall ? s.coverRadius : 0.28),
+          (s) => Math.hypot(x - s.x, z - s.z) < (tall ? s.coverRadius : 0.4),
         )
       )
         continue;
+
       dummy.position.set(x, 0, z);
       dummy.rotation.y = a + random() * tau;
-      dummy.scale.set(scale, scale * (0.68 + 0.49 * random()), scale);
+      dummy.scale.set(scale, scale * (0.69 + 0.46 * random()), scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      const shade = 0.59 + random() * 0.72;
-      mesh.setColorAt(
-        i,
-        colour.setRGB(shade * (0.75 + 0.45 * random()), shade, shade * 0.96),
-      );
+      const shade =
+        (0.78 + 0.48 * random()) * (0.44 + 0.67 * canopyLight(x, z));
+      if (kind === 'litter') {
+        const dry = random();
+        colour.setRGB(
+          0.36 + 0.73 * dry,
+          0.41 + 0.67 * dry,
+          0.52 + 0.59 * random(),
+        );
+      } else {
+        colour.setRGB(0.72 + 0.51 * random(), 1, 0.86 + 0.3 * random());
+      }
+      mesh.setColorAt(i, colour.multiplyScalar(shade));
       i++;
     }
     mesh.count = i;
     let droplets: InstancedMesh | undefined;
     let drops: Float32Array | undefined;
-    if (tall) {
+    if (kind === 'grass') {
       // Sample a point on the upper half of a blade, using the same instance
       // transform as its tuft. Keep the droplets to a single extra draw.
       const dew = new InstancedMesh(
@@ -116,7 +234,7 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
         other.fromBufferAttribute(geo.getAttribute('position'), index + 1);
         mesh.getMatrixAt(j * 5, dummy.matrix);
         dummy.position.copy(attach.lerp(other, 0.5)).applyMatrix4(dummy.matrix);
-        dummy.scale.setScalar(0.009 + (0.006 * (j % 4)) / 3);
+        dummy.scale.setScalar(0.008 + (0.006 * (j % 4)) / 3);
         dummy.updateMatrix();
         dew.setMatrixAt(j, dummy.matrix);
       }
@@ -133,13 +251,20 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
     const tints = mesh.instanceColor!.array.slice();
     mesh.frustumCulled = false;
     selectNearby.push((x, z, radius) => {
-      const distance = tall ? radius * 1.48 : radius;
+      const distance = radius * range;
+      // Thin the far edge of each layer across a band rather than
+      // revealing whole colonies at once as the camera advances.
       let visible = 0;
       let wet = 0;
       for (let n = 0; n < i; n++) {
         const dx = x - matrices[16 * n + 12],
           dz = z - matrices[16 * n + 14];
-        if (dx * dx + dz * dz > distance * distance) continue;
+        const limit = distance * (0.66 + ((n * 61) % 101) * 0.0044);
+        if (dx * dx + dz * dz > limit * limit) continue;
+        if (lastFov > 0) {
+          bounds.center.set(x - dx, 0.23, z - dz);
+          if (!frustum.intersectsSphere(bounds)) continue;
+        }
         for (let k = 0; k < 16; k++)
           mesh.instanceMatrix.array[visible * 16 + k] = matrices[n * 16 + k];
         for (let k = 0; k < 3; k++)
@@ -174,7 +299,7 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
 
   for (let j = 0; j < 6; j++) {
     const a = j * 2.4;
-    const width = radial(a + 1.57, 0.015 + 0.022 * random(), 0);
+    const width = radial(a + 1.57, 0.009 + 0.014 * random(), 0);
     const h = 0.24 + 0.36 * random();
     const lean = 0.1 + 0.25 * random();
     const shade = j === 2 ? 0xc1b35b : j % 2 ? 0x81aa39 : 0x4c8f39;
@@ -199,76 +324,264 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
       }
     }
   }
-  scatter('Woodland grasses', 870, 1, true);
+  scatter('Woodland grasses', 'grass', 1040, 0.96, 1.32);
 
-  // Low lobed leaves with a raised central vein and curled margins.
-  for (let j = 0; j <= 14; j++) {
-    const t = j / 14;
-    const span =
-      (0.095 + 0.023 * Math.cos(8 * Math.PI * t)) *
-        Math.sqrt(Math.sin(Math.PI * t)) +
-      0.001;
-    const h = 0.006 + 0.02 * t * t + 0.013 * Math.sin(8 * t) ** 2;
-    const k = pt(new Vector3(-span, h, 0.47 * t), 0x894320, 0.63 + 0.48 * t);
-    pt(new Vector3(0, 0.017 + 0.022 * t * t, 0.47 * t), 0xe6ab51);
-    pt(new Vector3(span * 0.91, h + 0.009, 0.47 * t), 0xae6429, 1 - 0.33 * t);
-    if (j) {
-      quad(k - 3, k, k + 1, k - 2);
-      quad(k - 2, k + 1, k + 2, k - 1);
+  // Curl two leaf blades independently. The outer edges lift and the
+  // pointed blade twists across the lobed one. Both share the vein atlas.
+  for (let j = 0; j < 2; j++) {
+    const angle = j * 1.12 - 0.48;
+    const along = radial(angle, 1, 0),
+      side = radial(angle + Math.PI / 2, 1, 0);
+    for (let row = 0; row <= 5; row++) {
+      const t = row / 5;
+      for (let k = 0; k <= 4; k++) {
+        const s = k / 2 - 1;
+        const p = along.clone().multiplyScalar((t - 0.46) * (j ? 0.68 : 0.55));
+        p.addScaledVector(
+          side,
+          0.219 * s + 0.052 * Math.sin(5 * t + j) + 0.102 * j,
+        );
+        p.y =
+          0.009 +
+          0.009 * j +
+          0.115 * s * s * (0.55 + 0.45 * Math.sin(5 * t + j)) +
+          0.071 * t ** 5 +
+          0.013 * Math.cos(12 * t + s * 3);
+        const i = pt(p, j ? 0xa3a3ae : 0xfff9df, 0.8 + 0.23 * s + 0.29 * t);
+        uv.push(0.5 * j + 0.011 + (0.478 * k) / 4, 0.506 + 0.488 * t);
+        if (row && k) quad(i - 6, i - 1, i, i - 5);
+      }
     }
   }
-  scatter('Curled leaf litter', 195, 1.04);
+  scatter('Curled leaf litter', 'litter', 670, 1.12, 0.88);
 
-  // Scattered grit and a snapped twig with a lighter break.
-  for (let j = 0; j < 4; j++) {
-    const origin = radial(j * 2.31, 0.09 * j, 0);
-    const r = random() * 0.055 + 0.025;
-    const top = pt(
-      origin.clone().add(new Vector3(0.01, 0.54 * r, 0)),
-      0xab9b81,
+  // Cracked twig, a tapering fork and a fan of copper-coloured needles.
+  function branch(path: Vector3[], r: number, bark: number, tip: number) {
+    const axis = path[path.length - 1].clone().sub(path[0]).normalize();
+    const across = axis
+      .clone()
+      .cross(new Vector3(0, 1, 0))
+      .normalize();
+    const normal = across.clone().cross(axis);
+    path.forEach((p, j) => {
+      const t = j / (path.length - 1);
+      const radius = r * (1 - 0.57 * t);
+      for (let k = 0; k < 5; k++) {
+        const a = (tau * k) / 5;
+        const v = p.clone().addScaledVector(across, radius * Math.cos(a));
+        v.addScaledVector(normal, radius * Math.sin(a));
+        const i = pt(
+          v,
+          t === 1 ? tip : bark,
+          (0.76 + 0.34 * Math.sin(a)) * (1 + 0.1 * Math.cos(j * 13 + k)),
+        );
+        if (j) {
+          const next = k === 4 ? i - 4 : i + 1;
+          quad(i - 5, next - 5, next, i);
+          if (t === 1 && k > 1) indices.push(i - k, i - 1, i);
+        }
+      }
+    });
+  }
+  const fork = new Vector3(0.09, 0.022, -0.014);
+  branch(
+    [
+      new Vector3(-0.52, 0.018, -0.006),
+      new Vector3(-0.21, 0.035, 0.03),
+      fork,
+      new Vector3(0.27, 0.035, -0.094),
+      new Vector3(0.44, 0.021, -0.082),
+    ],
+    0.032,
+    0x614232,
+    0xc08c4d,
+  );
+  branch(
+    [fork, new Vector3(0.16, 0.044, 0.062), new Vector3(0.33, 0.048, 0.097)],
+    0.016,
+    0x65462f,
+    0xad8549,
+  );
+  for (let n = 0; n < 7; n++) {
+    const a = 2.4 * n;
+    const root = radial(a, 0.15 + random() * 0.25, 0.006);
+    const i = pt(root, 0x633729);
+    pt(root.clone().add(radial(a + 1.57, 0.013, 0.002)), 0xbe7a41);
+    pt(root.clone().add(radial(a + 0.86, 0.214, 0.032)), 0xcf9357);
+    pt(root.clone().add(radial(a + 0.87, 0.226, 0.036)), 0xaa6833);
+    pt(root.clone().add(radial(a + 0.75, 0.39, 0.006)), 0x8f5926);
+    quad(i, i + 1, i + 2, i + 3);
+    indices.push(i + 2, i + 3, i + 4);
+  }
+  scatter('Forked wood and needles', 'wood', 290, 0.97, 0.84);
+
+  // Non-planar, intersecting sprays in a low dome. The forward lean of
+  // outer sprays gives a continuous silhouette even when seen from above.
+  for (let j = 0; j < 7; j++) {
+    const a = j * 2.4;
+    const tall = j % 3 === 0;
+    const h = tall ? 0.355 : 0.248;
+    const width = tall ? 0.26 : 0.32;
+    const base = radial(a, 0.049 * j, -0.012);
+    const tangent = radial(a + 1.57, width, 0);
+    for (let k = 0; k <= 2; k++) {
+      const t = k / 2;
+      for (let s = -1; s <= 1; s++) {
+        const p = base.clone().addScaledVector(tangent, s * (0.82 + 0.3 * t));
+        p.add(
+          radial(
+            a,
+            0.024 * j * t * t + 0.051 * (1 - s * s),
+            h * t * (1.13 - 0.045 * j - 0.15 * s * s),
+          ),
+        );
+        const i = pt(p, 0xffffff, 0.45 + 0.78 * t);
+        uv.push((tall ? 0.5 : 0) + 0.014 + 0.236 * (s + 1), 0.01 + 0.476 * t);
+        if (k && s > -1) quad(i - 4, i - 3, i, i - 1);
+      }
+    }
+  }
+  scatter('Moss colonies', 'moss', 1020, 0.95, 1.04);
+
+  // A few slender capsule stalks interrupt the edge of the moss cushions.
+  for (let j = 0; j < 3; j++) {
+    const a = j * 2.4;
+    const h = 0.26 + 0.2 * random();
+    const end = radial(a, 0.15, h);
+    branch(
+      [radial(a, 0.1, 0), radial(a, 0.115, 0.63 * h), end],
+      0.0045,
+      0x98501b,
+      0xcfa343,
     );
-    for (let k = 0; k < 5; k++) {
-      pt(
-        origin
-          .clone()
-          .add(radial((k * tau) / 5, r * (0.7 + 0.5 * random()), -0.004)),
-        0x433934,
-      );
-      indices.push(top, top + 1 + ((k + 1) % 5), top + 1 + k);
-    }
+    branch(
+      [
+        end,
+        end.clone().add(radial(a, 0.026, 0.034)),
+        end.clone().add(radial(a, 0.066, 0.039)),
+      ],
+      0.012,
+      0xc5a14e,
+      0x9d702a,
+    );
   }
-  for (let j = 0; j < 4; j++) {
-    const center = new Vector3(0.12 * j, 0.018, 0.024 * Math.sin(j * 2) + 0.23);
-    for (let k = 0; k < 5; k++) {
-      const v = radial((k * tau) / 5, 0.018, 0.016 * Math.sin((k * tau) / 5));
-      const here = pt(
-        center.clone().add(new Vector3(0, v.y, v.x)),
-        j === 3 ? 0xb8864f : 0x633c22,
-        1 + v.y * 28,
-      );
-      const next = k === 4 ? here - 4 : here + 1;
-      if (j) quad(here - 5, next - 5, next, here);
-    }
-  }
-  scatter('Pebbles and twigs', 268, 0.98);
+  scatter('Moss capsules', 'spores', 132, 0.94, 0.68);
 
-  for (let j = 0; j < 13; j++) {
-    const a = j * 2.399;
-    const p = radial(a, 0.014 * j, 0.003);
-    const base = pt(p, 0x253d18);
-    pt(p.clone().add(radial(a - 0.66, 0.039, 0.049)), 0x608315);
-    pt(p.clone().add(radial(a + 0.66, 0.039, 0.049)), 0x89ac31);
-    pt(p.clone().add(radial(a, 0.072, 0.057 + 0.035 * random())), 0xbac740);
-    quad(base, base + 1, base + 3, base + 2);
+  // Narrow, arching spring leaves break up the distant edge of the floor.
+  for (let j = 0; j < 7; j++) {
+    const a = j * 2.4;
+    const reach = 0.31 + 0.35 * random();
+    const h = 0.25 + 0.33 * random();
+    const width = 0.043 + 0.032 * random();
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5;
+      const mid = radial(
+        a + 0.19 * t,
+        0.026 + reach * t ** 1.33,
+        h * Math.sin(t * 2.31) - 0.014,
+      );
+      const edge = radial(
+        a + 1.57 + 0.39 * t,
+        width * (0.05 + Math.sin(Math.PI * t) ** 0.72),
+        0.019 * Math.sin(t * 4 + j),
+      );
+      const tint = j % 2 ? 0x668539 : 0x537838;
+      const i = pt(mid.clone().sub(edge), tint, 0.22 + 0.73 * t);
+      pt(mid.add(edge), tint, 0.43 + 0.83 * t);
+      if (k) quad(i - 2, i - 1, i + 1, i);
+    }
   }
-  scatter('Star moss', 650, 1.18);
+  scatter('Spring ground foliage', 'spring', 385, 1.04, 1.87);
+
+  // The rootlets stay below proleg height outside each solid fern crown.
+  // Build once per layout, independent of how the fronds sway above them.
+  for (let j = 0; j < 8; j++) {
+    const a = j * 2.4;
+    const reach = 0.4 + 0.26 * random();
+    const mid = radial(a + 0.14, reach * 0.52, 0.003);
+    branch(
+      [
+        radial(a, 0.055, 0.068),
+        radial(a - 0.07, 0.15, 0.016),
+        mid,
+        radial(a - 0.08, reach * 0.77, 0.006),
+        radial(a + 0.04, reach, -0.024),
+      ],
+      0.036,
+      0x62482f,
+      0x392819,
+    );
+    if (j % 2 === 0)
+      branch(
+        [
+          mid,
+          radial(a + 0.38, reach * 0.66, 0.006),
+          radial(a + 0.46, reach * 0.8, -0.015),
+        ],
+        0.017,
+        0x80613a,
+        0x543829,
+      );
+  }
+  const roots = new BufferGeometry();
+  roots.setAttribute('position', new Float32BufferAttribute(coords, 3));
+  roots.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  roots.setIndex(indices);
+  roots.computeVertexNormals();
+  const ferns = layout.shelters.filter((s) => s.kind === 'fern');
+  const rootMesh = new InstancedMesh(roots, material, ferns.length);
+  rootMesh.name = 'Fern rootlets';
+  rootMesh.receiveShadow = true;
+  dummy.scale.setScalar(1);
+  ferns.forEach((fern, i) => {
+    dummy.position.set(fern.solidX, 0, fern.solidZ);
+    dummy.rotation.y = fern.rotation;
+    dummy.updateMatrix();
+    rootMesh.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(rootMesh);
+  meshes.push(rootMesh);
+
   let lastX = Infinity,
     lastZ = Infinity,
     lastRadius = -1;
   return {
-    focus(x: number, z: number, radius: number) {
-      if (Math.hypot(x - lastX, z - lastZ) < 0.5 && radius === lastRadius)
+    focus(
+      x: number,
+      z: number,
+      radius: number,
+      trail?: readonly Vector3[],
+      camera?: PerspectiveCamera,
+    ) {
+      for (let i = 0; i < back.length; i++) {
+        if (trail?.[i]) back[i].copy(trail[i]);
+        else back[i].set(0, 100, 0);
+      }
+      const changed = camera
+        ? camera.fov !== lastFov ||
+          camera.aspect !== lastAspect ||
+          lastEye.distanceToSquared(camera.position) > 0.16 ||
+          Math.abs(lastTurn.dot(camera.quaternion)) < 0.9998
+        : lastFov > 0;
+      if (
+        !changed &&
+        Math.hypot(x - lastX, z - lastZ) < 0.5 &&
+        radius === lastRadius
+      )
         return;
+      lastFov = camera?.fov ?? -1;
+      if (camera) {
+        lastAspect = camera.aspect;
+        lastTurn.copy(camera.quaternion);
+        lastEye.copy(camera.position);
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(
+          clip.multiplyMatrices(
+            camera.projectionMatrix,
+            camera.matrixWorldInverse,
+          ),
+        );
+      }
       lastX = x;
       lastZ = z;
       lastRadius = radius;
@@ -281,6 +594,8 @@ export function addUnderstory(scene: Scene, layout: WorldLayout) {
         mesh.dispose();
       }
       material.dispose();
+      cutouts.dispose();
+      shadow.dispose();
       dewMaterial.dispose();
     },
   };

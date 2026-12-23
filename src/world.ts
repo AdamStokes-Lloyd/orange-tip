@@ -21,6 +21,9 @@ import {
   TextureLoader,
   Mesh,
   MeshLambertMaterial,
+  MeshPhongMaterial,
+  type Vector3,
+  type PerspectiveCamera,
   Object3D,
   PlaneGeometry,
   Points,
@@ -31,11 +34,11 @@ import {
   type Texture,
 } from 'three';
 import { quality, type Quality } from './quality';
-import { addUnderstory } from './understory';
+import { addUnderstory, canopyLight } from './understory';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 
-/** How big one copy of the grass picture is, in world units. */
-const TILE_SIZE = 5.5;
+/** How big one copy of the leaf mould tile is, in world units. */
+const TILE_SIZE = 8.2;
 
 const HAZE = new Color(0xabc192);
 
@@ -45,7 +48,13 @@ export interface World {
   /** Rebuilds layout-dependent grass exclusion & perimeter bushes on restart. */
   rebuildEnvironment(layout: WorldLayout): void;
   /** Gently drifts pollen motes each frame. */
-  update(dt: number, time: number, focus?: { x: number; z: number }): void;
+  update(
+    dt: number,
+    time: number,
+    focus?: { x: number; z: number },
+    trail?: readonly Vector3[],
+    camera?: PerspectiveCamera,
+  ): void;
   dispose(): void;
 }
 
@@ -87,17 +96,13 @@ export function createWorld(initialLayout: WorldLayout): World {
   for (let i = 0; i < groundPositions.count; i++) {
     const x = groundPositions.getX(i),
       y = groundPositions.getY(i);
-    const light =
-      Math.sin(1.3 * x + 0.8 * y) +
-      Math.sin(y * 2.1 - 0.67 * x) +
-      0.65 * Math.cos(4 * x + 3 * y) +
-      0.58 * Math.sin(3.8 * y - x) +
-      0.29 * Math.cos(7 * y - 6 * x);
-    const f = Math.max(0, Math.min(1, light * 0.48 + 0.62));
+    const f = canopyLight(x, -y);
     tones.set([0.27 + 1.01 * f, 0.41 + 0.82 * f, 0.56 + 0.52 * f], 3 * i);
   }
   groundGeo.setAttribute('color', new Float32BufferAttribute(tones, 3));
-  const groundMat = new MeshLambertMaterial({
+  const groundMat = new MeshPhongMaterial({
+    specular: 0x171c15,
+    shininess: 21,
     map: groundTexture,
     vertexColors: true,
   });
@@ -110,7 +115,10 @@ export function createWorld(initialLayout: WorldLayout): World {
   const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
 
   let radius = quality.high.detailRadius;
-  let grassVisual = addUnderstory(scene, initialLayout);
+  const atlas = new TextureLoader().load('./models/floor-detail.png');
+  atlas.colorSpace = SRGBColorSpace;
+  atlas.anisotropy = 2;
+  let grassVisual = addUnderstory(scene, initialLayout, atlas);
   let bushesVisual = buildPerimeterBushes(scene, initialLayout);
 
   return {
@@ -128,10 +136,10 @@ export function createWorld(initialLayout: WorldLayout): World {
     rebuildEnvironment(layout) {
       grassVisual.dispose();
       bushesVisual.dispose();
-      grassVisual = addUnderstory(scene, layout);
+      grassVisual = addUnderstory(scene, layout, atlas);
       bushesVisual = buildPerimeterBushes(scene, layout);
     },
-    update(dt, time, focus) {
+    update(dt, time, focus, trail, camera) {
       if (focus) {
         // Follow the player in small steps instead of allocating a glade-sized shadow.
         const x = Math.round(focus.x * 4) / 4;
@@ -139,7 +147,7 @@ export function createWorld(initialLayout: WorldLayout): World {
         sun.target.position.set(x, 0, z);
         sun.position.set(x - 6, 9, z - 4);
       }
-      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius);
+      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
       pollenVisual.update(dt, time);
     },
     dispose() {
@@ -148,6 +156,7 @@ export function createWorld(initialLayout: WorldLayout): World {
       groundGeo.dispose();
       groundMat.dispose();
       groundTexture.dispose();
+      atlas.dispose();
       grassVisual.dispose();
       bushesVisual.dispose();
       treesVisual.dispose();
