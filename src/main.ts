@@ -18,6 +18,13 @@ import { createHud } from './hud';
 import { createInput } from './input';
 import { createWorld } from './world';
 
+function readLayoutSeed(): number {
+  const raw = new URLSearchParams(window.location.search).get('seed');
+  if (!raw) return Date.now();
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed >>> 0 : Date.now();
+}
+
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing the #game canvas');
@@ -25,7 +32,11 @@ async function boot() {
   const assets = createAssetManager('./models/manifest.json');
   await assets.loadManifest();
 
-  const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT);
+  const sim = createGameSimulation(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    readLayoutSeed(),
+  );
   const world = createWorld(sim.layout);
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
@@ -64,7 +75,7 @@ async function boot() {
       audio.unlock();
       guideOpen = false;
       input.clearActiveInputs();
-      sim.reset();
+      sim.reset(readLayoutSeed());
       world.rebuildEnvironment(sim.layout);
       flora.dispose();
       flora = createFloraVisuals(world.scene, sim.layout, assets);
@@ -212,13 +223,26 @@ async function boot() {
       syncInputOverlayState();
 
       world.update(dt, elapsed);
-      caterpillar.update(dt, elapsed, sim.caterpillar, sim.pupationProgress);
+      const biteTarget = flora.getActiveBiteTarget(
+        sim.plants,
+        sim.caterpillar.munchTargetId,
+        sim.caterpillar.x,
+        sim.caterpillar.z,
+      );
+      caterpillar.update(
+        dt,
+        elapsed,
+        sim.caterpillar,
+        sim.pupationProgress,
+        biteTarget,
+      );
       flora.update(
         elapsed,
         sim.plants,
         sim.phase === 'ready_to_pupate',
         sim.pupationProgress,
-        sim.caterpillar.munchTargetId,
+        sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
+        sim.caterpillar.munchProgress,
       );
       bird.update(sim.bird, elapsed);
       follow.update(

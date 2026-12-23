@@ -1,3 +1,4 @@
+import type { BitePoint } from './floraBite';
 import {
   AnimationMixer,
   AnimationUtils,
@@ -120,10 +121,21 @@ export function createStrideAnimator(model: Group) {
     scale: number,
     yaw: number,
     pointBehind: (distance: number, target: Vector3) => void,
+    target: BitePoint | null,
+    reach: number,
   ) {
     for (const joint of spine) pointBehind(joint.distance * scale, joint.point);
     const head = spine[0].point;
     const last = spine.length - 1;
+    // Bend only the front third. A3 and the remaining prolegs retain their
+    // original ground contacts, even when the plant is beside the head.
+    let turn = 0;
+    let lift = 0;
+    if (target) {
+      const angle = Math.atan2(target.x - head.x, head.z - target.z) - yaw;
+      turn = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(angle), Math.cos(angle)))) * reach;
+      lift = Math.max(0, Math.min(0.29, (target.y - head.y) / scale - 0.13)) * reach;
+    }
     for (let i = 0; i <= last; i++) {
       const { pivot, point, distance } = spine[i];
       const front = spine[Math.max(0, i - 1)].point;
@@ -133,11 +145,15 @@ export function createStrideAnimator(model: Group) {
       const pitch = Math.atan2(tangent.y, horizontal);
       const heading =
         i === 0 || horizontal < 0.001 ? yaw : Math.atan2(tangent.x, -tangent.z);
-      pivot.rotation.set(pitch, -heading, 0, 'YXZ');
+      const weight = Math.max(0, 1 - distance / 0.84) ** 2;
+      pivot.rotation.set(pitch + lift * weight, -heading - turn * weight, 0, 'YXZ');
       // Rotate about this segment's ground contact, preserving the authored
       // vertical clearance as the trail turns up the pupation stem.
       offset.set(0, 0, distance).applyQuaternion(pivot.quaternion);
       pivot.position.subVectors(point, head).divideScalar(scale).sub(offset);
+      pivot.position.y += lift * weight;
+      pivot.position.x += Math.cos(yaw) * turn * weight * 0.18;
+      pivot.position.z += Math.sin(yaw) * turn * weight * 0.18;
     }
     const tail = spine[last].point;
     return Math.abs(

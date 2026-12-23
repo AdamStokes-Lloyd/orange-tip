@@ -2,6 +2,10 @@
 
 An open-source 3D UK naturalist game where you play through the life cycle of an **Orange-tip** (*Anthocharis cardamines*), styled around macro nature photography.
 
+[Read Astra’s 3D modelling plan](docs/astra-3d/README.md) for the first caterpillar and cuckooflower scene, the woodland and the adult butterfly.
+
+[Design and engineering notes](docs/design-notes.md) cover the phone-first direction, how later levels can add other UK species, and the simulation/rendering split to keep as the game grows.
+
 ## Version 1 — Woodland Edge Caterpillar
 
 Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clearing:
@@ -41,6 +45,8 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 
 ## Project Structure
 
+- `docs/design-notes.md` — platform direction, future levels, pacing question, and the simulation/rendering split.
+- `docs/astra-3d/README.md` — Astra’s modelling plan for the first woodland scene.
 - `src/data/species.ts` — UK species and habitat data (structured so Small Heath, Cinnabar moth, Brimstone, and the *Cotesia glomerata* parasitic wasp can be added cleanly).
 - `src/game/worldLayout.ts` — seeded woodland-edge glade generator.
 - `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, Robin AI, pupation) with unit tests in `src/game/simulation.test.ts`.

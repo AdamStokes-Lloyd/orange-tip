@@ -15,12 +15,22 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   OctahedronGeometry,
+  Quaternion,
   RingGeometry,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
   type Scene,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
+import {
+  HOST_FRUIT_STEMS,
+  hostFruitLocalTip,
+  nearestHostBiteIndexFromMask,
+  writeHostFruitWorldTip,
+  type BitePoint,
+} from './floraBite';
+import { isChrysalisVisible, PUPATION_CLIMB_END } from './game/simulation';
 import type {
   PlantInstance,
   PupationStem,
@@ -35,7 +45,14 @@ export interface FloraVisuals {
     pupationReady: boolean,
     pupationProgress: number,
     munchTargetId: string | null,
+    munchProgress: number,
   ): void;
+  getActiveBiteTarget(
+    plants: readonly PlantInstance[],
+    munchTargetId: string | null,
+    fromX: number,
+    fromZ: number,
+  ): BitePoint | null;
   dispose(): void;
 }
 
@@ -43,6 +60,8 @@ interface PlantVisualEntry {
   id: string;
   root: Group;
   edibleParts: Group[];
+  stemVisible: boolean[];
+  activeStem: number;
   swayPhase: number;
   lastBites: number;
 }
@@ -57,6 +76,7 @@ export function createFloraVisuals(
 
   // Shared geometries & materials keep draw setup light and prevent restart leaks.
   const stemGeo = new CylinderGeometry(0.025, 0.038, 1, 5);
+  const fruitStemGeo = new CylinderGeometry(0.02, 0.028, 1, 5);
   const petalGeo = new SphereGeometry(0.11, 5, 4);
   const leafGeo = new SphereGeometry(0.22, 6, 4);
   const podGeo = new CylinderGeometry(0.012, 0.016, 0.34, 4);
@@ -76,6 +96,8 @@ export function createFloraVisuals(
   const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 1.18, 6);
 
   const stemMat = new MeshLambertMaterial({ color: 0x4c8a36, flatShading: true });
+  const fruitMat = new MeshLambertMaterial({ color: 0x7eae4a, flatShading: true });
+  const podMat = new MeshLambertMaterial({ color: 0xc5d978, flatShading: true });
   const darkLeafMat = new MeshLambertMaterial({ color: 0x3b742c, flatShading: true });
   const lilacPetalMat = new MeshLambertMaterial({
     color: 0xf1c2e6,
@@ -107,6 +129,7 @@ export function createFloraVisuals(
 
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
+  const biteScratch: BitePoint = { x: 0, y: 0, z: 0 };
 
   for (let i = 0; i < layout.plants.length; i++) {
     const plant = layout.plants[i];
@@ -132,6 +155,9 @@ export function createFloraVisuals(
         stemMat,
         lilacPetalMat,
         stamenMat,
+        fruitStemGeo,
+        fruitMat,
+        podMat,
       );
     } else if (plant.kind === 'garlic_mustard') {
       buildGarlicMustard(
@@ -145,6 +171,9 @@ export function createFloraVisuals(
         darkLeafMat,
         whitePetalMat,
         stamenMat,
+        fruitStemGeo,
+        fruitMat,
+        podMat,
       );
     } else {
       buildButtercup(
@@ -164,6 +193,8 @@ export function createFloraVisuals(
       id: plant.id,
       root,
       edibleParts,
+      stemVisible: edibleParts.map(() => true),
+      activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
       lastBites: plant.bitesRemaining,
     });
@@ -209,7 +240,14 @@ export function createFloraVisuals(
   container.add(stemVisual.root);
 
   return {
-    update(time, plants, pupationReady, pupationProgress, munchTargetId) {
+    update(
+      time,
+      plants,
+      pupationReady,
+      pupationProgress,
+      munchTargetId,
+      munchProgress,
+    ) {
       for (let i = 0; i < plantEntries.length; i++) {
         const entry = plantEntries[i];
         const state = plants[i];
@@ -221,12 +259,32 @@ export function createFloraVisuals(
         entry.root.rotation.z =
           Math.sin(time * swayFreq + entry.swayPhase) * swayAmp;
 
+        if (state.isHost && entry.edibleParts.length > 0) {
+          const recoil = isBeingMunched
+            ? Math.sin(Math.min(1, munchProgress) * Math.PI) * 0.18
+            : 0;
+          for (let p = 0; p < entry.edibleParts.length; p++) {
+            const stem = entry.edibleParts[p];
+            stem.rotation.x = p === entry.activeStem ? recoil : 0;
+            stem.rotation.z = p === entry.activeStem ? -recoil * 0.45 : 0;
+          }
+        }
+
         if (state.isHost && entry.lastBites !== state.bitesRemaining) {
+          const lost = entry.lastBites - state.bitesRemaining;
           entry.lastBites = state.bitesRemaining;
           if (entry.edibleParts.length > 0) {
-            for (let p = 0; p < entry.edibleParts.length; p++) {
-              entry.edibleParts[p].visible = p < state.bitesRemaining;
+            for (let n = 0; n < lost; n++) {
+              const hideIndex =
+                entry.activeStem >= 0 && entry.stemVisible[entry.activeStem]
+                  ? entry.activeStem
+                  : entry.stemVisible.lastIndexOf(true);
+              if (hideIndex >= 0) {
+                entry.stemVisible[hideIndex] = false;
+                entry.edibleParts[hideIndex].visible = false;
+              }
             }
+            entry.activeStem = entry.stemVisible.lastIndexOf(true);
           } else {
             const ratio =
               state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
@@ -248,17 +306,41 @@ export function createFloraVisuals(
         stemVisual.beaconGlow.position.y = 1.9 + Math.sin(time * 2.6) * 0.14;
       }
 
-      if (pupationProgress > 0.3) {
+      if (isChrysalisVisible(pupationProgress)) {
         stemVisual.chrysalis.visible = true;
-        const reveal = Math.min(1, (pupationProgress - 0.3) / 0.7);
+        const span = Math.max(0.001, 1 - PUPATION_CLIMB_END);
+        const reveal = Math.min(1, (pupationProgress - PUPATION_CLIMB_END) / span);
         stemVisual.chrysalis.scale.setScalar(0.2 + reveal * 0.8);
       } else {
         stemVisual.chrysalis.visible = false;
       }
     },
+    getActiveBiteTarget(plants, munchTargetId, fromX, fromZ) {
+      if (!munchTargetId) return null;
+      for (let i = 0; i < plants.length; i++) {
+        const plant = plants[i];
+        if (plant.id !== munchTargetId) continue;
+        const entry = plantEntries[i];
+        // Custom .glb hosts keep their authored mesh; bite points follow the
+        // procedural bowed tips only when those fruiting stems are present.
+        if (!entry || entry.edibleParts.length === 0) return null;
+        const nearest = nearestHostBiteIndexFromMask(
+          plant,
+          fromX,
+          fromZ,
+          entry.stemVisible,
+        );
+        if (nearest < 0) return null;
+        entry.activeStem = nearest;
+        writeHostFruitWorldTip(plant, nearest, biteScratch);
+        return biteScratch;
+      }
+      return null;
+    },
     dispose() {
       scene.remove(container);
       stemGeo.dispose();
+      fruitStemGeo.dispose();
       petalGeo.dispose();
       leafGeo.dispose();
       podGeo.dispose();
@@ -269,6 +351,8 @@ export function createFloraVisuals(
       oakCanopyGeo.dispose();
       oakTwigGeo.dispose();
       stemMat.dispose();
+      fruitMat.dispose();
+      podMat.dispose();
       darkLeafMat.dispose();
       lilacPetalMat.dispose();
       whitePetalMat.dispose();
@@ -296,6 +380,9 @@ function buildCuckooflower(
   stemMat: MeshLambertMaterial,
   petalMat: MeshLambertMaterial,
   stamenMat: MeshLambertMaterial,
+  fruitStemGeo: CylinderGeometry,
+  fruitMat: MeshLambertMaterial,
+  podMat: MeshLambertMaterial,
 ) {
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
@@ -335,14 +422,10 @@ function buildCuckooflower(
     centre.position.y = 0.05;
     head.add(centre);
 
-    const pod = new Mesh(podGeo, stemMat);
-    pod.position.set(0.08, -0.14, 0.04);
-    pod.rotation.z = -0.35;
-    head.add(pod);
-
     root.add(head);
-    edibleParts.push(head);
   }
+
+  addBowedFruitingStems(root, edibleParts, fruitStemGeo, podGeo, fruitMat, podMat);
 }
 
 function buildGarlicMustard(
@@ -356,6 +439,9 @@ function buildGarlicMustard(
   leafMat: MeshLambertMaterial,
   whitePetalMat: MeshLambertMaterial,
   stamenMat: MeshLambertMaterial,
+  fruitStemGeo: CylinderGeometry,
+  fruitMat: MeshLambertMaterial,
+  podMat: MeshLambertMaterial,
 ) {
   const stalks = [
     { x: 0, z: 0, h: 1.75 },
@@ -404,13 +490,72 @@ function buildGarlicMustard(
       cluster.add(flower);
     }
 
-    const pod = new Mesh(podGeo, leafMat);
-    pod.position.set(-0.08, -0.18, 0.05);
-    pod.rotation.z = 0.4;
-    cluster.add(pod);
-
     root.add(cluster);
-    edibleParts.push(cluster);
+  }
+
+  addBowedFruitingStems(root, edibleParts, fruitStemGeo, podGeo, fruitMat, podMat);
+}
+
+const STEM_UP = new Vector3(0, 1, 0);
+const STEM_DIR = new Vector3();
+const STEM_QUAT = new Quaternion();
+
+function placeStemBetween(
+  mesh: Mesh,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+) {
+  STEM_DIR.set(bx - ax, by - ay, bz - az);
+  const length = Math.max(0.001, STEM_DIR.length());
+  mesh.scale.set(1, length, 1);
+  mesh.position.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+  STEM_DIR.multiplyScalar(1 / length);
+  STEM_QUAT.setFromUnitVectors(STEM_UP, STEM_DIR);
+  mesh.quaternion.copy(STEM_QUAT);
+}
+
+function addBowedFruitingStems(
+  root: Group,
+  edibleParts: Group[],
+  fruitStemGeo: CylinderGeometry,
+  podGeo: CylinderGeometry,
+  stemMat: MeshLambertMaterial,
+  podMat: MeshLambertMaterial,
+) {
+  for (let i = 0; i < HOST_FRUIT_STEMS.length; i++) {
+    const spec = HOST_FRUIT_STEMS[i];
+    const tip = hostFruitLocalTip(i);
+    const tipX = tip.x;
+    const tipY = tip.y;
+    const tipZ = tip.z;
+    const baseX = Math.cos(spec.angle) * 0.1;
+    const baseZ = Math.sin(spec.angle) * 0.1;
+    const midX = Math.cos(spec.angle) * spec.reach * 0.52;
+    const midZ = Math.sin(spec.angle) * spec.reach * 0.52;
+    const midY = spec.height + 0.08;
+
+    const fruit = new Group();
+    const lower = new Mesh(fruitStemGeo, stemMat);
+    placeStemBetween(lower, baseX, 0.05, baseZ, midX, midY, midZ);
+    fruit.add(lower);
+
+    const upper = new Mesh(fruitStemGeo, stemMat);
+    placeStemBetween(upper, midX, midY, midZ, tipX, tipY, tipZ);
+    fruit.add(upper);
+
+    const pod = new Mesh(podGeo, podMat);
+    pod.scale.set(2.6, 0.42, 2.6);
+    pod.position.set(tipX, tipY, tipZ);
+    pod.rotation.z = Math.PI / 2;
+    pod.rotation.y = spec.angle;
+    fruit.add(pod);
+
+    root.add(fruit);
+    edibleParts.push(fruit);
   }
 }
 
