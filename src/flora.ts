@@ -286,7 +286,10 @@ export function createFloraVisuals(
     anchor.add(canopy);
 
     container.add(anchor);
-    shelterSwayGroups.push({ canopy, shelter, phase: i * 0.9 });
+    // The curled oak leaf rests on a fixed twig at the collision anchor.
+    if (shelter.kind === 'fern') {
+      shelterSwayGroups.push({ canopy, shelter, phase: i * 0.9 });
+    }
   }
 
   const stemVisual = buildPupationStem(
@@ -410,8 +413,7 @@ export function createFloraVisuals(
         const distance = player
           ? Math.hypot(player.x - s.x, player.z - s.z)
           : Infinity;
-        const brush =
-          s.kind === 'fern' ? Math.max(0, 1 - distance / s.coverRadius) : 0;
+        const brush = Math.max(0, 1 - distance / s.coverRadius);
         item.canopy.rotation.z =
           Math.sin(time * 1.15 + item.phase) * 0.015 +
           Math.sin(time * 2.9 + item.phase) * 0.038 * brush;

@@ -20,7 +20,7 @@
       "rotationY": 0
     },
     "plant.garlic_mustard": {
-      "glb": null,
+      "glb": "./models/garlic-mustard.glb",
       "targetHeight": 2.3,
       "yOffset": 0,
       "rotationY": 0
@@ -38,7 +38,7 @@
       "rotationY": 0
     },
     "shelter.oak_leaf": {
-      "glb": null,
+      "glb": "./models/oak-leaf.glb",
       "targetHeight": 0.85,
       "yOffset": 0,
       "rotationY": 0

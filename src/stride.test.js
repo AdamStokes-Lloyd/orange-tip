@@ -204,7 +204,87 @@ it('retains the procedural caterpillar when the model is unavailable', () => {
   expect(scene.children).toHaveLength(0);
 });
 
-it('meets the moving fruit at the mouth and removes one arm per bite', () => {
+it.each([
+  ['cuckooflower', 'Cuckooflower', 'FourPetals'],
+  ['garlic_mustard', 'GarlicMustard', 'MustardLeaves'],
+])(
+  'meets the moving %s fruit at the mouth and removes one arm per bite',
+  (kind, stem, foliage) => {
+    const scene = new Scene();
+    const layout = createWorldLayout(
+      ORANGE_TIP_SPECIES,
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    const flora = createFloraVisuals(scene, layout, assets);
+    const visual = createCaterpillarVisual(scene, assets);
+    const host = layout.plants.find((p) => p.kind === kind);
+    const arms = scene
+      .getObjectByName(stem)
+      .parent.parent.children.filter(
+        (o) => o.children[0]?.name === 'SiliqueArm',
+      );
+    expect(arms.length).toBe(3);
+    const x = host.x,
+      z = host.z + 0.82;
+    visual.resetTrail(x, z);
+    const state = {
+      x,
+      y: 0,
+      z,
+      yaw: 0,
+      speed: 0,
+      bodyScale: 0.72,
+      isHiding: false,
+      isMunching: true,
+      munchTargetId: host.id,
+      munchProgress: 0,
+    };
+    for (let n = 0; n < 3; n++) {
+      const point = flora.getActiveBiteTarget(layout.plants, host.id, x, z);
+      expect(point).not.toBeNull();
+      for (let k = 1; k < 50; k++) {
+        state.munchProgress = k / 50;
+        visual.update(1 / 60, k / 60, state, 0, point);
+        flora.update(
+          k / 60,
+          layout.plants,
+          false,
+          0,
+          host.id,
+          state.munchProgress,
+          visual.mouth,
+        );
+      }
+      const touching = arms.filter(
+        (arm) =>
+          arm.visible &&
+          arm.localToWorld(new Vector3(0, 1, 0)).distanceTo(visual.mouth) <
+            0.005,
+      );
+      expect(touching).toHaveLength(1);
+      expect(
+        scene.getObjectByName('Grip_A4').getWorldPosition(new Vector3()).y,
+      ).toBeCloseTo(0.055 * 0.72, 3);
+      host.bitesRemaining--;
+      // The renderer asks for the next target before updating the plant.
+      if (host.bitesRemaining > 0)
+        expect(
+          flora.getActiveBiteTarget(layout.plants, host.id, x, z),
+        ).not.toBeNull();
+      flora.update(1, layout.plants, false, 0, null, 0);
+      expect(touching[0].visible).toBe(false);
+      expect(arms.filter((a) => a.visible)).toHaveLength(2 - n);
+    }
+    expect(flora.getActiveBiteTarget(layout.plants, host.id, x, z)).toBeNull();
+    expect(scene.getObjectByName(foliage).visible).toBe(true);
+    visual.dispose();
+    flora.dispose();
+    expect(scene.children).toHaveLength(0);
+  },
+);
+
+it('keeps the oak curl clear and each low twig inside its rotated collider', () => {
   const scene = new Scene();
   const layout = createWorldLayout(
     ORANGE_TIP_SPECIES,
@@ -212,67 +292,76 @@ it('meets the moving fruit at the mouth and removes one arm per bite', () => {
     101,
   );
   const flora = createFloraVisuals(scene, layout, assets);
+  // Measure the animated fifth instar as it crawls into cover and settles.
   const visual = createCaterpillarVisual(scene, assets);
-  const host = layout.plants[0];
-  const arms = scene
-    .getObjectByName('Cuckooflower')
-    .parent.parent.children.filter((o) => o.children[0]?.name === 'SiliqueArm');
-  expect(arms.length).toBe(3);
-  const x = host.x,
-    z = host.z + 0.82;
-  visual.resetTrail(x, z);
+  const mesh = scene.getObjectByName('OrangeTip');
+  const bodyScale = ORANGE_TIP_SPECIES.instarScales.at(-1);
   const state = {
-    x,
+    x: 0,
     y: 0,
-    z,
+    z: 0,
     yaw: 0,
-    speed: 0,
-    bodyScale: 0.72,
+    speed: 1,
+    bodyScale,
     isHiding: false,
-    isMunching: true,
-    munchTargetId: host.id,
+    isMunching: false,
     munchProgress: 0,
   };
-  for (let n = 0; n < 3; n++) {
-    const point = flora.getActiveBiteTarget(layout.plants, host.id, x, z);
-    expect(point).not.toBeNull();
-    for (let k = 1; k < 50; k++) {
-      state.munchProgress = k / 50;
-      visual.update(1 / 60, k / 60, state, 0, point);
-      flora.update(
-        k / 60,
-        layout.plants,
-        false,
-        0,
-        host.id,
-        state.munchProgress,
-        visual.mouth,
-      );
+  visual.resetTrail(0, 0, bodyScale);
+  const p = new Vector3();
+  let height = 0;
+  for (let frame = 0; frame < 90; frame++) {
+    if (frame < 45) state.z -= 1 / 60;
+    else {
+      state.isHiding = true;
+      state.speed = 0;
     }
-    const touching = arms.filter(
-      (arm) =>
-        arm.visible &&
-        arm.localToWorld(new Vector3(0, 1, 0)).distanceTo(visual.mouth) < 0.005,
-    );
-    expect(touching).toHaveLength(1);
-    expect(
-      scene.getObjectByName('Grip_A4').getWorldPosition(new Vector3()).y,
-    ).toBeCloseTo(0.055 * 0.72, 3);
-    host.bitesRemaining--;
-    // The renderer asks for the next target before updating the plant.
-    if (host.bitesRemaining > 0)
-      expect(
-        flora.getActiveBiteTarget(layout.plants, host.id, x, z),
-      ).not.toBeNull();
-    flora.update(1, layout.plants, false, 0, null, 0);
-    expect(touching[0].visible).toBe(false);
-    expect(arms.filter((a) => a.visible)).toHaveLength(2 - n);
+    visual.update(1 / 60, frame / 60, state, 0);
+    if (frame % 5 !== 0) continue;
+    scene.updateMatrixWorld(true);
+    for (let k = 0; k < mesh.geometry.attributes.position.count; k++) {
+      mesh.getVertexPosition(k, p).applyMatrix4(mesh.matrixWorld);
+      height = Math.max(height, p.y);
+    }
   }
-  expect(flora.getActiveBiteTarget(layout.plants, host.id, x, z)).toBeNull();
-  expect(scene.getObjectByName('FourPetals').visible).toBe(true);
+  expect(height).toBeGreaterThan(0.4);
   visual.dispose();
+
+  const oaks = layout.shelters.filter((s) => s.kind === 'oak_leaf');
+  const supports = [];
+  scene.traverse((obj) => {
+    if (obj.name === 'OakSupport') supports.push(obj);
+  });
+  expect(supports.length).toBeGreaterThan(0);
+  expect(supports).toHaveLength(oaks.length);
+  for (const time of [0, 1.4]) {
+    flora.update(time, layout.plants, false, 0, null, 0);
+    scene.updateMatrixWorld(true);
+    supports.forEach((twig, i) => {
+      const { solidX, solidZ, solidRadius } = oaks[i];
+      const curl = twig.parent.getObjectByName('OakCurl');
+      expect(curl.material.map).toBeTruthy();
+      const blade = curl.geometry.attributes.position;
+      let clearance = Infinity;
+      for (let k = 0; k < blade.count; k++) {
+        p.fromBufferAttribute(blade, k).applyMatrix4(curl.matrixWorld);
+        clearance = Math.min(clearance, p.y);
+      }
+      expect(clearance).toBeGreaterThan(height);
+      const wood = twig.geometry.attributes.position;
+      let ground = Infinity,
+        radius = 0;
+      for (let k = 0; k < wood.count; k++) {
+        p.fromBufferAttribute(wood, k).applyMatrix4(twig.matrixWorld);
+        ground = Math.min(ground, p.y);
+        if (p.y < Math.max(height, 0.66))
+          radius = Math.max(radius, Math.hypot(p.x - solidX, p.z - solidZ));
+      }
+      expect(ground).toBeLessThanOrEqual(0);
+      expect(radius).toBeLessThanOrEqual(solidRadius);
+    });
+  }
   flora.dispose();
-  expect(scene.children).toHaveLength(0);
 });
 
 it('keeps the arch above the final instar outside the crown', () => {
