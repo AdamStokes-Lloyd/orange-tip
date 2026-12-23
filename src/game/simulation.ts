@@ -143,7 +143,7 @@ const ACCEL_EASE = 8.0;
 const BRAKE_EASE = 16.0;
 const HIDE_BRAKE_EASE = 24.0;
 
-const MUNCH_DURATION = 0.68;
+export const MUNCH_DURATION = 20 / 24; // One Feed cycle at the Blender scene frame rate.
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
 const PUPATION_DURATION = 3.6;
@@ -432,8 +432,9 @@ export function createGameSimulation(
       caterpillar.isMunching = true;
       caterpillar.munchProgress += dt / MUNCH_DURATION;
 
-      if (caterpillar.munchProgress >= 1) {
-        caterpillar.munchProgress = 0;
+      if (caterpillar.munchProgress >= 1 - 1e-9) {
+        // Keep the fraction of this frame spent on the next bite.
+        caterpillar.munchProgress = Math.max(0, caterpillar.munchProgress - 1);
         nearestHost.bitesRemaining = Math.max(0, nearestHost.bitesRemaining - 1);
         const plantInfo = findPlantSpecies(species, nearestHost.kind);
 
@@ -459,11 +460,13 @@ export function createGameSimulation(
           });
         }
 
+        if (!caterpillar.isMunching) caterpillar.munchProgress = 0;
         checkInstarUpgrade(events);
 
         if (caterpillar.growth >= 100 && phase === 'playing') {
           phase = 'ready_to_pupate';
           caterpillar.isMunching = false;
+          caterpillar.munchProgress = 0;
           caterpillar.munchTargetId = null;
           events.push({ type: 'pupation_ready' });
         }

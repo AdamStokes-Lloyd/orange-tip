@@ -7,7 +7,7 @@
 | Action | Blender keys at 24 fps | In game |
 | --- | --- | --- |
 | Crawl | 1–25 | A wave runs from the claspers towards the head. One cycle advances 0.46 game units at scale 1. |
-| Feed | 1–13 | Each bite closes the mandibles in time with the food event. |
+| Feed | 1–21 | Each bite lasts 20 frames (0.83 seconds). The jaws close in time with the food event. |
 | Hide | 1–9 | The head retracts and the belly settles. Slow movement still plays the crawl. |
 | Idle | 1–49 | The front lifts and searches while the feet remain planted. |
 
@@ -30,7 +30,7 @@ The second command renders optional review frames. Use FFmpeg to tile them into 
 
 ```sh
 ffmpeg -i frames/Crawl-%02d.png -vf tile=4x6 -frames:v 1 -q:v 2 Crawl.jpg
-ffmpeg -i frames/Feed-%02d.png -vf tile=4x3 -frames:v 1 -q:v 2 Feed.jpg
+ffmpeg -i frames/Feed-%02d.png -vf tile=4x5 -frames:v 1 -q:v 2 Feed.jpg
 ffmpeg -i frames/Hide-%02d.png -vf tile=3x3 -frames:v 1 -q:v 2 Hide.jpg
 ffmpeg -i frames/Idle-%02d.png -vf tile=4x4 -frames:v 1 -q:v 2 Idle.jpg
 ```

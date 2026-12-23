@@ -228,7 +228,7 @@ def key(b,prop,value,f):
 
 rig.animation_data_create()
 actions = {}
-for name,frames,increment in [('Idle',48,6),('Feed',12,1),('Hide',8,2),('Crawl',24,1)]:
+for name,frames,increment in [('Idle',48,6),('Feed',20,1),('Hide',8,2),('Crawl',24,1)]:
     action = actions[name] = bpy.data.actions.new(name)
     action.use_fake_user = True
     rig.animation_data.action = action

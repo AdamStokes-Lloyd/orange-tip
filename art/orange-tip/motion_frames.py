@@ -10,7 +10,7 @@ rig = bpy.data.objects['OrangeTipRig']
 s.cycles.samples = 3
 s.render.resolution_x,s.render.resolution_y = 768,312
 s.render.use_persistent_data = True
-for name,frames,step in [('Crawl',24,1),('Feed',12,1),('Hide',9,1),('Idle',48,3)]:
+for name,frames,step in [('Crawl',24,1),('Feed',20,1),('Hide',9,1),('Idle',48,3)]:
     if args[1:] and name not in args[1:]:
         continue
     rig.animation_data.action = bpy.data.actions[name]

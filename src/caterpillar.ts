@@ -183,7 +183,7 @@ export function createCaterpillarVisual(
       lastBend = bend;
     }
     trail.reverse();
-    layout(0, false);
+    layout(null);
   }
 
   function recordHead(bodyLength: number) {
@@ -237,7 +237,7 @@ export function createCaterpillarVisual(
     );
   }
 
-  function layout(time: number, isMunching: boolean) {
+  function layout(bite: number | null) {
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
     const squashFactor = 1 - hideBlend * 0.26;
@@ -274,9 +274,7 @@ export function createCaterpillarVisual(
 
       const wave = waveHeight(i);
       const munchBob =
-        i === 0 && isMunching
-          ? Math.abs(Math.sin(time * 13)) * 0.06 * smoothScale
-          : 0;
+        i === 0 && bite !== null ? Math.sin(Math.PI * bite) * 0.06 * smoothScale : 0;
 
       // Rest belly cleanly above y = 0.006 so ground decals never slice lower flanks.
       const baseY =
@@ -289,7 +287,7 @@ export function createCaterpillarVisual(
 
       if (i === 0) {
         segment.rotation.set(
-          isMunching ? Math.sin(time * 13) * 0.2 : 0,
+          bite !== null ? Math.sin(2 * Math.PI * bite) * 0.2 : 0,
           -yaw,
           0,
         );
@@ -345,9 +343,10 @@ export function createCaterpillarVisual(
         root.visible = false;
         return;
       }
-      motion?.animate(dt, travel, smoothScale, hideBlend, state.isMunching ? state.munchProgress : null);
+      const bite = state.isMunching ? state.munchProgress : null;
+      motion?.animate(dt, travel, smoothScale, hideBlend, bite);
       recordHead(bodyLength);
-      layout(time, state.isMunching);
+      layout(bite);
 
       if (state.graceTimer > 0) {
         root.visible = Math.floor(time * 14) % 2 === 0;

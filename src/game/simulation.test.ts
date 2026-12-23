@@ -129,6 +129,28 @@ describe('Solid object collision detection', () => {
 });
 
 describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
+  it.each([20, 30, 60])('times three bites in 2.5 seconds at %i fps', (fps) => {
+    const sim = createGameSimulation(
+      { ...ORANGE_TIP_SPECIES, predator: { ...ORANGE_TIP_SPECIES.predator, spotRadius: 0 } },
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    sim.start();
+    const host = sim.plants[0];
+    expect(crawlTowards(sim, host.x, host.z, 0.8).arrived).toBe(true);
+    const idle = { wishX: 0, wishZ: 0, hideHeld: false };
+    sim.step(1 / fps, { ...idle, hideHeld: true });
+    expect(sim.caterpillar.munchProgress).toBe(0);
+    const bites: number[] = [];
+    for (let frame = 1; frame <= 2.5 * fps; frame++) {
+      const events = sim.step(1 / fps, idle);
+      if (events.some((e) => e.type === 'munch')) bites.push(frame);
+    }
+    expect(bites).toEqual([1, 2, 3].map((n) => Math.ceil(n * fps * 5 / 6)));
+    expect(host.bitesRemaining).toBe(0);
+    expect(sim.caterpillar.munchProgress).toBe(0);
+  });
+
   it('stays in title phase until start() and clamps movement to the glade', () => {
     const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
     expect(sim.phase).toBe('title');

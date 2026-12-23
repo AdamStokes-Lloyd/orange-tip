@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createCaterpillarVisual } from './caterpillar';
+import { MUNCH_DURATION } from './game/simulation';
 import { createStrideAnimator, isStrideRig } from './stride';
 
 const key = 'caterpillar.orange_tip';
@@ -42,6 +43,8 @@ afterAll(() => vi.unstubAllGlobals());
 it('ships a single mobile skin with independent skeletons and four actions', () => {
   const model = assets.instantiate(key);
   expect(isStrideRig(model)).toBe(true);
+  const feed = model.animations.find((clip) => clip.name === 'Feed');
+  expect(feed.duration).toBeCloseTo(MUNCH_DURATION, 6);
   const mesh = model.getObjectByName('OrangeTip');
   const second = assets.instantiate(key).getObjectByName('OrangeTip');
   expect(mesh.skeleton.bones[0]).not.toBe(second.skeleton.bones[0]);
