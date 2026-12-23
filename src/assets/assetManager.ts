@@ -87,7 +87,9 @@ function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
     }
   });
 
-  if (isStrideRig(root)) return root;
+  // First Light plants have an authored crown origin and unit-length pod
+  // arms. Bounding-box centring would shift their stems off their colliders.
+  if (isStrideRig(root) || root.children.some(child => child.userData.firstLight)) return root;
 
   const wrapper = new Group();
   wrapper.add(root);

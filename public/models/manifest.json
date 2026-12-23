@@ -14,7 +14,7 @@
       "rotationY": 0
     },
     "plant.cuckooflower": {
-      "glb": null,
+      "glb": "./models/cuckooflower.glb",
       "targetHeight": 2.0,
       "yOffset": 0,
       "rotationY": 0
@@ -32,7 +32,7 @@
       "rotationY": 0
     },
     "shelter.fern": {
-      "glb": null,
+      "glb": "./models/fern.glb",
       "targetHeight": 1.65,
       "yOffset": 0,
       "rotationY": 0

@@ -43,6 +43,8 @@ const FEED_LIFT_WEIGHTS = [1, 0.64, 0.3, 0.08];
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
   readonly position: Vector3;
+  /** Current jaw tip for visual contact with the food. */
+  readonly mouth?: Vector3;
   getYaw(): number;
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
@@ -173,6 +175,8 @@ export function createCaterpillarVisual(
 
   const position = new Vector3();
   const here = new Vector3();
+  const mouth = new Vector3();
+  const headBone = motion && customModel?.getObjectByName('Head');
   const ahead = new Vector3();
 
   resetTrail(0, 0, 0.72);
@@ -379,6 +383,7 @@ export function createCaterpillarVisual(
 
   return {
     position,
+    mouth,
     getYaw: () => yaw,
     getSideReach: () => sideReach,
     resetTrail,
@@ -432,6 +437,14 @@ export function createCaterpillarVisual(
       motion?.animate(dt, travel, smoothScale, hideBlend, bite);
       recordHead(bodyLength);
       layout(bite);
+      if (bite !== null) {
+        if (headBone) {
+          // Blender's +Y is forward in the head bone's local coordinates.
+          headBone.localToWorld(mouth.set(0, 0.185, -0.074));
+        } else {
+          mouth.set(Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(0.24 * smoothScale).add(position);
+        }
+      }
 
       if (state.graceTimer > 0) {
         root.visible = Math.floor(time * 14) % 2 === 0;

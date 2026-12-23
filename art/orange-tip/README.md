@@ -1,6 +1,31 @@
+# Woodland Edge — First Light
+
+[See the clearing](first-light/clearing.jpg) · [Flower detail](first-light/bloom.jpg) · [Feeding](first-light/bite.jpg) · [Fern](first-light/shelter.jpg) · [Phone layout](first-light/play.jpg)
+
+The four close and angled views use review cameras in the Three.js scene. The phone layout shows the regular follow camera in a mobile Chromium viewport. Run the game with `?seed=101` to approach the same cuckooflower and fern. The Field Guide (**?**) contains the graphics settings.
+
+Open [First Light.blend](First%20Light.blend) in Blender 4.5. Switch to Material Preview to inspect the packed petal veins. The [plant script](first_light.py) samples flower surfaces and colour from [Silique](Silique.blend), which used Adam’s local photographs as references. The fern is a provisional woodland form. Its nine arches leave space around the solid crown for the final instar. A low side view of a local fern showing the base and a mature cuckooflower pod in profile would help refine both silhouettes.
+
+The [flower](../../public/models/cuckooflower.glb) stores one bowed pod template. Keep its name `SiliqueArm`, base at the origin and tip one unit along local +Z (+Y after export). The game places three copies down low so the hatchling can feed from the ground. That height and the pull towards the mouth are gameplay choices. Each bite takes 20 frames at 24 fps. The [fern](../../public/models/fern.glb) uses a single vertex-coloured mesh. Both exports carry a `firstLight` marker to preserve authored origins and scale.
+
+The [ground tile](../../public/models/woodland-floor.jpg) repeats under broad patches of canopy shade. Small plants, dew, grit, twigs and leaf litter are decorative. They share instanced geometry and add no obstacles. Only nearby details are submitted for drawing.
+
+| Field Guide setting | Pixel ratio cap | Shadow map | Ground detail radius |
+| --- | --- | --- | --- |
+| Performance | 1 | Off | 6, without dew |
+| High (default) | 1.5 | 1024 | 9 |
+| Ultra | 2 | 2048 | 14 |
+
+To regenerate the pair and the tile, run these commands in this directory. The scripts overwrite the scene, both GLBs and the JPEG. Save any manual changes separately first.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P first_light.py
+blender -b --factory-startup --python-exit-code 1 -P floor.py
+```
+
 # Stride · playable Orange-tip
 
-[Open the motion review](motion.html) locally. Select **Crawl**, **Feed**, **Hide** or **Idle**. Drag the slider to scrub and select ¼× to follow individual footfalls. The player uses Blender renders. The game loads only [orange-tip.glb](../../public/models/orange-tip.glb).
+[Open the motion review](motion.html) locally. Select **Crawl**, **Feed**, **Hide** or **Idle**. Drag the slider to scrub and select ¼× to follow individual footfalls. The player uses Blender renders. The playable caterpillar uses [orange-tip.glb](../../public/models/orange-tip.glb).
 
 [Stride.blend](Stride.blend) opens on the 24-frame crawl. Press Space to play. Toggle overlays with Shift+Alt+Z to see the rig. Select OrangeTipRig and use the Dope Sheet’s Action Editor to choose a clip. The last frame of each loop repeats the first, so stop playback one frame early.
 

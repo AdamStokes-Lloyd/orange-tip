@@ -3,6 +3,7 @@
 
 import {
   ACESFilmicToneMapping,
+  PCFShadowMap,
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
@@ -16,6 +17,7 @@ import { createFollowCamera } from './followCamera';
 import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
+import { quality, readQuality } from './quality';
 import { createWorld } from './world';
 
 function readLayoutSeed(): number {
@@ -50,6 +52,14 @@ async function boot() {
     antialias: true,
     powerPreference: 'high-performance',
   });
+  let level = readQuality();
+  function applyQuality() {
+    const settings = quality[level];
+    renderer.shadowMap.enabled = settings.shadowSize > 0;
+    world.setQuality(level);
+  }
+  applyQuality();
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.outputColorSpace = SRGBColorSpace;
   // Softens bright sunlit highlights so the warm spring palette stays photographic.
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -65,6 +75,17 @@ async function boot() {
   }
 
   const hud = createHud({
+    quality: level,
+    onQualityChange(next) {
+      level = next;
+      applyQuality();
+      resize();
+      try {
+        window.localStorage.setItem('orange-tip.quality', level);
+      } catch {
+        // The current session still uses the chosen settings.
+      }
+    },
     onStart() {
       audio.unlock();
       sim.start();
@@ -115,8 +136,7 @@ async function boot() {
       1,
       Math.round(window.visualViewport?.height ?? window.innerHeight),
     );
-    // Cap pixel ratio at 2 so high-DPI phones stay cool and smooth at 60fps.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality[level].pixelRatio));
     renderer.setSize(width, height);
     follow.resize(width, height);
   }
@@ -222,7 +242,7 @@ async function boot() {
       handleEvents(events);
       syncInputOverlayState();
 
-      world.update(dt, elapsed);
+      world.update(dt, elapsed, sim.caterpillar);
       const biteTarget = flora.getActiveBiteTarget(
         sim.plants,
         sim.caterpillar.munchTargetId,
@@ -243,6 +263,8 @@ async function boot() {
         sim.pupationProgress,
         sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
         sim.caterpillar.munchProgress,
+        caterpillar.mouth,
+        caterpillar.position,
       );
       bird.update(sim.bird, elapsed);
       follow.update(

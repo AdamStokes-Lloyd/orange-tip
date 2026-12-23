@@ -1,9 +1,12 @@
 // Naturalist "Field Guide" HUD, title card, mobile Hide button, quick plant
 // reference drawer, and Pupation Field Journal summary.
 
+import type { Quality } from './quality';
 import type { GameSimulation } from './game/simulation';
 
 export interface HudCallbacks {
+  quality: Quality;
+  onQualityChange(level: Quality): void;
   onStart(): void;
   onRestart(): void;
   onToggleMute(): boolean;
@@ -79,6 +82,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
           </div>
           <button id="close-guide-btn" class="icon-btn" type="button" aria-label="Close field guide">×</button>
         </div>
+        <label class="quality-setting">
+          Graphics
+          <select id="graphics">
+            <option value="performance">Performance</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </label>
         <ul class="guide-list">
           <li>
             <span class="swatch swatch-lilac"></span>
@@ -124,6 +135,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
   `;
   document.body.append(root);
 
+  const graphics = root.querySelector<HTMLSelectElement>('#graphics')!;
+  graphics.value = callbacks.quality;
+  graphics.addEventListener('change', () => callbacks.onQualityChange(graphics.value as Quality));
   const topBar = root.querySelector<HTMLElement>('#top-bar')!;
   const instarBadge = root.querySelector<HTMLElement>('#instar-badge')!;
   const goalLabel = root.querySelector<HTMLElement>('#goal-label')!;

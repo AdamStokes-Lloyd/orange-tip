@@ -3,6 +3,11 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createCaterpillarVisual } from './caterpillar';
+import { addUnderstory } from './understory';
+import { quality } from './quality';
+import { createFloraVisuals } from './flora';
+import { createWorldLayout } from './game/worldLayout';
+import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { MUNCH_DURATION } from './game/simulation';
 import { createStrideAnimator, isStrideRig } from './stride';
 
@@ -20,12 +25,18 @@ beforeAll(async () => {
   vi.stubGlobal('createImageBitmap', async () => ({ width: 768, height: 256 }));
   vi.stubGlobal('ProgressEvent', class {});
   const fetchURL = globalThis.fetch;
-  manifest.assets[key].glb = 'https://example.invalid/larva.glb';
+  const files = new Map();
+  for (const item of Object.values(manifest.assets)) {
+    if (!item.glb) continue;
+    const path = item.glb;
+    item.glb = new URL(path, 'https://example.invalid/').href;
+    files.set(item.glb, readFileSync('public/' + path));
+  }
   vi.stubGlobal('fetch', (input, options) => {
     if (input === './models/manifest.json')
       return Promise.resolve(Response.json(manifest));
-    if (input.url === manifest.assets[key].glb)
-      return Promise.resolve(new Response(file));
+    if (files.has(input.url))
+      return Promise.resolve(new Response(files.get(input.url)));
     return fetchURL(input, options);
   });
   vi.stubGlobal('document', {
@@ -183,5 +194,115 @@ it('retains the procedural caterpillar when the model is unavailable', () => {
   expect(visual.position.z).toBeCloseTo(1.98);
   expect(visual.getSideReach()).toBeGreaterThan(0);
   visual.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('meets the moving fruit at the mouth and removes one arm per bite', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  const flora = createFloraVisuals(scene, layout, assets);
+  const visual = createCaterpillarVisual(scene, assets);
+  const host = layout.plants[0];
+  const arms = scene
+    .getObjectByName('Cuckooflower')
+    .parent.parent.children.filter((o) => o.children[0]?.name === 'SiliqueArm');
+  expect(arms.length).toBe(3);
+  const x = host.x,
+    z = host.z + 0.82;
+  visual.resetTrail(x, z);
+  const state = {
+    x,
+    y: 0,
+    z,
+    yaw: 0,
+    speed: 0,
+    bodyScale: 0.72,
+    isHiding: false,
+    isMunching: true,
+    munchTargetId: host.id,
+    munchProgress: 0,
+  };
+  for (let n = 0; n < 3; n++) {
+    const point = flora.getActiveBiteTarget(layout.plants, host.id, x, z);
+    expect(point).not.toBeNull();
+    for (let k = 1; k < 50; k++) {
+      state.munchProgress = k / 50;
+      visual.update(1 / 60, k / 60, state, 0, point);
+      flora.update(
+        k / 60,
+        layout.plants,
+        false,
+        0,
+        host.id,
+        state.munchProgress,
+        visual.mouth,
+      );
+    }
+    const touching = arms.filter(
+      (arm) =>
+        arm.visible &&
+        arm.localToWorld(new Vector3(0, 1, 0)).distanceTo(visual.mouth) < 0.005,
+    );
+    expect(touching).toHaveLength(1);
+    expect(
+      scene.getObjectByName('Grip_A4').getWorldPosition(new Vector3()).y,
+    ).toBeCloseTo(0.055 * 0.72, 3);
+    host.bitesRemaining--;
+    // The renderer asks for the next target before updating the plant.
+    if (host.bitesRemaining > 0)
+      expect(
+        flora.getActiveBiteTarget(layout.plants, host.id, x, z),
+      ).not.toBeNull();
+    flora.update(1, layout.plants, false, 0, null, 0);
+    expect(touching[0].visible).toBe(false);
+    expect(arms.filter((a) => a.visible)).toHaveLength(2 - n);
+  }
+  expect(flora.getActiveBiteTarget(layout.plants, host.id, x, z)).toBeNull();
+  expect(scene.getObjectByName('FourPetals').visible).toBe(true);
+  visual.dispose();
+  flora.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('keeps the arch above the final instar outside the crown', () => {
+  const fern = assets.instantiate('shelter.fern').getObjectByName('FernCrown');
+  const vertices = fern.geometry.attributes.position;
+  fern.updateWorldMatrix(true, false);
+  const p = new Vector3();
+  let minY = Infinity;
+  for (let i = 0; i < vertices.count; i++) {
+    p.fromBufferAttribute(vertices, i).applyMatrix4(fern.matrixWorld);
+    if (Math.hypot(p.x, p.z) > 0.19) minY = Math.min(minY, p.y);
+  }
+  expect(minY).toBeGreaterThan(0.63);
+});
+it('scales ground cover with the graphics setting and restores the seeded view', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  const floor = addUnderstory(scene, layout);
+  const grass = scene.getObjectByName('Woodland grasses');
+  const dew = scene.getObjectByName('Dew');
+  floor.focus(0, 0, quality.high.detailRadius);
+  const count = grass.count;
+  const initial = dew.instanceMatrix.array.slice(0, dew.count * 16);
+  expect(initial.length).toBeGreaterThan(0);
+  floor.focus(0, 0, quality.performance.detailRadius);
+  expect(grass.count).toBeLessThan(count);
+  expect(dew.visible).toBe(false);
+  floor.focus(0, 0, quality.ultra.detailRadius);
+  expect(grass.count).toBeGreaterThan(count);
+  expect(dew.visible).toBe(true);
+  floor.focus(8, 4, quality.high.detailRadius);
+  floor.focus(0, 0, quality.high.detailRadius);
+  expect(dew.instanceMatrix.array.slice(0, dew.count * 16)).toEqual(initial);
+  floor.dispose();
   expect(scene.children).toHaveLength(0);
 });

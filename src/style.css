@@ -521,3 +521,46 @@ body {
   font-weight: 700;
   color: var(--ink);
 }
+
+.quality-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+.quality-setting select {
+  color: var(--ink);
+  border-radius: 9px;
+  border: 1px solid #526b4755;
+  padding: 9px 12px;
+  background: #ffffff77;
+  font: inherit;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
+@media (max-width: 510px) {
+  .top-bar { gap: 6px; }
+  .growth-panel { min-width: 0; padding: 7px 8px; }
+  .growth-header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 6px;
+    font-size: 12px;
+  }
+  .growth-pct { text-align: center; }
+  .goal-label {
+    grid-area: 1 / 2 / 3 / 3;
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  .toast { top: calc(max(12px, env(safe-area-inset-top)) + 78px); }
+}
+
+@media (max-width: 360px) {
+  .vitality-panel { padding: 10px 7px; gap: 4px; }
+  .right-status { gap: 4px; }
+}

@@ -20,7 +20,8 @@ const HEIGHT = 1.5;
 const REACH_BACK = 2.0;
 const REACH_HEIGHT = 0.28;
 const LOOK_AHEAD = 0.45;
-const LOOK_HEIGHT = 0.36;
+// Leave the flower heads clear of the landscape HUD as the larva approaches.
+const LOOK_HEIGHT = 0.53;
 const POS_CATCH_UP = 6.2;
 const YAW_ALIGN_RATE = 1.9;
 
@@ -62,7 +63,9 @@ export function createFollowCamera(): FollowCamera {
     const hideZoom = isHiding ? 0.88 : 1;
     // Slight pull-back on tall portrait phones so nearby ferns & blooms stay visible.
     const portraitBoost = currentAspect < 0.75 ? 1.12 : 1;
-    const back = (BACK + reach * REACH_BACK) * hideZoom * portraitBoost;
+    // Keep the growing tail clear of the bottom edge on wide screens.
+    const growth = Math.max(0, Math.min(.10, head.y - 0.16)) * 5.5;
+    const back = (BACK + growth + reach * REACH_BACK) * hideZoom * portraitBoost;
     let height = (HEIGHT + reach * REACH_HEIGHT) * (isHiding ? 0.88 : 1);
 
     let camX = head.x - camForwardX * back;
@@ -104,7 +107,8 @@ export function createFollowCamera(): FollowCamera {
       const maxHorizontal = (MAX_HORIZONTAL_FOV * Math.PI) / 180;
       const verticalFromWidth =
         2 * Math.atan(Math.tan(maxHorizontal / 2) / currentAspect);
-      const vertical = Math.min(maxVertical, verticalFromWidth);
+      // Preserve a vertical window for the tall flowers on wide phones.
+    const vertical = Math.min(maxVertical, Math.max(31 * Math.PI / 180, verticalFromWidth));
       camera.aspect = currentAspect;
       camera.fov = (vertical * 180) / Math.PI;
       camera.updateProjectionMatrix();
