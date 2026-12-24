@@ -1,5 +1,27 @@
 # Woodland Edge — First Light
 
+## Woodland hedgerow
+
+[Previous edge](woodland-hedge/before.jpg) · [Blossom](woodland-hedge/hedgerow.jpg) · [Autumn](woodland-hedge/autumn.jpg) · [Winter](woodland-hedge/winter.jpg) · [Hawthorn](woodland-hedge/hawthorn.jpg) · [Bramble](woodland-hedge/bramble.jpg) · [Bilberry](woodland-hedge/bilberry.jpg)
+
+Open [Woodland hedge.blend](Woodland%20hedge.blend) in Blender 4.5 for the three spring shrubs. The Outliner also holds the hidden fruit and distant thicket. The [construction script](woodland_hedge.py) builds the scene and [game model](../../public/models/woodland-hedge.glb). Adam’s photographs guided the angular hawthorn shoots with clusters of white flowers, the arching bramble canes with three serrated leaflets and the smaller upright bilberry shoots with hanging pink bells. The [texture generator](hedge_atlas.py) draws the leaves, blossom and fruit into one packed 480 × 640 image. The photographs stay outside the project.
+
+[The game](../../src/hedgerow.ts) reuses the 46 original positions and collision boundaries. A second row of 40 simpler shrubs fills the space between the clearing and the painted woodland. These are scenery only. The branches stay in place as the blossom gives way to fruit, then the leaves fall and return in spring. Each bent spray uses four triangles, so a close side view can reveal the thin edges. The complete export contains 9,736 triangles across all layers and occupies 727,148 bytes.
+
+[Crawl before](woodland-hedge/before-approach.jpg) · [Crawl after](woodland-hedge/approach.jpg) · [Portrait](woodland-hedge/portrait.jpg) · [Flight before](woodland-hedge/before-flight.jpg) · [Flight after](woodland-hedge/flight.jpg)
+
+The captures use seed `101` on High with the HUD hidden. The seasonal views and individual shrubs use review cameras. The paired gameplay views use the follow and chase cameras at 1280 × 720. In the crawl frame the renderer went from 80 calls and 226,988 triangles to 90 calls and 262,004 triangles. In flight it went from 44 calls and 103,186 triangles to 54 calls and 120,966 triangles. These are whole frames including shadows. The 420 × 760 portrait checks framing. Frame rate on a phone still needs testing.
+
+## Meadow buttercup
+
+[Flower detail](meadow-buttercup/flower.jpg) · [Whole plant](meadow-buttercup/plant.jpg) · [Previous approach](meadow-buttercup/before.jpg) · [New approach](meadow-buttercup/approach.jpg) · [Portrait](meadow-buttercup/portrait.jpg) · [Landing](meadow-buttercup/landing.jpg)
+
+Open [Meadow buttercup.blend](Meadow%20buttercup.blend) in Blender 4.5 to edit the plant. The [construction script](meadow_buttercup.py) generates both the scene and the [game model](../../public/models/meadow-buttercup.glb). Adam’s photographs guided the shallow main flower, the deeper side cup, two stages of bud opening and the fine rays that fade towards the petal tips. The photos stay outside the project. All ten petals share a generated 384 × 384 texture. Their folds catch the moving light.
+
+The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. The adult is the existing placeholder.
+
+The export uses two meshes, 8,610 triangles and 291,892 bytes. In the paired 1280 × 720 approach shots, the renderer reported 103 draw calls and 184,936 triangles with the procedural fallback, then 80 calls and 226,988 triangles with the new model. These are whole-frame counts, including shadows. Device performance still needs a phone test.
+
 ## Under the oak
 
 [Oak shelter](under-the-oak/shelter.jpg) · [Entrance](under-the-oak/entrance.jpg) · [Midrib](under-the-oak/midrib.jpg) · [Garlic mustard](under-the-oak/mustard.jpg) · [Flowers](under-the-oak/blooms.jpg) · [Feeding](under-the-oak/feeding.jpg) · [Clearing](under-the-oak/clearing.jpg) · [Follow camera](under-the-oak/play.jpg)
@@ -42,11 +64,13 @@ The [flower](../../public/models/cuckooflower.glb) stores one bowed pod template
 | High (default) | 1.5 | 1024 | 9 |
 | Ultra | 2 | 2048 | 14 |
 
-To regenerate the plants, shelters and ground textures, run these commands in this directory. The scripts overwrite the scene, both GLBs, the JPEG and the PNG. Save any manual changes separately first.
+To regenerate the plants, shelters and ground textures, run these commands in this directory. The scripts overwrite their Blender scenes, GLBs and ground textures. Save any manual changes separately first.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P first_light.py
 blender -b --factory-startup --python-exit-code 1 -P shelter_and_mustard.py
+blender -b --factory-startup --python-exit-code 1 -P meadow_buttercup.py
+blender -b --factory-startup --python-exit-code 1 -P woodland_hedge.py
 blender -b --factory-startup --python-exit-code 1 -P floor.py
 ```
 
