@@ -107,7 +107,7 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 **The camera swings beside the caterpillar at the woodland edge.** The camera has to stay inside the clearing. It used to do that by sliding in towards the caterpillar, which ended almost directly overhead and could not be undone while the player held that direction. It now keeps its distance and swings round to the side. See `swingInsideEdge` in `src/followCamera.ts`. An overhead view should be something the player asks for.
 
-**Loading never leaves an empty page.** `index.html` holds a loading screen that stays until the first frame is drawn. A model download that stops for 15 seconds falls back to the built-in model, while a slow one that keeps moving is left alone. The ground stays plain green until its texture arrives.
+**Loading never leaves an empty page.** `index.html` holds a loading screen that stays until the first frame is drawn. If nothing at all arrives for 15 seconds, the unfinished models fall back to the built-in ones. A slow connection that keeps moving is left alone, including models still waiting their turn. The ground stays plain green until its texture arrives.
 
 ## Watchlist
 

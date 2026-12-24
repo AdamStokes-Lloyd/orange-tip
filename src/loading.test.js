@@ -5,6 +5,7 @@ import { createAssetManager } from './assets/assetManager';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { createWorldLayout } from './game/worldLayout';
 import { addUnderstory } from './understory';
+import { createWorld } from './world';
 
 const fern = readFileSync('public/models/fern.glb');
 // Three shares unfinished requests by URL, so every test needs its own.
@@ -95,6 +96,46 @@ it('waits for a slow download that keeps moving, and reports its progress', asyn
   expect(seen.at(-1)).toBe(1);
 });
 
+it('keeps waiting for a model that is queued behind the others', async () => {
+  const half = Math.ceil(fern.length / 2);
+  serve({
+    [url('fern')]: {
+      chunks: [
+        [12000, fern.subarray(0, half)],
+        [12000, fern.subarray(half)],
+      ],
+    },
+    // Nothing for 30 s, twice the limit, while the first model is still moving.
+    [url('other')]: { chunks: [[30000, fern]] },
+  });
+  const assets = createAssetManager();
+  const loading = assets.loadManifest();
+  await vi.advanceTimersByTimeAsync(31000);
+  await loading;
+  expect(assets.hasCustomModel('fern')).toBe(true);
+  expect(assets.hasCustomModel('other')).toBe(true);
+});
+
+it('asks for every model before anything that can wait', async () => {
+  const asked = [];
+  serve({
+    [url('fern')]: { chunks: [[0, fern]] },
+    [url('other')]: { chunks: [[0, fern]] },
+  });
+  const original = globalThis.fetch;
+  vi.stubGlobal('fetch', (input) => {
+    if (input.url) asked.push(input.url);
+    return original(input);
+  });
+  let askedFirst = 0;
+  const loading = createAssetManager().loadManifest(undefined, () => {
+    askedFirst = asked.length;
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  await loading;
+  expect(askedFirst).toBe(2);
+});
+
 it('starts without any models when the listing never answers', async () => {
   serve({}, () => new Promise(() => {}));
   const assets = createAssetManager();
@@ -117,4 +158,51 @@ it('hides the leaf and moss cut-outs until their picture arrives', () => {
   expect(cutouts.visible).toBe(true);
   expect(cutouts.map).toBe(atlas);
   floor.dispose();
+});
+
+it('begins on plain green ground and adds the textures when they arrive', async () => {
+  const context = new Proxy(
+    {},
+    {
+      get: (target, key) =>
+        key in target
+          ? target[key]
+          : () => ({ addColorStop() {} }),
+      set: (target, key, value) => Reflect.set(target, key, value),
+    },
+  );
+  vi.stubGlobal('document', {
+    createElement: () => ({ getContext: () => context }),
+  });
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  let groundArrives;
+  let detailArrives;
+  const world = createWorld(layout, {
+    ground: new Promise((resolve) => (groundArrives = resolve)),
+    floorDetail: new Promise((resolve) => (detailArrives = resolve)),
+  });
+  const ground = world.scene.children.find(
+    (child) => child.geometry?.type === 'PlaneGeometry',
+  ).material;
+  const moss = () => world.scene.getObjectByName('Moss colonies').material;
+  expect(ground.map).toBeNull();
+  expect(ground.color.g).toBeGreaterThan(ground.color.b);
+  expect(moss().visible).toBe(false);
+
+  const picture = new Texture();
+  const atlas = new Texture();
+  const version = ground.version;
+  groundArrives(picture);
+  detailArrives(atlas);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(ground.map).toBe(picture);
+  expect(ground.color.getHex()).toBe(0xffffff);
+  expect(ground.version).toBeGreaterThan(version);
+  expect(moss().visible).toBe(true);
+  expect(moss().map).toBe(atlas);
+
+  world.rebuildEnvironment(layout);
+  expect(moss().visible).toBe(true);
+  expect(moss().map).toBe(atlas);
+  world.dispose();
 });

@@ -20,7 +20,11 @@ interface AssetManifest {
 
 export interface AssetManager {
   /** Preload any configured .glb models listed in manifest.json. */
-  loadManifest(onProgress?: (fraction: number) => void): Promise<void>;
+  loadManifest(
+    onProgress?: (fraction: number) => void,
+    /** Called once every model has been asked for, so later downloads queue behind them. */
+    onRequested?: () => void,
+  ): Promise<void>;
   /**
    * Returns a cloned Group (authored scale for Stride, normalised otherwise) if a custom .glb is loaded for `key`,
    * or null so the caller uses its procedural low-poly fallback.
@@ -29,30 +33,40 @@ export interface AssetManager {
   hasCustomModel(key: string): boolean;
 }
 
-/**
- * Give up on a model after this long with no new data. A slow download that
- * keeps moving is never cut off; one that stops falls back to the built-in model.
- */
+/** Stop waiting once nothing at all has arrived for this long. */
 const STALL_MS = 15000;
 
-/** Rejects once `start` has gone STALL_MS without calling its `alive` callback. */
-function withStallLimit<T>(
-  start: (alive: () => void) => Promise<T>,
-): Promise<T> {
-  return new Promise((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout>;
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(
-        () => reject(new Error('The download stopped responding')),
-        STALL_MS,
-      );
-    };
-    alive();
-    start(alive)
-      .then(resolve, reject)
-      .finally(() => clearTimeout(timer));
-  });
+/**
+ * Watches a group of downloads that share one connection. Data for any of them
+ * keeps them all waiting, because a model with no data yet may only be queued
+ * behind the others. When everything goes quiet, the unfinished ones fail.
+ */
+function createStallGuard() {
+  const waiting = new Set<(error: Error) => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function alive() {
+    clearTimeout(timer);
+    if (waiting.size === 0) return;
+    timer = setTimeout(() => {
+      for (const fail of [...waiting]) {
+        fail(new Error('The download stopped responding'));
+      }
+    }, STALL_MS);
+  }
+
+  function watch<T>(download: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      waiting.add(reject);
+      alive();
+      download.then(resolve, reject).finally(() => {
+        waiting.delete(reject);
+        alive();
+      });
+    });
+  }
+
+  return { alive, watch };
 }
 
 export function createAssetManager(
@@ -63,13 +77,16 @@ export function createAssetManager(
 
   async function loadManifest(
     onProgress?: (fraction: number) => void,
+    onRequested?: () => void,
   ): Promise<void> {
+    const guard = createStallGuard();
     let manifest: AssetManifest;
     try {
-      const loaded = await withStallLimit(async () => {
-        const response = await fetch(manifestUrl);
-        return response.ok ? ((await response.json()) as AssetManifest) : null;
-      });
+      const loaded = await guard.watch(
+        fetch(manifestUrl).then((response) =>
+          response.ok ? (response.json() as Promise<AssetManifest>) : null,
+        ),
+      );
       if (!loaded) return;
       manifest = loaded;
     } catch {
@@ -85,30 +102,30 @@ export function createAssetManager(
       done[index] = Math.max(done[index], fraction);
       onProgress?.(done.reduce((sum, value) => sum + value, 0) / done.length);
     }
-    await Promise.all(
-      entries.map(async ([key, entry], index) => {
-        try {
-          const gltf = await withStallLimit((alive) =>
-            loader.loadAsync(entry.glb!, (event) => {
-              alive();
-              // Compressed responses can report more bytes than their stated total.
-              if (event.lengthComputable) {
-                report(index, Math.min(0.95, event.loaded / event.total));
-              }
-            }),
-          );
-          gltf.scene.animations = gltf.animations;
-          const normalised = normaliseModel(gltf.scene, entry);
-          prototypes.set(key, normalised);
-        } catch (error) {
-          console.warn(
-            `[AssetManager] Could not load "${entry.glb}" for "${key}"; using procedural fallback.`,
-            error,
-          );
-        }
-        report(index, 1);
-      }),
-    );
+    const downloads = entries.map(async ([key, entry], index) => {
+      try {
+        const gltf = await guard.watch(
+          loader.loadAsync(entry.glb!, (event) => {
+            guard.alive();
+            // Compressed responses can report more bytes than their stated total.
+            if (event.lengthComputable) {
+              report(index, Math.min(0.95, event.loaded / event.total));
+            }
+          }),
+        );
+        gltf.scene.animations = gltf.animations;
+        const normalised = normaliseModel(gltf.scene, entry);
+        prototypes.set(key, normalised);
+      } catch (error) {
+        console.warn(
+          `[AssetManager] Could not load "${entry.glb}" for "${key}"; using procedural fallback.`,
+          error,
+        );
+      }
+      report(index, 1);
+    });
+    onRequested?.();
+    await Promise.all(downloads);
   }
 
   return {

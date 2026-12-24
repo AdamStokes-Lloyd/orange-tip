@@ -50,7 +50,7 @@ export interface WorldTextures {
   floorDetail: Promise<Texture | null>;
 }
 
-/** Starts the floor downloads. Call before waiting on the models so they share the wait. */
+/** Starts the floor downloads. Play can begin before they finish. */
 export function loadWorldTextures(): WorldTextures {
   const loader = new TextureLoader();
   const load = (url: string) =>

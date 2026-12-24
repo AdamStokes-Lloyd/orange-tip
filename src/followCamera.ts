@@ -59,6 +59,7 @@ export function createFollowCamera(): FollowCamera {
   let currentAspect = 1;
   /** Bearing of the camera around the pupation stem, or null before the climb. */
   let orbitAngle: number | null = null;
+  let onTitle = false;
 
   function followDistance(caterpillar: CaterpillarVisual, isHiding: boolean) {
     const hideZoom = isHiding ? 0.88 : 1;
@@ -144,8 +145,18 @@ export function createFollowCamera(): FollowCamera {
     look.set(lookX, LOOK_HEIGHT + head.y * 0.4, lookZ);
   }
 
+  function snap(caterpillar: CaterpillarVisual, gladeRadius: number) {
+    orbitAngle = null;
+    cameraYaw = caterpillar.getYaw();
+    computeFollowTargets(caterpillar, false, gladeRadius);
+    camera.position.copy(desired);
+    smoothedLook.copy(look);
+    camera.lookAt(smoothedLook);
+  }
+
   return {
     camera,
+    snap,
     resize(width, height) {
       currentAspect = width / Math.max(1, height);
       const maxVertical = (MAX_VERTICAL_FOV * Math.PI) / 180;
@@ -158,15 +169,12 @@ export function createFollowCamera(): FollowCamera {
       camera.fov = (vertical * 180) / Math.PI;
       camera.updateProjectionMatrix();
     },
-    snap(caterpillar, gladeRadius) {
-      orbitAngle = null;
-      cameraYaw = caterpillar.getYaw();
-      computeFollowTargets(caterpillar, false, gladeRadius);
-      camera.position.copy(desired);
-      smoothedLook.copy(look);
-      camera.lookAt(smoothedLook);
-    },
     update(dt, time, phase, caterpillar, speed, isHiding, pupationStem, gladeRadius) {
+      // The title view circles the clearing. Cut to the player when play begins,
+      // so the camera never sweeps overhead and turns the controls with it.
+      if (onTitle && phase !== 'title') snap(caterpillar, gladeRadius);
+      onTitle = phase === 'title';
+
       if (phase === 'title') {
         const angle = time * 0.22;
         desired.set(Math.sin(angle) * 4.2, 1.45, Math.cos(angle) * 4.2);

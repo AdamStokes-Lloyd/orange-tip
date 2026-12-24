@@ -19,7 +19,7 @@ import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
-import { createWorld, loadWorldTextures } from './world';
+import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
 function readLayoutSeed(): number {
   const raw = new URLSearchParams(window.location.search).get('seed');
@@ -42,16 +42,20 @@ async function boot() {
     powerPreference: 'high-performance',
   });
 
-  const textures = loadWorldTextures();
+  // Ask for the floor textures straight after the models. They share the wait,
+  // but never hold up a model that play cannot start without.
+  let textures: WorldTextures | null = null;
   const assets = createAssetManager('./models/manifest.json');
-  await assets.loadManifest(bootScreen.setProgress);
+  await assets.loadManifest(bootScreen.setProgress, () => {
+    textures = loadWorldTextures();
+  });
 
   const sim = createGameSimulation(
     ORANGE_TIP_SPECIES,
     WOODLAND_EDGE_HABITAT,
     readLayoutSeed(),
   );
-  const world = createWorld(sim.layout, textures);
+  const world = createWorld(sim.layout, textures ?? loadWorldTextures());
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const bird = createBirdVisual(world.scene, assets);
@@ -96,9 +100,6 @@ async function boot() {
     onStart() {
       audio.unlock();
       sim.start();
-      // The title view circles the clearing. Cut to the player so the camera
-      // never sweeps over the caterpillar and turns the controls with it.
-      follow.snap(caterpillar, sim.layout.gladeRadius);
       syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
@@ -230,8 +231,19 @@ async function boot() {
     }
   }
 
+  let drawn = false;
   function frame(now: number) {
+    try {
+      tick(now);
+    } catch (error) {
+      // Before the first picture, stop and explain. Afterwards, log and play on.
+      if (!drawn) return stopBoot(error);
+      console.error(error);
+    }
     requestAnimationFrame(frame);
+  }
+
+  function tick(now: number) {
     if (tabHidden) return;
 
     // Cap the step so switching phone apps never flings the caterpillar.
@@ -291,13 +303,16 @@ async function boot() {
 
     world.update(guideOpen ? 0 : dt, elapsed, sim.caterpillar, caterpillar.groundTrail, follow.camera);
     renderer.render(world.scene, follow.camera);
+    drawn = true;
     bootScreen.finish();
   }
 
   requestAnimationFrame(frame);
 }
 
-boot().catch((error: unknown) => {
+function stopBoot(error: unknown) {
   console.error('[Boot] Orange-tip could not start.', error);
   bootScreen.fail();
-});
+}
+
+boot().catch(stopBoot);

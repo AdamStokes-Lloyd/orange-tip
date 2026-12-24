@@ -109,8 +109,8 @@ describe('follow camera', () => {
       for (; t < wait; t += DT) {
         follow.update(DT, t, 'title', visual, 0, false, stem, GLADE);
       }
-      // main.ts snaps when Begin is pressed.
-      follow.snap(visual, GLADE);
+      // The first frame of play cuts to the player.
+      follow.update(DT, t, 'playing', visual, 0, false, stem, GLADE);
       const turn = turnMeter(follow.camera);
       for (let i = 0; i < 120; i++, t += DT) {
         follow.update(DT, t, 'playing', visual, 0, false, stem, GLADE);
