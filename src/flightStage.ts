@@ -28,9 +28,6 @@ import {
 import { ramp } from './game/seasons';
 import { createWindVisual } from './wind';
 
-/** The heading of something on the +X side of the stem with its feet to the bark. */
-const STEM_FACING = -Math.PI / 2;
-
 export interface FlightStage {
   readonly sim: FlightSimulation;
   update(dt: number, time: number, input: FlightInput): FlightEvent[];
@@ -49,10 +46,15 @@ export function createFlightStage(
   species: SpeciesConfig,
   habitat: HabitatConfig,
   seed: number,
+  /** Which side of the stem her chrysalis hangs on. */
+  side: number,
   /** She is still in the chrysalis, so leave the camera where it is. */
   emerging = false,
 ): FlightStage {
   const sim = createFlightSimulation(species, habitat, seed);
+  sim.layout.pupationStem.side = side;
+  // The heading of something on that side with its feet to the bark.
+  const stemFacing = Math.atan2(-Math.cos(side), Math.sin(side));
   const chase = createChaseCamera(camera);
   const wind = createWindVisual(scene);
   const female = createButterflyVisual(scene, assets, species.adult.femaleModelKey, 'female');
@@ -113,16 +115,15 @@ export function createFlightStage(
     const out = ramp(progress, 0.12, 0.34);
     const up = ramp(progress, 0.36, 0.68);
     const over = ramp(progress, 0.54, 0.7);
-    // The chrysalis hangs on the +X side of the stem, so she climbs facing -X.
     const turn = Math.atan2(
-      Math.sin(butterfly.yaw - STEM_FACING),
-      Math.cos(butterfly.yaw - STEM_FACING),
+      Math.sin(butterfly.yaw - stemFacing),
+      Math.cos(butterfly.yaw - stemFacing),
     );
     Object.assign(pose, {
-      x: butterfly.x + 0.34 * (1 - up),
+      x: butterfly.x + Math.cos(side) * 0.34 * (1 - up),
       y: 1.02 + 0.5 * out + (butterfly.y - 1.52) * up,
-      z: butterfly.z + 0.04 * (1 - up),
-      yaw: STEM_FACING + turn * over,
+      z: butterfly.z + Math.sin(side) * 0.34 * (1 - up),
+      yaw: stemFacing + turn * over,
       turnRate: 0,
       bank: 0,
       rest: 1,

@@ -40,14 +40,12 @@ const LOOK_HOLD = 1.2;
 const ORBIT_RADIUS = 2.75;
 /** Fastest the camera may swing round the stem (rad/s). */
 const ORBIT_RATE = 0.75;
-/** The chrysalis hangs on the +X side of the stem. */
-const CHRYSALIS_BEARING = Math.PI / 2;
 const THREE_QUARTER = 0.6;
 
 /** The two views, one from each side, that show the chrysalis well: nearer one first. */
-export function chrysalisViews(from: number): [number, number] {
+export function chrysalisViews(stemSide: number, from: number): [number, number] {
   const turns = [-1, 1].map((side) => {
-    const turn = CHRYSALIS_BEARING + side * THREE_QUARTER - from;
+    const turn = Math.PI / 2 - stemSide + side * THREE_QUARTER - from;
     return Math.atan2(Math.sin(turn), Math.cos(turn));
   });
   turns.sort((a, b) => Math.abs(a) - Math.abs(b));
@@ -270,7 +268,7 @@ export function createFollowCamera(): FollowCamera {
           camera.position.z - pupationStem.z,
         );
         // Come round to where the silk and the chrysalis can be seen, then stay.
-        const left = chrysalisViews(orbitAngle)[0] - orbitAngle;
+        const left = chrysalisViews(pupationStem.side, orbitAngle)[0] - orbitAngle;
         const swing = Math.min(Math.abs(left) * 1.6, ORBIT_RATE) * dt;
         orbitAngle += Math.sign(left) * swing;
         desired.set(

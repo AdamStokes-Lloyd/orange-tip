@@ -135,6 +135,7 @@ async function boot() {
       sim.habitat,
       // The same clearing she grew up in, a year on.
       sim.layout.seed,
+      sim.pupationStem.side,
       emerging,
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
@@ -348,7 +349,7 @@ async function boot() {
           );
           break;
         case 'pupating_started':
-          hud.showToast('Spinning a silk girdle on the stem…', 'good');
+          hud.showToast('Up the stem, to spin a girdle of silk…', 'good');
           break;
         case 'pupation_complete':
           audio.playPupationComplete();

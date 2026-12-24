@@ -36,6 +36,9 @@ const SQUASH = 0.86;
 
 /** How far the head moves before we store another point on its path. */
 const TRAIL_STEP = 0.045;
+/** How far either side of a bend the body starts to round it off, at full scale 1. */
+const BRIDGE = 0.55;
+const BRIDGE_SAMPLES = 5;
 
 /** Pre-populate initial trail to full L5 length so growing never exhausts trail points. */
 const MAX_INSTAR_SCALE = 1.25;
@@ -189,6 +192,7 @@ export function createCaterpillarVisual(
   const mouth = new Vector3();
   const headBone = motion && customModel?.getObjectByName('Head');
   const ahead = new Vector3();
+  const bridged = new Vector3();
 
   resetTrail(0, 0, 0.72);
 
@@ -262,6 +266,21 @@ export function createCaterpillarVisual(
     else target.lerpVectors(trail[index], trail[index - 1], steps - whole);
   }
 
+  /**
+   * On the way up the stem, the body cuts the corner as a real one does: it
+   * bridges the bend instead of being pressed into it.
+   */
+  function alongBody(distance: number, target: Vector3) {
+    const reach = Math.min(BRIDGE * smoothScale * Math.min(1, headY / 0.4), distance);
+    if (reach < 0.001) return pointBehind(distance, target);
+    bridged.set(0, 0, 0);
+    for (let i = -BRIDGE_SAMPLES; i <= BRIDGE_SAMPLES; i++) {
+      pointBehind(distance + (reach * i) / BRIDGE_SAMPLES, target);
+      bridged.add(target);
+    }
+    target.copy(bridged).divideScalar(2 * BRIDGE_SAMPLES + 1);
+  }
+
   function waveHeight(index: number): number {
     if (index <= 0 || index >= segments.length - 1) return 0;
     return (
@@ -291,12 +310,12 @@ export function createCaterpillarVisual(
       customPivot.position.set(headX, headY, headZ);
       if (motion) {
         customPivot.scale.setScalar(smoothScale);
-        sideReach = motion.bend(smoothScale, yaw, pointBehind, feeding ? biteTarget : null, feedBlend);
+        sideReach = motion.bend(smoothScale, yaw, alongBody, feeding ? biteTarget : null, feedBlend);
         position.set(headX, headY + 0.21 * smoothScale, headZ);
         pointBehind(bodyLength * 0.45, here);
         shadow.position.set(here.x, 0.005, here.z);
         shadow.scale.setScalar(smoothScale);
-        shadow.visible = headY < 0.35;
+        shadow.visible = here.y < 0.2;
         return;
       }
       const lift = feedLift(0);
@@ -339,7 +358,7 @@ export function createCaterpillarVisual(
 
     for (let i = 0; i < segments.length; i++) {
       const distance = i * gap;
-      pointBehind(distance, here);
+      alongBody(distance, here);
 
       const wave = waveHeight(i);
       const lift = feedLift(i);
@@ -367,7 +386,7 @@ export function createCaterpillarVisual(
         segment.rotation.set(pitch, -yaw, 0);
         position.set(segment.position.x, y, segment.position.z);
       } else {
-        pointBehind(Math.max(0, distance - 0.16 * smoothScale), ahead);
+        alongBody(Math.max(0, distance - 0.16 * smoothScale), ahead);
         const aheadWave = waveHeight(Math.max(0, i - 1));
         ahead.y =
           ahead.y +

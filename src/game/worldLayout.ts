@@ -38,6 +38,11 @@ export interface ShelterInstance {
 }
 
 export interface PupationStem {
+  /**
+   * Which side the chrysalis hangs on, in radians from +X towards +Z. Set by
+   * the caterpillar, which goes up whichever side it reaches first.
+   */
+  side: number;
   x: number;
   z: number;
   /** Trigger radius to start climbing the stem once mature. */
@@ -125,6 +130,7 @@ export function createWorldLayout(
   // stuck in one fixed compass quadrant.
   const stemAngle = rand() * Math.PI * 2;
   const pupationStem: PupationStem = {
+    side: 0,
     x: Math.cos(stemAngle) * habitat.pupationStemDistance,
     z: Math.sin(stemAngle) * habitat.pupationStemDistance,
     radius: pupationTriggerRadius(species),

@@ -14,7 +14,6 @@ import {
   MUNCH_DURATION,
   PUPATION_CHRYSALIS,
   PUPATION_CLIMB_END,
-  PUPATION_GROUND_APPROACH,
   type GameEvent,
 } from './simulation';
 import { createWorldLayout, PUPATION_TRIGGER_SLACK } from './worldLayout';
@@ -570,7 +569,7 @@ describe('feeding pause and pupation approach', () => {
     expect(sim.caterpillar.isMunching).toBe(false);
   });
 
-  it('pupates against the trunk, crawls to the bark on the ground, then climbs straight up', () => {
+  it('pupates against the trunk, then curves off the ground and up the bark', () => {
     const matureScale =
       ORANGE_TIP_SPECIES.instarScales[ORANGE_TIP_SPECIES.instarScales.length - 1];
     const quick = createGameSimulation(
@@ -653,58 +652,37 @@ describe('feeding pause and pupation approach', () => {
     expect(startedDist).toBeLessThanOrEqual(stem.radius + 1e-4);
     expect(quick.caterpillar.y).toBe(0);
 
-    const grip = stem.solidRadius + quick.caterpillar.bodyRadius;
-    let sawGround = false;
-    let firstGroundDist = 0;
-    let lastGroundDist = 0;
-    let sawClimb = false;
-    let climbX = 0;
-    let climbZ = 0;
-    let firstClimbY = 0;
-    let lastClimbY = 0;
-
+    const { side } = stem;
+    let height = 0;
+    let fastest = 0;
+    let last = { ...quick.caterpillar };
     while (quick.phase === 'pupating') {
-      quick.step(0.05, { wishX: 1, wishZ: 1, hideHeld: true });
-      const progress = quick.pupationProgress;
-      const dist = Math.hypot(quick.caterpillar.x - stem.x, quick.caterpillar.z - stem.z);
-      if (progress < PUPATION_GROUND_APPROACH) {
-        sawGround = true;
-        expect(quick.caterpillar.y).toBe(0);
-        expect(dist).toBeGreaterThanOrEqual(grip - 1e-4);
-        if (!firstGroundDist) firstGroundDist = dist;
-        lastGroundDist = dist;
-      } else if (progress < PUPATION_CLIMB_END) {
-        expect(dist).toBeCloseTo(grip, 4);
-        expect(dist).toBeGreaterThan(0.35);
-        if (!sawClimb) {
-          sawClimb = true;
-          climbX = quick.caterpillar.x;
-          climbZ = quick.caterpillar.z;
-          firstClimbY = quick.caterpillar.y;
-        } else {
-          expect(quick.caterpillar.x).toBeCloseTo(climbX, 5);
-          expect(quick.caterpillar.z).toBeCloseTo(climbZ, 5);
-          expect(quick.caterpillar.y).toBeGreaterThanOrEqual(firstClimbY - 1e-6);
-        }
-        lastClimbY = quick.caterpillar.y;
-      } else if (progress < PUPATION_CHRYSALIS) {
-        // Drawn in to spin the silk: no lower, no longer, and never inside the bark.
-        expect(quick.caterpillar.y).toBeGreaterThanOrEqual(lastClimbY);
-        expect(quick.caterpillar.bodyScale).toBeLessThanOrEqual(matureScale);
-        expect(dist).toBeGreaterThan(stem.solidRadius);
+      quick.step(1 / 60, { wishX: 1, wishZ: 1, hideHeld: true });
+      const { x, y, z, bodyScale } = quick.caterpillar;
+      const dist = Math.hypot(x - stem.x, z - stem.z);
+      fastest = Math.max(fastest, Math.hypot(x - last.x, y - last.y, z - last.z) * 60);
+      expect(y).toBeGreaterThanOrEqual(height);
+      height = y;
+      // It never floats: away from the bark it is on the ground.
+      expect(y * (dist - stem.solidRadius)).toBeLessThan(0.05);
+      expect(dist).toBeGreaterThan(stem.solidRadius - 0.001);
+      if (quick.pupationProgress < PUPATION_CLIMB_END) {
+        expect(bodyScale).toBe(matureScale);
+      } else {
+        // At the top, on the side the chrysalis will hang on, drawing itself in.
+        expect(Math.atan2(z - stem.z, x - stem.x)).toBeCloseTo(side, 3);
+        expect(dist).toBeCloseTo(stem.solidRadius, 3);
+        expect(bodyScale).toBeLessThanOrEqual(last.bodyScale);
       }
+      last = { ...quick.caterpillar };
     }
-
-    expect(sawGround).toBe(true);
-    expect(lastGroundDist).toBeLessThan(firstGroundDist);
-    expect(sawClimb).toBe(true);
-    expect(lastClimbY).toBeGreaterThan(firstClimbY + 0.4);
+    expect(height).toBeGreaterThan(1.3);
+    expect(fastest).toBeLessThan(1.5);
     expect(quick.phase).toBe('complete');
     expect(quick.pupationProgress).toBe(1);
   });
 
   it('hands the larva off to the chrysalis with no shared frame', () => {
-    expect(PUPATION_GROUND_APPROACH).toBeLessThan(PUPATION_CLIMB_END);
     expect(PUPATION_CLIMB_END).toBeLessThan(PUPATION_CHRYSALIS);
     expect(isLarvaVisible(0)).toBe(true);
     expect(isChrysalisVisible(0)).toBe(false);

@@ -935,8 +935,11 @@ function buildPupationStem(
 
   // Orange-tip chrysalis resting tangentially against the outside of the bark
   // (no wood embedding) with a pale silk girdle.
+  // It turns to whichever side of the stem the caterpillar climbed.
+  const nest = new Group();
+  root.add(nest);
   const chrysalis = new Group();
-  chrysalis.position.set(CHRYSALIS_OUT, 1.05, 0.04);
+  chrysalis.position.set(CHRYSALIS_OUT, 1.05, 0);
   chrysalis.rotation.z = CHRYSALIS_LEAN;
   chrysalis.visible = false;
 
@@ -982,14 +985,14 @@ function buildPupationStem(
       glowLevel: material.emissiveIntensity,
     });
   });
-  root.add(chrysalis);
+  nest.add(chrysalis);
 
   // The silk: a few turns round the stem and the body, drawn on as it is spun.
   const silkGeo = new TubeGeometry(new SilkLoop(), 132, 0.0065, 4);
   const silkMat = new MeshBasicMaterial({ color: 0xfffaf0 });
   const silk = new Mesh(silkGeo, silkMat);
   silk.visible = false;
-  root.add(silk);
+  nest.add(silk);
   const silkLength = silkGeo.index!.count;
   owned.push(silkGeo, silkMat);
 
@@ -1004,16 +1007,17 @@ function buildPupationStem(
      */
     form(progress: number) {
       const soft = (1 - progress) ** 2;
-      chrysalis.scale.set(1 + 0.9 * soft, 1 + 0.4 * soft, 1 + 0.9 * soft);
-      chrysalis.position.x = CHRYSALIS_OUT + 0.16 * soft;
-      silk.scale.x = 1 + 0.5 * soft;
+      chrysalis.scale.set(1 + 0.25 * soft, 1 + 0.05 * soft, 1 + 0.25 * soft);
+      chrysalis.position.x = CHRYSALIS_OUT + 0.06 * soft;
+      silk.scale.x = 1 + 0.35 * soft;
       // Fresh out of the old skin it is pale and damp.
       if (soft > 0) for (const skin of skins) skin.material.emissiveIntensity = skin.glowLevel + 1.6 * soft;
     },
     spin(progress: number) {
+      nest.rotation.y = -stem.side;
       silk.visible = progress > 0;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
-      silk.scale.x = 1.5;
+      silk.scale.x = 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.
       silkGeo.setDrawRange(0, Math.floor((silkLength / 24) * Math.min(1, progress)) * 24);
     },
@@ -1056,7 +1060,7 @@ class SilkLoop extends Curve<Vector3> {
     return target.set(
       0.11 + Math.cos(angle) * 0.285,
       1.09 + 0.05 * Math.sin(t * 9) + Math.cos(angle) * 0.05,
-      0.03 + Math.sin(angle) * 0.215,
+      Math.sin(angle) * 0.215,
     );
   }
 }

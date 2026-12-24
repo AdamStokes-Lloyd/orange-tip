@@ -4,6 +4,7 @@ import {
   AnimationUtils,
   Bone,
   Group,
+  Matrix4,
   SkinnedMesh,
   Vector3,
   type Object3D,
@@ -81,6 +82,9 @@ export function createStrideAnimator(model: Group) {
   let eating = 0;
   const tangent = new Vector3();
   const offset = new Vector3();
+  const up = new Vector3();
+  const across = new Vector3();
+  const basis = new Matrix4();
 
   function reset() {
     phase = moving = eating = 0;
@@ -131,6 +135,8 @@ export function createStrideAnimator(model: Group) {
     // original ground contacts, even when the plant is beside the head.
     let turn = 0;
     let lift = 0;
+    // Off the ground, the path bends upwards and may turn at the same time.
+    const climbing = spine[0].point.y > 0.001;
     if (target) {
       const angle = Math.atan2(target.x - head.x, head.z - target.z) - yaw;
       turn = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(angle), Math.cos(angle)))) * reach;
@@ -146,7 +152,20 @@ export function createStrideAnimator(model: Group) {
       const heading =
         i === 0 || horizontal < 0.001 ? yaw : Math.atan2(tangent.x, -tangent.z);
       const weight = Math.max(0, 1 - distance / 0.84) ** 2;
-      pivot.rotation.set(pitch + lift * weight, -heading - turn * weight, 0, 'YXZ');
+      if (climbing) {
+        // Belly down on the ground, belly to the bark on the stem, and an even
+        // roll in between. Working from the heading alone flips at the bend.
+        tangent.normalize();
+        const steep = Math.max(0, tangent.y);
+        up.set(-Math.sin(yaw) * steep, Math.sqrt(1 - steep * steep), Math.cos(yaw) * steep);
+        across.crossVectors(tangent, up).normalize();
+        up.crossVectors(across, tangent);
+        pivot.quaternion.setFromRotationMatrix(
+          basis.makeBasis(across, up, tangent.negate()),
+        );
+      } else {
+        pivot.rotation.set(pitch + lift * weight, -heading - turn * weight, 0, 'YXZ');
+      }
       // Rotate about this segment's ground contact, preserving the authored
       // vertical clearance as the trail turns up the pupation stem.
       offset.set(0, 0, distance).applyQuaternion(pivot.quaternion);
