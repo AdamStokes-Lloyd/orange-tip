@@ -167,7 +167,6 @@ async function boot() {
       world.scene,
       follow.camera,
       sim.pupationStem,
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
     audio.setHum(0, 0);

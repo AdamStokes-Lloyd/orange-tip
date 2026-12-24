@@ -21,11 +21,10 @@ export function createSeasonsStage(
   scene: Scene,
   camera: PerspectiveCamera,
   stem: Readonly<PupationStem>,
-  calm: boolean,
 ): SeasonsStage {
   const weather = createWeather(scene, stem);
   let time = 0;
-  let look = seasonsAt(0, calm);
+  let look = seasonsAt(0);
 
   const startAngle = Math.atan2(camera.position.x - stem.x, camera.position.z - stem.z);
   const startRadius = Math.hypot(camera.position.x - stem.x, camera.position.z - stem.z);
@@ -46,8 +45,8 @@ export function createSeasonsStage(
     },
     advance(dt) {
       time = Math.min(SEASONS_LENGTH, time + dt);
-      look = seasonsAt(time, calm);
-      weather.update(time, look);
+      look = seasonsAt(time);
+      weather.update(time, look, camera.position);
     },
     moveCamera(ending) {
       // Stand back for the year going by, then come in close to see her climb out.

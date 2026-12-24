@@ -13,7 +13,7 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 - **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
 - **Escape a hunting wasp:** it searches the flowers one by one and is drawn to nibbled plants. Listen for its hum. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it leaves. Holding Hide beside a host plant's pods makes you harder to notice.
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
-- **Wait out the year:** the days race by, leaves fall and snow settles around the chrysalis.
+- **Wait out the year:** nights fall and lift, leaves come down and snow settles around the chrysalis.
 - **Fly:** next spring you emerge as the female butterfly. Catch side winds with one well-timed press of a wing, drink nectar, and lay three eggs, each on a host plant where no other female has laid.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).

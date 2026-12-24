@@ -4,31 +4,42 @@
 
 export type SeasonName = 'summer' | 'autumn' | 'winter' | 'spring';
 
+/** The time of day the clearing is always played at, from sunrise (0) to sunset (1). */
+export const PLAY_HOUR = 0.2;
+/** The sun sets this long after 1, and rises this long before 0, all in the dark. */
+const HALF_NIGHT = 0.15;
+const DAY = 1 + 2 * HALF_NIGHT;
+
+/**
+ * One night for each change of season: dusk falls on the old one, and dawn
+ * breaks on the new. More days than this, and faster, look like flashing.
+ */
+const NIGHTS = 3;
+const HOURS_PER_SECOND = 0.25;
+/** Seconds the sun takes to get moving, and to slow to a stop again. */
+const SUN_EASE = 2.4;
+const SUN_STOPS = (NIGHTS * DAY) / HOURS_PER_SECOND + SUN_EASE;
+
+/** The darkest moment of each night (seconds). */
+function midnight(night: number): number {
+  return SUN_EASE / 2 + (1 - PLAY_HOUR + HALF_NIGHT + night * DAY) / HOURS_PER_SECOND;
+}
+
 /** Where each season's caption begins (seconds). */
 export const SEASON_STARTS: Readonly<Record<SeasonName, number>> = {
   summer: 0,
-  autumn: 4.6,
-  winter: 9.8,
-  spring: 15,
+  autumn: midnight(0),
+  winter: midnight(1),
+  spring: midnight(2),
 };
-/** The plants have died right back and snow lies: the time to swap in next year's. */
-export const REGROW_AT = 12.4;
-export const EMERGE_AT = 17.6;
-export const SEASONS_LENGTH = 24.4;
-
-const DAYS_BEGIN = 0.3;
-const DAYS_END = 18.4;
-/** Seconds the days take to get up to speed, and to slow again. */
-const DAYS_EASE = 2.4;
-const DAY_COUNT = 13;
-/** For anyone who has asked their device for less movement. */
-const CALM_DAY_COUNT = 3;
-/** The time of day the clearing is always played at, from dawn (0) to dusk (1). */
-export const PLAY_HOUR = 0.2;
+/** The dead of the second night, with the plants died right back: the time to swap in next year's. */
+export const REGROW_AT = SEASON_STARTS.winter + 0.1;
+export const EMERGE_AT = 17.8;
+export const SEASONS_LENGTH = 24.6;
 
 export interface SeasonLook {
   season: SeasonName;
-  /** 0 at sunrise, 1 at sunset. The night falls either side of the join. */
+  /** 0 at sunrise, 1 at sunset. A little before and after those, it is dark. */
   hour: number;
   /** 0 in the night, 1 in full daylight. */
   light: number;
@@ -48,9 +59,9 @@ export interface SeasonLook {
   emerging: number;
 }
 
-export function seasonsAt(time: number, calm = false): SeasonLook {
+export function seasonsAt(time: number): SeasonLook {
   const t = Math.max(0, Math.min(SEASONS_LENGTH, time));
-  const hour = (PLAY_HOUR + daysPassed(t, calm ? CALM_DAY_COUNT : DAY_COUNT)) % 1;
+  const hour = ((PLAY_HOUR + HALF_NIGHT + hoursPassed(t)) % DAY) - HALF_NIGHT;
   return {
     season:
       t < SEASON_STARTS.autumn
@@ -61,26 +72,24 @@ export function seasonsAt(time: number, calm = false): SeasonLook {
             ? 'winter'
             : 'spring',
     hour,
-    light: ramp(hour, 0, 0.16) * (1 - ramp(hour, 0.84, 1)),
+    light: ramp(hour, -0.1, 0.19) * (1 - ramp(hour, 0.66, 1.1)),
     autumn: ramp(t, 3.6, 6.4) * (1 - ramp(t, 14.4, 17.2)),
-    cold: ramp(t, 8.8, 11) * (1 - ramp(t, 14, 16)),
-    snowfall: ramp(t, 9.2, 10.6) * (1 - ramp(t, 13.2, 14.6)),
-    snow: ramp(t, 9.6, 12.2) * (1 - ramp(t, 14.2, 16.8)),
-    growth: 1 - ramp(t, 8, 11) + ramp(t, 15, 18.6),
+    cold: ramp(t, 9.2, 11.2) * (1 - ramp(t, 14.4, 16.4)),
+    snowfall: ramp(t, 9.4, 10.8) * (1 - ramp(t, 13.2, 14.6)),
+    snow: ramp(t, 9.8, 12.6) * (1 - ramp(t, 14.2, 16.8)),
+    growth: 1 - ramp(t, 7.4, 10.2) + ramp(t, 15.2, 18.8),
     brown: ramp(t, 1.5, 7),
     emerging: Math.max(0, (t - EMERGE_AT) / (SEASONS_LENGTH - EMERGE_AT)),
   };
 }
 
-/** Speeds up from now, races, then slows to stop on a whole number of days. */
-function daysPassed(t: number, count: number): number {
-  const s = Math.max(0, Math.min(DAYS_END, t) - DAYS_BEGIN);
-  const length = DAYS_END - DAYS_BEGIN;
-  const speed = count / (length - DAYS_EASE);
-  if (s < DAYS_EASE) return (speed * s * s) / (2 * DAYS_EASE);
-  if (s <= length - DAYS_EASE) return speed * (s - DAYS_EASE / 2);
-  const left = length - s;
-  return count - (speed * left * left) / (2 * DAYS_EASE);
+/** Hours the sun has moved on. Eases in and out, and stops back at the same time of day. */
+function hoursPassed(t: number): number {
+  const s = Math.max(0, Math.min(SUN_STOPS, t));
+  if (s < SUN_EASE) return (HOURS_PER_SECOND * s * s) / (2 * SUN_EASE);
+  if (s <= SUN_STOPS - SUN_EASE) return HOURS_PER_SECOND * (s - SUN_EASE / 2);
+  const left = SUN_STOPS - s;
+  return NIGHTS * DAY - (HOURS_PER_SECOND * left * left) / (2 * SUN_EASE);
 }
 
 /** 0 before `from`, 1 after `to`, easing in between. */
