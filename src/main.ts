@@ -62,7 +62,7 @@ async function boot() {
     WOODLAND_EDGE_HABITAT,
     readLayoutSeed(),
   );
-  const world = createWorld(sim.layout, textures ?? loadWorldTextures());
+  const world = createWorld(sim.layout, textures ?? loadWorldTextures(), assets);
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const wasp = createWaspVisual(

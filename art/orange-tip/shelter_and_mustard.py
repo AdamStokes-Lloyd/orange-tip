@@ -1,7 +1,6 @@
 """Build the two playable woodland-edge models in Blender 4.5."""
 import sys
 import random
-import tempfile
 from pathlib import Path
 from math import sin, cos, pi, tau, exp
 import bpy
@@ -9,10 +8,10 @@ import numpy as np
 from mathutils import Vector as V
 
 here = Path(__file__).resolve().parent
-models = here.parents[1] / 'public' / 'models'
 sys.path.insert(0, str(here))
 sys.dont_write_bytecode = True
 import orange_forms as forms
+from plant_export import painted, export
 from orange_forms import Geo, X, Y, Z, basis, rgb, lerp, mat, smooth
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -31,18 +30,6 @@ def rod(g, pts, widths, dark, pale, n=5):
     g.line(pts, widths, n, lambda t,u: lerp(rgb(dark), rgb(pale), .1+.74*t+.15*sin(tau*u)))
 
 
-def export(name, objects):
-    bpy.ops.object.select_all(action='DESELECT')
-    for obj in objects:
-        obj.select_set(True)
-        obj['firstLight'] = True
-    path = models / (name+'.glb')
-    bpy.ops.export_scene.gltf(filepath=str(path), use_selection=True, export_extras=True,
-        export_tangents=False, export_animations=False, export_yup=True,
-        export_vertex_color='MATERIAL', export_image_format='AUTO')
-    print(name, path.stat().st_size, 'bytes', sum(len(o.data.polygons)*2 for o in objects), 'triangles')
-
-
 def grain(size, steps):
     field = rng.standard_normal((steps+1, steps+1)).astype('f')
     x = np.arange(size, dtype='f') * steps / size
@@ -51,35 +38,6 @@ def grain(size, steps):
     f = (f*f*(3-2*f)).astype('f')
     rows = field[:, k]*(1-f) + field[:, k+1]*f
     return rows[k]*(1-f[:, None]) + rows[k+1]*f[:, None]
-
-
-def painted(name, geo, coords, pigment, rough):
-    """Pack a small, reusable colour map. No external dependencies in the .blend."""
-    h,w = pigment.shape[:2]
-    img = bpy.data.images.new(name, w, h, alpha=False)
-    pixels = np.ones((h,w,4), dtype='f')
-    pixels[:,:,:3] = np.clip(pigment/255, 0, 1)
-    img.pixels.foreach_set(pixels.ravel())
-    scene.view_settings.view_transform = 'Standard'
-    scene.render.image_settings.file_format = 'JPEG'
-    scene.render.image_settings.quality = 91
-    with tempfile.TemporaryDirectory() as folder:
-        filename = str(Path(folder)/(name+'.jpg'))
-        img.save_render(filename)
-        bpy.data.images.remove(img)
-        image = bpy.data.images.load(filename)
-        image.pack()
-        image.filepath = '//' + name + '.jpg'
-    paper = mat(name+' pigment','ffffff',rough)
-    tree = paper.node_tree
-    tex = tree.nodes.new('ShaderNodeTexImage')
-    tex.image = image
-    tree.links.new(tex.outputs['Color'], tree.nodes['Principled BSDF'].inputs['Base Color'])
-    obj = geo.build(name,paper)
-    layer = obj.data.uv_layers.new(name='Leaf')
-    for loop in obj.data.loops:
-        layer.data[loop.index].uv = coords[loop.vertex_index]
-    return obj
 
 
 def pigments(oak):

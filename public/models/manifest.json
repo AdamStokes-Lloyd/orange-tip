@@ -26,10 +26,14 @@
       "rotationY": 0
     },
     "plant.buttercup": {
-      "glb": null,
+      "glb": "./models/meadow-buttercup.glb",
       "targetHeight": 1.5,
       "yOffset": 0,
       "rotationY": 0
+    },
+    "habitat.hedgerow": {
+      "glb": "./models/woodland-hedge.glb",
+      "targetHeight": 1.6
     },
     "shelter.fern": {
       "glb": "./models/fern.glb",
