@@ -90,12 +90,21 @@ Wet levels are a high-priority picture, and a very British one:
 
 Build the drops and dew where the player can actually see them, on stems, petals, and wings. Keep the effect light enough that a phone still runs smoothly.
 
+## More sound
+
+Adam's note, 24 December 2026: the game probably needs more sound. That could be a gentle melodic soundtrack, more sound effects such as quiet background birdsong, or both.
+
+Today `src/audio.ts` makes everything in code: a steady breeze, the wasp's hum, and short effects. There is no birdsong and no music. If recordings are used, check that each licence allows use in a game that might one day be sold. Any birdsong or music must leave the wasp's hum easy to hear, because it is the player's warning.
+
 ## Night-flying moths
 
 Alongside day-flying moths like the Cinnabar, explore a **night-flying UK moth** level.
 
 - **Visual mood.** Dark, lush, and moody: limited visibility, with plants bathed in soft moonlight. The darker picture is also naturally friendly to mobile GPUs.
 - **Gameplay.** The moon could help with navigation or guidance, echoing how real moths orient themselves by moonlight.
+
+- **Two steps up in challenge.** Adam's idea, 24 December 2026, for a full game. First a day-flying moth that cannot feed: landing on flowers gives nothing back, so it is a race against the clock. Later a night-flying one: the same race, in the dark, finding the way by the moon. Each level adds one new thing to what the player already knows.
+- **Possible species: the Emperor moth.** The males fly by day and the females by night, and the adults do not feed. One species could cover both steps. Check the feeding claim against a strong source before it goes in a field note.
 
 This is an idea to explore beside the other later levels. Version 1 stays the spring woodland clearing.
 
@@ -120,6 +129,8 @@ This is not decided.
 One direction is a gentle rise in difficulty: a wider patrol, less shelter, a predator that commits faster.
 
 The other is to stay calming, lush, and meditative. The satisfaction is finishing the life cycle and collecting every species, not surviving a tougher challenge.
+
+Adam's thinking on 24 December 2026 leans towards a slight, gradual rise. A full game might have 25 to 50 levels, which need enough variety to justify the number. The moth levels above are his example: the challenge comes from a new rule or setting, not only from a harsher predator. This is for if there is ever time to make the full game.
 
 Whichever way it goes, Version 1 should remain a fair, readable first clearing. Do not ramp this level while the question is open.
 
