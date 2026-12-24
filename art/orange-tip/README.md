@@ -1,5 +1,17 @@
 # Woodland Edge — First Light
 
+## Meadow grasses
+
+[Previous edge](meadow-grasses/before.jpg) · [Meadow](meadow-grasses/meadow.jpg) · [Nodding ear](meadow-grasses/ear.jpg) · [Open panicle](meadow-grasses/panicle.jpg) · [Autumn](meadow-grasses/autumn.jpg) · [Winter](meadow-grasses/winter.jpg)
+
+Open [Meadow grasses.blend](Meadow%20grasses.blend) in Blender 4.5 to edit the three forms. Adam’s photos of the pale seed head and the moth on a bowed stem guided the folded husks and arch of the ear. The wider views suggested a second, open spray of reddish spikelets rising above a mix of green blades and curled straw. The [construction script](meadow_grasses.py) exports the three meshes at a common root before arranging them side by side in Blender. The [game model](../../public/models/meadow-grasses.glb) uses vertex colours and contains 616 triangles in 31,856 bytes. The photos stay outside the project.
+
+[Ground cover](../../src/understory.ts) grows taller and sets seed more often near the hedge. The opening route stays clear of tall stems. Each head shares its tuft’s visibility range, and the grass bows under the caterpillar, moves in a light breeze and flattens in snow. Grass adds no collision boundaries.
+
+[Crawl before](meadow-grasses/before-approach.jpg) · [Crawl after](meadow-grasses/approach.jpg) · [Portrait](meadow-grasses/portrait.jpg) · [Flight before](meadow-grasses/before-flight.jpg) · [Flight after](meadow-grasses/flight.jpg)
+
+The game captures use seed `101` on High with the HUD hidden. The close-ups and seasonal views use review cameras. At 1280 × 720 the follow camera frame went from 90 draw calls and 262,004 triangles to 92 calls and 302,666 triangles. The flight frame went from 54 calls and 120,966 triangles to 56 calls and 142,624 triangles. These counts include shadows. The 420 × 760 portrait checks framing only. Phone frame rates remain untested.
+
 ## Woodland hedgerow
 
 [Previous edge](woodland-hedge/before.jpg) · [Blossom](woodland-hedge/hedgerow.jpg) · [Autumn](woodland-hedge/autumn.jpg) · [Winter](woodland-hedge/winter.jpg) · [Hawthorn](woodland-hedge/hawthorn.jpg) · [Bramble](woodland-hedge/bramble.jpg) · [Bilberry](woodland-hedge/bilberry.jpg)
@@ -71,6 +83,7 @@ blender -b --factory-startup --python-exit-code 1 -P first_light.py
 blender -b --factory-startup --python-exit-code 1 -P shelter_and_mustard.py
 blender -b --factory-startup --python-exit-code 1 -P meadow_buttercup.py
 blender -b --factory-startup --python-exit-code 1 -P woodland_hedge.py
+blender -b --factory-startup --python-exit-code 1 -P meadow_grasses.py
 blender -b --factory-startup --python-exit-code 1 -P floor.py
 ```
 
