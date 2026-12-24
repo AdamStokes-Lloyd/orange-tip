@@ -9,7 +9,7 @@ from orange_forms import mat
 models = Path(__file__).resolve().parents[2] / 'public' / 'models'
 
 
-def export(name, objects):
+def export(name, objects, *, vertex_color='MATERIAL'):
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
         obj.select_set(True)
@@ -17,7 +17,7 @@ def export(name, objects):
     path = models / (name+'.glb')
     bpy.ops.export_scene.gltf(filepath=str(path), use_selection=True, export_extras=True,
         export_tangents=False, export_animations=False, export_yup=True,
-        export_vertex_color='MATERIAL', export_image_format='AUTO')
+        export_vertex_color=vertex_color, export_image_format='AUTO')
     print(name, path.stat().st_size, 'bytes', sum(len(o.data.polygons)*2 for o in objects), 'triangles')
 
 

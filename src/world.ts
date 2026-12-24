@@ -14,17 +14,13 @@ import {
   Float32BufferAttribute,
   CylinderGeometry,
   DirectionalLight,
-  DodecahedronGeometry,
   Fog,
   HemisphereLight,
-  InstancedMesh,
   TextureLoader,
   Mesh,
-  MeshLambertMaterial,
   MeshPhongMaterial,
   Vector3,
   type PerspectiveCamera,
-  Object3D,
   PlaneGeometry,
   Points,
   PointsMaterial,
@@ -33,6 +29,8 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three';
+import { addHedgerow } from './hedgerow';
+import type { AssetManager } from './assets/assetManager';
 import { PLAY_HOUR, type SeasonLook } from './game/seasons';
 import { quality, type Quality } from './quality';
 import { followSeasons, seasonUniforms } from './seasonShade';
@@ -105,6 +103,7 @@ export interface World {
 export function createWorld(
   initialLayout: WorldLayout,
   textures: WorldTextures,
+  assets?: AssetManager,
 ): World {
   const scene = new Scene();
   const air = HAZE.clone();
@@ -143,9 +142,30 @@ export function createWorld(
     const x = groundPositions.getX(i),
       y = groundPositions.getY(i);
     const f = canopyLight(x, -y);
-    tones.set([0.27 + 1.01 * f, 0.41 + 0.82 * f, 0.56 + 0.52 * f], 3 * i);
+    const depth = Math.max(0, Math.hypot(x, y) - initialLayout.gladeRadius - 1.5);
+    const light = 1 - Math.min(0.87, depth * 0.16);
+    tones.set([(0.27 + 1.01 * f) * light, (0.41 + 0.82 * f) * light, (0.56 + 0.52 * f) * light], 3 * i);
   }
-  groundGeo.setAttribute('color', new Float32BufferAttribute(tones, 3));
+  // A soft contact shadow under each crown, including with shadow maps off.
+  const groundColour = new Float32BufferAttribute(tones, 3);
+  groundGeo.setAttribute('color', groundColour);
+  function shadeBushes(layout: WorldLayout) {
+    groundColour.array.set(tones);
+    for (const bush of layout.bushes) {
+      const r = bush.scaleXZ * 1.36;
+      for (let i = 0; i < groundPositions.count; i++) {
+        const dx = groundPositions.getX(i) - bush.x;
+        if (Math.abs(dx) >= r) continue;
+        const dz = -groundPositions.getY(i) - bush.z;
+        const shade = 1 - (dx * dx + dz * dz) / (r * r);
+        if (shade <= 0) continue;
+        const light = 1 - 0.76 * shade * shade;
+        for (let j = 0; j < 3; j++) groundColour.array[3 * i + j] *= light;
+      }
+    }
+    groundColour.needsUpdate = true;
+  }
+  shadeBushes(initialLayout);
   // Plain moss green until the texture arrives. An unfinished map draws black.
   const groundMat = new MeshPhongMaterial({
     color: BARE_GROUND,
@@ -167,7 +187,7 @@ export function createWorld(
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
   let grassVisual = addUnderstory(scene, initialLayout, atlas);
-  let bushesVisual = buildPerimeterBushes(scene, initialLayout);
+  let bushesVisual = addHedgerow(scene, initialLayout, assets);
 
   void textures.ground.then((texture) => {
     if (!texture) return;
@@ -206,9 +226,11 @@ export function createWorld(
       grassVisual.dispose();
       bushesVisual.dispose();
       grassVisual = addUnderstory(scene, layout, atlas);
-      bushesVisual = buildPerimeterBushes(scene, layout);
+      bushesVisual = addHedgerow(scene, layout, assets);
+      shadeBushes(layout);
     },
     setSeason(look) {
+      bushesVisual.setSeason(look);
       const light = look?.light ?? 1;
       const autumn = look?.autumn ?? 0;
       const cold = look?.cold ?? 0;
@@ -243,6 +265,7 @@ export function createWorld(
       const rise = Math.max(0, (camera?.position.y ?? 0) - 3);
       haze.near = HAZE_NEAR + rise * 1.25;
       haze.far = HAZE_FAR + rise * 1.6;
+      bushesVisual.focus(camera, haze.far);
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
       pollenVisual.update(dt, time);
     },
@@ -258,37 +281,6 @@ export function createWorld(
       bushesVisual.dispose();
       treesVisual.dispose();
       pollenVisual.dispose();
-    },
-  };
-}
-
-function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
-  const bushGeo = new DodecahedronGeometry(1.15, 0);
-  const bushMat = new MeshLambertMaterial({
-    color: 0x2a572b,
-    flatShading: true,
-  });
-  followSeasons(bushMat);
-  const bushes = new InstancedMesh(bushGeo, bushMat, layout.bushes.length);
-  const dummy = new Object3D();
-
-  for (let i = 0; i < layout.bushes.length; i++) {
-    const b = layout.bushes[i];
-    dummy.position.set(b.x, 0.45, b.z);
-    dummy.rotation.set(0, b.rotation, 0);
-    dummy.scale.set(b.scaleXZ, b.scaleY, b.scaleXZ);
-    dummy.updateMatrix();
-    bushes.setMatrixAt(i, dummy.matrix);
-  }
-  bushes.instanceMatrix.needsUpdate = true;
-  scene.add(bushes);
-
-  return {
-    dispose() {
-      scene.remove(bushes);
-      bushes.dispose();
-      bushGeo.dispose();
-      bushMat.dispose();
     },
   };
 }
@@ -384,6 +376,22 @@ function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   haze.addColorStop(1, '#899e6c');
   ctx.fillStyle = haze;
   ctx.fillRect(0, 0, w, h);
+  // The lowest strip is at eye level when flying up to the hedge. Carry
+  // its irregular outline back into the woods beyond the playable boundary.
+  for (let row = 0; row < 2; row++) {
+    const colours = row
+      ? ['#314523', '#40582c', '#59712f', '#73873a']
+      : ['#536948', '#657e46', '#869a56', '#afbc6c'];
+    for (let x = 0; x < w; x += 8 + rand() * 16) {
+      const height = (row ? 22 : 55) + rand() * 38 + 14 * Math.sin(x * 0.038);
+      for (let j = 0; j < 36; j++) {
+        const t = rand();
+        const px = (x + (rand() - 0.5) * (60 - 37 * t) + w) % w;
+        const y = h - height * t;
+        dab(px, y, 4 + rand() * 10, colours[Math.floor(t * 2.5 + rand() * 1.5)]);
+      }
+    }
+  }
   const soft = document.createElement('canvas');
   soft.width = w;
   soft.height = h;

@@ -31,6 +31,10 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "habitat.hedgerow": {
+      "glb": "./models/woodland-hedge.glb",
+      "targetHeight": 1.6
+    },
     "shelter.fern": {
       "glb": "./models/fern.glb",
       "targetHeight": 1.65,

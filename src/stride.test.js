@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createCaterpillarVisual } from './caterpillar';
+import { addHedgerow } from './hedgerow';
+import { seasonsAt } from './game/seasons';
 import { addUnderstory } from './understory';
 import { quality } from './quality';
 import { createFloraVisuals } from './flora';
@@ -518,4 +520,77 @@ it('reselects detail on camera turns, and updates the grass under the feet betwe
   floor.focus(0, 0, radius, trail, camera);
   expect(moss.instanceMatrix.array.slice(0, moss.count * 16)).toEqual(first);
   floor.dispose();
+});
+
+it('fits the mixed hedge to the original bush footprints and culls all layers together', () => {
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const scene = new Scene();
+  const hedge = addHedgerow(scene, layout, assets);
+  const stems = ['Hawthorn', 'Bramble', 'Bilberry'].map(name => scene.getObjectByName(name + 'Wood'));
+  const total = () => stems.reduce((n, mesh) => n + mesh.count, 0);
+  expect(total()).toBe(layout.bushes.length);
+  const positions = new Set(layout.bushes);
+  const matrix = new Matrix4();
+  for (const mesh of stems) {
+    expect(mesh.count).toBeGreaterThan(0);
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      const p = new Vector3().setFromMatrixPosition(matrix);
+      const bush = layout.bushes.find(b => Math.hypot(p.x - b.x, p.z - b.z) < 1e-5);
+      expect(positions.delete(bush)).toBe(true);
+      expect(new Vector3().setFromMatrixScale(matrix).x).toBeCloseTo(bush.scaleXZ);
+    }
+  }
+  for (const mesh of scene.children) {
+    const attr = mesh.geometry.attributes.position;
+    let radius = 0;
+    for (let i = 0; i < attr.count; i++)
+      radius = Math.max(radius, Math.hypot(attr.getX(i), attr.getZ(i)));
+    expect(radius).toBeLessThanOrEqual(1.15001);
+  }
+  const camera = new PerspectiveCamera(40, 1, 0.1, 50);
+  hedge.focus(camera);
+  expect(total()).toBeGreaterThan(0);
+  expect(total()).toBeLessThan(layout.bushes.length);
+  hedge.focus(camera, 5);
+  expect(scene.children.every(mesh => mesh.count === 0)).toBe(true);
+  hedge.focus();
+  expect(total()).toBe(layout.bushes.length);
+  hedge.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('changes whole sprays with the seasons without trimming the cached model', () => {
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const scene = new Scene();
+  const hedge = addHedgerow(scene, layout, assets);
+  const visible = suffix => scene.children.filter(mesh => mesh.name.endsWith(suffix) && mesh.visible).length;
+  expect(visible('Flowers')).toBe(3);
+  expect(visible('Fruit')).toBe(0);
+  hedge.setSeason(seasonsAt(6.7));
+  expect(visible('Flowers')).toBe(0);
+  expect(visible('Fruit')).toBe(3);
+  hedge.setSeason(seasonsAt(8.8));
+  for (const mesh of scene.children.filter(mesh => mesh.name.endsWith('Leaves'))) {
+    const { index, drawRange } = mesh.geometry;
+    expect(drawRange.count % 12).toBe(0);
+    expect(drawRange.count).toBeGreaterThan(0);
+    expect(drawRange.count).toBeLessThan(index.count);
+    // Every four triangles form a single six-vertex spray in the shipped GLB.
+    for (let i = 0; i < index.count; i += 12)
+      expect(new Set(index.array.subarray(i, i + 12)).size).toBe(6);
+  }
+  hedge.setSeason(seasonsAt(12));
+  expect(scene.children.filter(mesh => mesh.visible)).toHaveLength(4);
+  expect(visible('Wood')).toBe(4);
+  const original = assets.instantiate('habitat.hedgerow').getObjectByName('HawthornLeaves');
+  expect(original.geometry.drawRange.count).toBe(Infinity);
+  hedge.setSeason(null);
+  expect(visible('Leaves')).toBe(4);
+  expect(visible('Flowers')).toBe(3);
+  hedge.dispose();
+  const fallback = addHedgerow(scene, layout);
+  expect(scene.children).toHaveLength(1);
+  expect(scene.children[0].count).toBe(layout.bushes.length);
+  fallback.dispose();
 });
