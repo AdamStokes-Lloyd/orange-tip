@@ -1,6 +1,6 @@
 # What should hunt the Orange-tip caterpillar?
 
-Research notes for choosing a predator, December 2026. Nothing here is decided or built yet.
+Research notes for choosing a predator, December 2026. The social wasp was chosen from these notes. It is not built yet.
 
 **Labels:** **[F]** documented fact, **[I]** reasonable inference, **[U]** unknown.
 
