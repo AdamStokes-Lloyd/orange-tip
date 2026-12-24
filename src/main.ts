@@ -18,6 +18,7 @@ import { createFloraVisuals, type FloraVisuals } from './flora';
 import { createFlightStage, type FlightStage } from './flightStage';
 import { createFollowCamera } from './followCamera';
 import { REGROW_AT, ramp, type SeasonName } from './game/seasons';
+import { createFullscreen } from './fullscreen';
 import type { FlightEvent } from './game/flight';
 import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
@@ -196,8 +197,10 @@ async function boot() {
     hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
   }
 
+  const fullscreen = createFullscreen(() => hud.syncFullscreen());
   const hud = createHud({
     quality: level,
+    fullscreen,
     predator: sim.species.predator,
     onQualityChange(next) {
       level = next;
@@ -210,6 +213,7 @@ async function boot() {
       }
     },
     onStart() {
+      fullscreen.enterOnce();
       audio.unlock();
       sim.start();
       syncInputOverlayState();
@@ -235,6 +239,7 @@ async function boot() {
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
     onStartFlight() {
+      fullscreen.enterOnce();
       audio.unlock();
       guideOpen = false;
       startFlight();
