@@ -215,7 +215,7 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
     glideSpeed: 6.2,
     turnSpeed: 2.1,
     cruiseHeight: 2.75,
-    flapCost: 3.2,
+    flapCost: 3.8,
     nectarPerFlower: 45,
     eggsToLay: 3,
     eggCost: 12,

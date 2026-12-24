@@ -41,6 +41,7 @@ See `src/followCamera.ts` and `src/stemMarker.ts`.
 Adam's idea, first playable version built December 2026. It is the second half of the level: the same clearing, a year on, flown by the egg-laying female.
 
 - **One press, not drumming.** Adam wanted a mechanic that recreates fluttering without repeated tapping. Side winds drift across her path. One press of the matching wing, as the wind arrives, catches it. She is carried faster and higher, saves energy, and a run of catches climbs a small scale. A missed wind only nudges her. Pressing at nothing costs a little energy.
+- **Playtest, 24 December 2026.** Adam found the wing presses satisfying and landing easy and intuitive, and asked for energy to drain slightly faster. `flapCost` went from 3.2 to 3.8 (about a fifth faster). In simulated flights, 4.8 was too harsh on a player who catches no winds.
 - **Left is always left.** The camera always comes round behind her, so her left wing stays on the left of the screen.
 - **Let go to land.** Releasing the stick above a flower lands her. A pale ring marks the flower she can reach. Easing off the stick also spills the wind, or a fast glide would circle the flower for ever.
 - **The search.** Every host plant but three already carries another female's orange egg, which can be seen from the air. She lays one egg on each free plant. After 45 seconds or five plants without success, a gold arrow points to the nearest free one.
