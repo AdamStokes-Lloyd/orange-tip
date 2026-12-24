@@ -114,7 +114,7 @@ def pigments(oak):
         centre = origin + slope*(.83*r+.17*r*r) + .004*np.sin(i*4+r*10) + .002*mottle
         line = t-centre
         w = (.005 if oak else .008)*(1-.68*r)
-        light += .28*np.exp(-(line/w)**2)-.115*np.exp(-((line-w*1.52)/w)**2)
+        light += (.46 if oak else .28)*np.exp(-(line/w)**2)-.115*np.exp(-((line-w*1.52)/w)**2)
         for k in range(1,5):
             fork = r-k*.178
             for side in (-1,1):
@@ -124,9 +124,10 @@ def pigments(oak):
     if oak:
         # Bleached patches, wet edges, freckles of decay and papery seams.
         pale = np.clip(.43+.22*mottle+.18*np.sin(9*t+2*s)+.17*r,0,1)
-        light -= .33*np.clip(fibre+.49*mottle-1.31,0,1)
+        light -= .46*np.clip(fibre+.49*mottle-1.13,0,1)
         light -= .21*np.exp(-((t+.031*np.sin(9*s)-.24)/.005)**2)
-        dark, bright = (103,55,34),(218,170,112)
+        light *= .54+.46*np.clip(np.minimum(t,1-t)*6,0,1)
+        dark, bright = (83,41,26),(193,142,95)
     else:
         pale = np.clip(.22+.42*r+.27*t+.13*mottle,0,1)
         dark, bright = (24,63,32),(132,176,63)
@@ -134,65 +135,66 @@ def pigments(oak):
 
 
 def oak_shelter():
-    # The stalk doubles back around the stick at local +Z in the game.
-    # An asymmetrical crosswise roll creates two different entrances.
-    blade, wood, uv = Geo(), Geo(), []
+    # Side elevation of the midrib. Old leaf tissue rolls under on the
+    # left, flattens across the crown, then turns down into a tucked tip.
+    profile = [(-1.134,.006),(-1.52,.222),(-1.433,.74),(-1.135,1.154),
+               (-.683,1.338),(-.136,1.306),(.396,1.199),(.89,1.083),
+               (1.335,.844),(1.461,.352),(1.25,-.028)]
+    blade, rib, uv = Geo(), Geo(), []
+
+    def spine(t):
+        u = t*(len(profile)-1)
+        i = min(int(u),len(profile)-2)
+        f = u-i
+        a,b,c,d = [V(profile[max(0,min(k,len(profile)-1))]) for k in range(i-1,i+3)]
+        x,h = b + .5*f*((c-a)+f*((2*a-5*b+4*c-d)+f*(3*(b-c)+d-a)))
+        return V((x,.08*sin(7*t)*sin(pi*t),h))
+
     def surface(t,s):
-        r = abs(s)
-        side = 1 if s>0 else -1
-        phase = tau*((t-.146-.012*side)/.157) + .27*sin(14*t+side)
-        lobes = .864+.158*cos(phase)-.021*cos(2*phase)+.021*sin(t*44+2*side)
-        width = (.024+1.99*sin(pi*t)**.54)*(.86+(lobes-.86)*r**.95)
-        # Chips around the outermost margin retain a continuous top surface.
-        chips = .009*sin(212*t+side)+.013*sin(81*t-side)
-        for centre in ([.37,.655,.831] if side>0 else [.27,.593,.76]):
-            chips -= .059*exp(-((t-centre)/.011)**2)
-        w = width*(1+chips*r**5)
-        roll = .98+.28*sin(t*5+.6)+.156*side
-        arc = roll*r
-        x = .12*sin(6*t)*sin(pi*t) + side*w*sin(arc)/roll
-        y = -1.36 + 3.65*t - .1394*sin(tau*t)
-        sweep = r*r*(.043*sin(phase)+.024*sin(15*t+side)+.09*sin(pi*t))
-        z = .858+.85*sin(pi*t)**.75 + .106*sin(5*t)
-        z -= w*(1-cos(arc))/roll*.71
-        z += r*.104*sin(9*t+side)+.068*r**4*sin(37*t+side)
-        z += .091*smooth(.79,1,r)*sin(20*t+side*.85) + .052*r*r*cos(phase)
-        z += .024*sin(27*t+9*s)*r+.016*exp(-abs(s)*39)
-        # Turn the free end upwards and draw the near rim into a tighter curl.
-        z += .29*smooth(.865,1,t)
-        x -= side*.042*r**5*sin(pi*t)
-        # Ramp the edge detail out at the tip to avoid any folded-back triangles.
-        taper = smooth(0,.063,min(t,1-t))
-        y += sweep*taper
-        z = z*taper+(.883+.85*sin(pi*t)**.75+.106*sin(5*t)+.29*smooth(.865,1,t))*(1-taper)
-        # Let the rolled lobes approach the clearance plane gradually.
-        if z < .91:
-            z = .72 + .19*exp((z-.91)/.19)
-        return V((x,y,z))
+        r, sign = abs(s), 1 if s>0 else -1
+        p = spine(t)
+        tangent = (spine(min(1,t+.001))-spine(max(0,t-.001))).normalized()
+        out = tangent.cross(Y).normalized()
+        # Shallow sinuses separate the six lobes along each margin.
+        # Shift the lobes slightly on the far side and follow the painted veins.
+        phase = tau*((t-.15-.011*sign)/.154) + .23*sin(12*t+sign)
+        lobe = .154*cos(phase)-.037*cos(2*phase)+.027*sin(45*t+sign)
+        width = .042 + .69*sin(pi*t)**.36 + .84*sin(pi*t)**1.86
+        edge = .009*sin(212*t+sign)+.016*sin(81*t-sign)
+        for centre in ([.37,.655,.831] if sign>0 else [.27,.593,.76]):
+            edge -= .096*exp(-((t-centre)/.009)**2)
+        width *= .934+lobe*r**1.3+edge*r**5
+        # The edge turns back on itself, with a stronger curl on one side.
+        bend = .50+.19*sign+.29*sin(9*t+sign)
+        across = width*sin(bend*r)/bend
+        drop = width*(1-cos(bend*r))/bend*.54
+        flute = .039*r*sin(phase-3*r)+.084*r**4*sin(31*t+sign)
+        flute += .029*r*r*cos(78*t+3*s)+.012*exp(-r*34)
+        sweep = r*r*(.054*sin(phase)+.112+.046*sin(16*t+sign))
+        p += sign*across*Y
+        p += (out*(flute-drop)+tangent*sweep)*smooth(0,.10,min(t,1-t))
+        # Broad matted ends turn into the litter. Leave a little of the
+        # surface below zero to avoid a daylight seam at grazing angles.
+        end = 1-smooth(.012,.092,min(t,1-t))
+        p.z -= end*(.086*r*r+.04*r*(1-sin(t*29+sign)))
+        p.z += s*.105*sin(pi*t)*cos(6*t)
+        if p.z < 0:
+            p.z = .012*(exp(p.z/.012)-1)
+        return p
+
     def leaf(t,f):
+        p = surface(t,2*f-1)
         uv.append((f,t))
-        return (surface(t,2*f-1),)
-    blade.grid(91,19,leaf,False)
-    top = painted('OakCurl',blade,uv,pigments(True),.79)
-    # Cast bark and raised ridge as a single mesh. Below the entrance the
-    # supporting wood lies inside the collision circle (radius 0.14).
-    centre = -Y*1.188
-    points = [centre+V(v) for v in [
-        (0,0,-.02),(.005,.006,.17),(-.023,.018,.33),(-.036,.002,.52),
-        (.008,-.019,.66),(.037,-.053,.79),(.03,-.146,.84),(.006,-.178,.899)]]
-    wood.line(points,[.122,.114,.091,.095,.079,.062,.054,.031],10,
-              lambda t,u: lerp(rgb('261811'),rgb('966f42'),.30+.31*t+.205*sin(25*u)+.17*cos(44*u+t*4)))
-    # Slivers of lifting bark, kept close to the bent sapwood.
-    for i in range(7):
-        d = spoke(i*tau/7)
-        strip = [p+d*w for p,w in zip(points[:5],[.113,.109,.087,.09,.074])]
-        rod(wood,strip,[.006,.009,.008,.01,.003],'2c2518','75513a',3)
-    rod(wood,[points[4],V((-.12,-1.19,.74)),V((-.264,-1.17,.977)),V((-.36,-1.11,1.065))],
-        [.056,.046,.031,.009],'493020','a27f50')
-    ridge = [surface(i/48,0) for i in range(49)]
-    wood.line(ridge,[.028-.024*i/48 for i in range(49)],6,
-              lambda t,u: lerp(rgb('885332'),rgb('f0c68c'),.11+.34*t+.23*cos(tau*u)))
-    return [top,wood.build('OakSupport',mat('Weathered wood',rough=.83))]
+        return (p,)
+
+    blade.grid(93,19,leaf,False,True)
+    top = painted('OakCurl',blade,uv,pigments(True),.84)
+    # The petiole trails across the litter, continuous with the raised midrib.
+    petiole = [V(v) for v in [(-1.16,.393,.012),(-1.127,.216,.023),(-1.107,.088,.028)]]
+    ridge = petiole + [surface(i/92,0) for i in range(93)]
+    rib.line(ridge,[.029-.026*i/(len(ridge)-1) for i in range(len(ridge))],6,
+             lambda t,u: lerp(rgb('65351c'),rgb('e4bb84'),.25+.31*t+.16*cos(tau*u)))
+    return [top,rib.build('OakMidrib',mat('Dry midrib',rough=.81))]
 
 
 oak = oak_shelter()

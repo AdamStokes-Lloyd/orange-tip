@@ -15,6 +15,7 @@ import {
 } from './collision';
 import {
   createWorldLayout,
+  OAK_OPENING_HALF_WIDTH,
   type PlantInstance,
   type PupationStem,
   type ShelterInstance,
@@ -406,13 +407,16 @@ export function createGameSimulation(
     // Slight rim forgiveness when actively holding Hide right at a fern/leaf edge.
     const grace = hideHeld ? SHELTER_FRINGE_GRACE : 0;
     for (const shelter of layout.shelters) {
-      if (
-        Math.hypot(caterpillar.x - shelter.x, caterpillar.z - shelter.z) <=
-        shelter.coverRadius + grace
-      ) {
-        insideCover = true;
-        break;
+      const dx = caterpillar.x - shelter.x;
+      const dz = caterpillar.z - shelter.z;
+      if (Math.hypot(dx, dz) > shelter.coverRadius + grace) continue;
+      if (shelter.kind === 'oak_leaf') {
+        // The closed ends block entry even when Hide grants extra reach.
+        const across = dx * Math.cos(shelter.rotation) - dz * Math.sin(shelter.rotation);
+        if (Math.abs(across) > OAK_OPENING_HALF_WIDTH + grace) continue;
       }
+      insideCover = true;
+      break;
     }
 
     caterpillar.inShelter = insideCover;

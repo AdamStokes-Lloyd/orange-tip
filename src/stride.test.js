@@ -284,14 +284,13 @@ it.each([
   },
 );
 
-it('keeps the oak curl clear and each low twig inside its rotated collider', () => {
+it('grounds both ends of the oak and clears the animated fifth instar between them', () => {
   const scene = new Scene();
   const layout = createWorldLayout(
     ORANGE_TIP_SPECIES,
     WOODLAND_EDGE_HABITAT,
     101,
   );
-  const flora = createFloraVisuals(scene, layout, assets);
   // Measure the animated fifth instar as it crawls into cover and settles.
   const visual = createCaterpillarVisual(scene, assets);
   const mesh = scene.getObjectByName('OrangeTip');
@@ -328,40 +327,49 @@ it('keeps the oak curl clear and each low twig inside its rotated collider', () 
   visual.dispose();
 
   const oaks = layout.shelters.filter((s) => s.kind === 'oak_leaf');
-  const supports = [];
-  scene.traverse((obj) => {
-    if (obj.name === 'OakSupport') supports.push(obj);
-  });
-  expect(supports.length).toBeGreaterThan(0);
-  expect(supports).toHaveLength(oaks.length);
-  for (const time of [0, 1.4]) {
-    flora.update(time, layout.plants, false, 0, null, 0);
+  for (const manager of [assets, createAssetManager()]) {
+    const flora = createFloraVisuals(scene, layout, manager);
+    flora.update(1.4, layout.plants, false, 0, null, 0);
     scene.updateMatrixWorld(true);
-    supports.forEach((twig, i) => {
-      const { solidX, solidZ, solidRadius } = oaks[i];
-      const curl = twig.parent.getObjectByName('OakCurl');
-      expect(curl.material.map).toBeTruthy();
+    const curls = [];
+    scene.traverse((obj) => {
+      if (obj.name === 'OakCurl') curls.push(obj);
+    });
+    expect(curls).toHaveLength(oaks.length);
+    curls.forEach((curl, i) => {
+      if (manager === assets) expect(curl.material.map).toBeTruthy();
+      const ends = ['base', 'tip'].map((end) =>
+        layout.colliders.find((c) => c.id === oaks[i].id + '-' + end),
+      );
       const blade = curl.geometry.attributes.position;
-      let clearance = Infinity;
+      if (manager !== assets) {
+        expect(curl.geometry.attributes.color.count).toBe(blade.count);
+      }
+      const grounded = new Set();
+      let overhang = -Infinity;
       for (let k = 0; k < blade.count; k++) {
         p.fromBufferAttribute(blade, k).applyMatrix4(curl.matrixWorld);
-        clearance = Math.min(clearance, p.y);
+        if (p.y > Math.max(height, 0.65)) continue;
+        // Any low part of the blade must lie inside one of the two solid ends.
+        const distances = ends.map(({ x, z, axis, radius }) => {
+          const across = (p.x - x) * axis.z - (p.z - z) * axis.x;
+          const along = (p.x - x) * axis.x + (p.z - z) * axis.z;
+          return (
+            Math.hypot(across, Math.max(0, Math.abs(along) - axis.halfLength)) -
+            radius
+          );
+        });
+        overhang = Math.max(overhang, Math.min(...distances));
+        if (p.y <= 0) grounded.add(distances.indexOf(Math.min(...distances)));
       }
-      expect(clearance).toBeGreaterThan(height);
-      const wood = twig.geometry.attributes.position;
-      let ground = Infinity,
-        radius = 0;
-      for (let k = 0; k < wood.count; k++) {
-        p.fromBufferAttribute(wood, k).applyMatrix4(twig.matrixWorld);
-        ground = Math.min(ground, p.y);
-        if (p.y < Math.max(height, 0.66))
-          radius = Math.max(radius, Math.hypot(p.x - solidX, p.z - solidZ));
-      }
-      expect(ground).toBeLessThanOrEqual(0);
-      expect(radius).toBeLessThanOrEqual(solidRadius);
+      expect(grounded.size).toBe(2);
+      expect(
+        overhang,
+        manager === assets ? 'Blender' : 'fallback',
+      ).toBeLessThanOrEqual(0);
     });
+    flora.dispose();
   }
-  flora.dispose();
 });
 
 it('keeps the arch above the final instar outside the crown', () => {
@@ -419,8 +427,8 @@ it('anchors the fern roots, clears the first approach and leaves collisions unch
     expect(roots.count).toBe(ferns.length);
     ferns.forEach((fern, index) => {
       const matrix = roots.instanceMatrix.array;
-      expect(matrix[16 * index + 12]).toBeCloseTo(fern.solidX);
-      expect(matrix[16 * index + 14]).toBeCloseTo(fern.solidZ);
+      expect(matrix[16 * index + 12]).toBeCloseTo(fern.x);
+      expect(matrix[16 * index + 14]).toBeCloseTo(fern.z);
     });
     for (const name of [
       'Moss colonies',

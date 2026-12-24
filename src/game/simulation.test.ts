@@ -53,6 +53,45 @@ function crawlTowards(
 }
 
 describe('worldLayout & shelter fairness', () => {
+  it('lets each instar cross the oak arch and blocks hiding through either folded end', () => {
+    const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+    sim.start();
+    for (const oak of sim.shelters.filter((s) => s.kind === 'oak_leaf')) {
+      const cos = Math.cos(oak.rotation);
+      const sin = Math.sin(oak.rotation);
+      const at = (x: number, z: number) => ({
+        x: oak.x + cos * x + sin * z,
+        z: oak.z - sin * x + cos * z,
+      });
+      const ends = sim.colliders.filter((c) => c.id.startsWith(oak.id + '-'));
+      expect(ends).toHaveLength(2);
+      for (const scale of ORANGE_TIP_SPECIES.instarScales) {
+        const r = scale * ORANGE_TIP_SPECIES.baseBodyRadius;
+        const resolve = (x: number, z: number) => {
+          const p = at(x, z);
+          return resolveCircleCollisions(p.x, p.z, r, ends, sim.layout.gladeRadius, 0);
+        };
+        for (let i = -18; i <= 18; i++) {
+          expect(resolve(0, i / 10).contacts).toHaveLength(0);
+        }
+        for (const side of [-1, 1]) {
+          const hit = resolve(side * 1.48, 0.3);
+          expect(hit.contacts).toHaveLength(1);
+          const normal = hit.contacts[0];
+          expect(normal.normalX * cos - normal.normalZ * sin).toBeCloseTo(side);
+        }
+      }
+      for (const side of [-1, 1]) {
+        Object.assign(sim.caterpillar, at(side * 1.82, 0));
+        sim.step(1 / 60, { wishX: 0, wishZ: 0, hideHeld: true });
+        expect(sim.caterpillar.isHidden).toBe(false);
+        Object.assign(sim.caterpillar, at(0, side * 1.1));
+        sim.step(1 / 60, { wishX: 0, wishZ: 0, hideHeld: true });
+        expect(sim.caterpillar.isHidden).toBe(true);
+      }
+    }
+  });
+
   it('guarantees deterministic layout, sufficient nutrition, and reachable shelters across 30 seeds', () => {
     const layoutA = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);
     const layoutB = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);

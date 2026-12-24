@@ -92,7 +92,6 @@ export function createFloraVisuals(
   const fernCrownGeo = new CylinderGeometry(0.12, 0.16, 0.72, 6);
   const fernFrondGeo = new ConeGeometry(0.42, 1.95, 4);
   const oakCanopyGeo = oakBlade();
-  const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 1.18, 6);
 
   const stemMat = new MeshLambertMaterial({
     color: 0x4c8a36,
@@ -267,14 +266,9 @@ export function createFloraVisuals(
         fernMat,
       );
     } else {
-      buildOakLeafShelter(
-        canopy,
-        shelter,
-        oakCanopyGeo,
-        oakTwigGeo,
-        oakLeafMat,
-        woodyStemMat,
-      );
+      const leaf = new Mesh(oakCanopyGeo, oakLeafMat);
+      leaf.name = 'OakCurl';
+      canopy.add(leaf);
     }
     canopy.traverse((obj) => {
       if (obj instanceof Mesh) {
@@ -286,7 +280,7 @@ export function createFloraVisuals(
     anchor.add(canopy);
 
     container.add(anchor);
-    // The curled oak leaf rests on a fixed twig at the collision anchor.
+    // Only the living fronds sway. Both ends of the dry leaf stay on the ground.
     if (shelter.kind === 'fern') {
       shelterSwayGroups.push({ canopy, shelter, phase: i * 0.9 });
     }
@@ -482,7 +476,6 @@ export function createFloraVisuals(
       fernCrownGeo.dispose();
       fernFrondGeo.dispose();
       oakCanopyGeo.dispose();
-      oakTwigGeo.dispose();
       stemMat.dispose();
       fruitMat.dispose();
       podMat.dispose();
@@ -790,26 +783,26 @@ function buildFernShelter(
   }
 }
 
-// Keep the underside above the full-grown player and seat the central
-// vein on the support at the rear of the shelter.
+// Keep the fallback's stalk and tip on the same two colliders as OakCurl.
+// Local X follows the midrib. The passage through the arch runs along Z.
 function oakBlade() {
   const positions: number[] = [],
     colours: number[] = [],
     indices: number[] = [];
   const c = new Color();
-  for (let i = 0; i <= 48; i++) {
-    const t = i / 48;
-    const z = 2.38 * t - 1.19;
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    const arch = Math.sin(Math.PI * t);
+    const u = -Math.cos(Math.PI * t);
+    const x = 1.52 * u - 0.25 * u ** 9;
+    const span = (0.21 + 1.19 * arch ** 1.52) * (1 + 0.12 * Math.cos(39 * t));
     for (let j = 0; j <= 8; j++) {
       const s = (j - 4) / 4;
-      const rib = Math.cos(32 * t + s * 0.68);
-      const span =
-        Math.pow(Math.sin(Math.PI * t), 0.51) * (0.98 + 0.19 * rib) + 0.004;
-      const fold = 0.05 * Math.sin(14 * t + s * 4) * s;
-      const y = 1.36 - 0.28 * s * s - 0.14 * z * z + fold + 0.035 * rib;
-      positions.push(s * span, y, z - 0.12 * s * s * Math.sin(Math.PI * t));
-      c.setHex(j === 4 ? 0xc49352 : 0x996137).multiplyScalar(
-        0.71 + 0.19 * rib + 0.13 * Math.abs(s),
+      const fold = 0.07 * Math.sin(31 * t + 3 * s) * s;
+      const y = arch * (1.3 - 0.16 * s * s - 0.05 * x + fold) - 0.012;
+      positions.push(x, y, s * span);
+      c.setHex(j === 4 ? 0xb98550 : 0x935836).multiplyScalar(
+        0.48 + 0.36 * arch + 0.15 * Math.cos(39 * t + s),
       );
       colours.push(c.r, c.g, c.b);
       const k = i * 9 + j;
@@ -822,30 +815,6 @@ function oakBlade() {
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
-}
-
-function buildOakLeafShelter(
-  group: Group,
-  shelter: ShelterInstance,
-  canopyGeo: BufferGeometry,
-  twigGeo: CylinderGeometry,
-  oakLeafMat: MeshLambertMaterial,
-  woodyMat: MeshLambertMaterial,
-) {
-  // Propped woody twig anchor at the rear edge (matches shelter.solidX/Z and meets canopy underside).
-  const propOffset = shelter.coverRadius * 0.72;
-  const twig = new Mesh(twigGeo, woodyMat);
-  twig.position.set(0, 0.62, propOffset);
-  twig.rotation.x = -0.15;
-  group.add(twig);
-
-  // High-arched curled fallen oak leaf canopy: all rims (including rear) sit at
-  // y >= 0.78, giving generous clearance for L1..L5 caterpillars and clear sightlines.
-  const radius = shelter.coverRadius * 0.95;
-  const canopy = new Mesh(canopyGeo, oakLeafMat);
-  canopy.scale.set(radius, 1, radius);
-  canopy.castShadow = canopy.receiveShadow = true;
-  group.add(canopy);
 }
 
 function buildPupationStem(

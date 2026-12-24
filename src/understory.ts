@@ -534,7 +534,7 @@ export function addUnderstory(
   rootMesh.receiveShadow = true;
   dummy.scale.setScalar(1);
   ferns.forEach((fern, i) => {
-    dummy.position.set(fern.solidX, 0, fern.solidZ);
+    dummy.position.set(fern.x, 0, fern.z);
     dummy.rotation.y = fern.rotation;
     dummy.updateMatrix();
     rootMesh.setMatrixAt(i, dummy.matrix);

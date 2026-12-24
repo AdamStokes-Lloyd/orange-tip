@@ -35,10 +35,6 @@ export interface ShelterInstance {
   rotation: number;
   /** Radius under the foliage where holding Hide camouflages the caterpillar. */
   coverRadius: number;
-  /** Solid support anchor (fern rhizome crown or oak-leaf prop twig). */
-  solidX: number;
-  solidZ: number;
-  solidRadius: number;
 }
 
 export interface PupationStem {
@@ -74,6 +70,9 @@ type PlacedCircle = { x: number; z: number; r: number };
 
 const FERN_COVER_RADIUS = 1.85;
 const OAK_COVER_RADIUS = 1.65;
+const OAK_END_OFFSET = 1.37;
+const OAK_END_RADIUS = 0.26;
+export const OAK_OPENING_HALF_WIDTH = OAK_END_OFFSET - OAK_END_RADIUS;
 /** Maximum fair distance from any host/pupation stem edge to nearest shelter cover edge. */
 const MAX_SHELTER_GAP = 2.45;
 const PUPATION_ORBIT_CLEARANCE = 2.65;
@@ -358,36 +357,7 @@ function makeShelter(
   rotation: number,
 ): ShelterInstance {
   const coverRadius = kind === 'fern' ? FERN_COVER_RADIUS : OAK_COVER_RADIUS;
-  if (kind === 'fern') {
-    // Grounded central fern rhizome crown; fronds arch high above it.
-    return {
-      id,
-      kind,
-      x,
-      z,
-      rotation,
-      coverRadius,
-      solidX: x,
-      solidZ: z,
-      solidRadius: 0.16,
-    };
-  }
-  // Fallen oak leaf is propped up at one rear edge by a mossy twig anchor,
-  // leaving the entire underside open for the caterpillar to crawl beneath.
-  const propOffset = coverRadius * 0.72;
-  const solidX = x + Math.sin(rotation) * propOffset;
-  const solidZ = z + Math.cos(rotation) * propOffset;
-  return {
-    id,
-    kind,
-    x,
-    z,
-    rotation,
-    coverRadius,
-    solidX,
-    solidZ,
-    solidRadius: 0.14,
-  };
+  return { id, kind, x, z, rotation, coverRadius };
 }
 
 function buildPerimeterBushes(
@@ -437,15 +407,26 @@ function buildColliders(
     });
   }
 
-  for (const shelter of shelters) {
-    colliders.push({
-      id: shelter.id,
-      kind: 'shelter_crown',
-      x: shelter.solidX,
-      z: shelter.solidZ,
-      radius: shelter.solidRadius,
-      height: shelter.kind === 'fern' ? 1.35 : 1.15,
-    });
+  for (const { id, kind, x, z, rotation } of shelters) {
+    if (kind === 'fern') {
+      colliders.push({ id, kind: 'shelter_crown', x, z, radius: 0.16, height: 1.35 });
+      continue;
+    }
+    // OakCurl rests on the stalk end and the tip. The two low edges run
+    // along local Z, leaving a clear passage through the middle of the roll.
+    const sin = Math.sin(rotation);
+    const cos = Math.cos(rotation);
+    for (const side of [-1, 1]) {
+      colliders.push({
+        id: id + (side < 0 ? '-base' : '-tip'),
+        kind: 'shelter_crown',
+        x: x + side * OAK_END_OFFSET * cos,
+        z: z - side * OAK_END_OFFSET * sin,
+        axis: { x: sin, z: cos, halfLength: 0.67 },
+        radius: OAK_END_RADIUS,
+        height: 0.66,
+      });
+    }
   }
 
   colliders.push({

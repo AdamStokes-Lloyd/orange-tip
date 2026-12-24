@@ -2,15 +2,15 @@
 
 ## Under the oak
 
-[Oak shelter](under-the-oak/shelter.jpg) · [Garlic mustard](under-the-oak/mustard.jpg) · [Flowers](under-the-oak/blooms.jpg) · [Feeding](under-the-oak/feeding.jpg) · [Clearing](under-the-oak/clearing.jpg) · [Follow camera](under-the-oak/play.jpg)
+[Oak shelter](under-the-oak/shelter.jpg) · [Entrance](under-the-oak/entrance.jpg) · [Midrib](under-the-oak/midrib.jpg) · [Garlic mustard](under-the-oak/mustard.jpg) · [Flowers](under-the-oak/blooms.jpg) · [Feeding](under-the-oak/feeding.jpg) · [Clearing](under-the-oak/clearing.jpg) · [Follow camera](under-the-oak/play.jpg)
 
 These are Three.js captures on High with seed `101` at 960 × 540. The last view uses the normal game camera with the HUD hidden. The others use review cameras. Open [Under the oak.blend](Under%20the%20oak.blend) in Blender 4.5 for the editable pair. The [construction script](shelter_and_mustard.py) generates and packs the vein patterns and exports each model at its own origin before arranging them side by side.
 
-Adam’s September photograph guided the curled entrance of the [oak leaf](../../public/models/oak-leaf.glb). The April close-up supplied the lobes, raised midrib and weathered edges. The arch is exaggerated for the final instar. The supporting twig stays on the existing rear collider. The photographs remain outside the repository.
+Adam’s September photograph guided the curled entrance of the [oak leaf](../../public/models/oak-leaf.glb). The April close-up supplied the lobes, raised midrib and weathered edges. The leaf curls along its midrib until the stalk end and tip rest in the litter. The arch is sized for the final instar. The two grounded ends have rounded collision boundaries that rotate with the leaf. Crawl through either opening and hold Hide to take cover. The photographs remain outside the repository.
 
 For [garlic mustard](../../public/models/garlic-mustard.glb), the [RHS](https://www.rhs.org.uk/plants/41250/alliaria-petiolata/details) and [Minnesota Wildflowers](https://www.minnesotawildflowers.info/flower/garlic-mustard) informed the changing shape of the toothed leaves, white four-petalled flowers and slender upright fruit. Three additional pods near the ground let a hatchling feed. Only those lower pods disappear, one per bite. They share the cuckooflower’s `SiliqueArm` attachment convention.
 
-The oak contains 4,154 triangles. The mustard contains 8,276 with one pod template. The two GLBs total 601,464 bytes. For the opening view above, replacing the placeholders reduced draw calls from 164 to 112 and increased triangles from 183,044 to 238,048, including shadows. These are renderer counts for one frame. Actual frame rate depends on the device.
+The oak contains 4,452 triangles. The mustard contains 8,276 with one pod template. The two GLBs total 579,932 bytes. For the opening view above, replacing the placeholders reduced draw calls from 164 to 111 and increased triangles from 183,044 to 239,590, including shadows. These are renderer counts for one frame. Actual frame rate depends on the device.
 
 ## Woodland floor
 
