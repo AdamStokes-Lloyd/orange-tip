@@ -13,6 +13,7 @@ import {
   type CollisionContact,
   type WorldCollider,
 } from './collision';
+import { planClimb, type Climb } from './climb';
 import { createWasp, type PredatorSimState } from './wasp';
 import {
   createWorldLayout,
@@ -128,27 +129,19 @@ const HIDE_BRAKE_EASE = 24.0;
 export const MUNCH_DURATION = 20 / 24; // One Feed cycle at the Blender scene frame rate.
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
-const PUPATION_DURATION = 6.2;
-/**
- * Pupation progress spent walking along the ground to the foot of the stem.
- * The vertical climb only starts after this, so the body does not rise while
- * it is still closing the gap to the bark.
- */
-export const PUPATION_GROUND_APPROACH = 0.1;
+const PUPATION_DURATION = 7.2;
 /** Pupation progress when the climb ends and the larva starts to spin its girdle. */
-export const PUPATION_CLIMB_END = 0.28;
+export const PUPATION_CLIMB_END = 0.38;
 /**
  * Pupation progress when the girdle is spun and the chrysalis takes over.
  * The larva mesh shows below this value and the chrysalis mesh at and above it,
  * so the two never share a frame.
  */
-export const PUPATION_CHRYSALIS = 0.66;
+export const PUPATION_CHRYSALIS = 0.71;
 /** A caterpillar draws itself in, short and stout, before it sheds its last skin. */
 const PUPATION_SHRINK = 0.62;
-/** Silk-girdle side of the stem. Matches the chrysalis anchor in flora.ts. */
-const PUPATION_GIRDLE_X = 0.23;
-const PUPATION_GIRDLE_Z = 0.04;
-const PUPATION_GIRDLE_HEIGHT = 0.95;
+/** How high the head climbs. The chrysalis then hangs with its middle at about 1.05. */
+const PUPATION_HEAD_HEIGHT = 1.5;
 
 /** True while the caterpillar mesh should be on screen. */
 export function isLarvaVisible(pupationProgress: number): boolean {
@@ -180,11 +173,7 @@ export function createGameSimulation(
   let activeContacts: CollisionContact[] = [];
   let prevContactIds = new Set<string>();
 
-  // Ground approach from where pupation began, then a vertical climb at the bark.
-  let pupationStartAngle = 0;
-  let pupationStartDist = 0.5;
-  let pupationGoalAngle = 0;
-  let pupationGoalDist = 0.5;
+  let climb: Climb | null = null;
 
   const caterpillar: CaterpillarState = createInitialCaterpillar(species);
   const wasp = createWasp(species.predator, layout);
@@ -226,50 +215,18 @@ export function createGameSimulation(
       caterpillar.hiddenDuration = 0;
       activeContacts = [];
 
-      // Walk to the girdle side of the trunk on the ground, then climb straight up.
-      // Rising and moving inward at the same time reads as floating off the grass.
-      const stemX = layout.pupationStem.x;
-      const stemZ = layout.pupationStem.z;
-      if (progress < PUPATION_GROUND_APPROACH) {
-        const t = smoothstep(progress / PUPATION_GROUND_APPROACH);
-        const angleDiff = Math.atan2(
-          Math.sin(pupationGoalAngle - pupationStartAngle),
-          Math.cos(pupationGoalAngle - pupationStartAngle),
-        );
-        const curAngle = pupationStartAngle + angleDiff * t;
-        const curDist =
-          pupationStartDist + (pupationGoalDist - pupationStartDist) * t;
-        caterpillar.x = stemX + Math.cos(curAngle) * curDist;
-        caterpillar.z = stemZ + Math.sin(curAngle) * curDist;
-        caterpillar.y = 0;
-      } else {
-        const climbSpan = PUPATION_CLIMB_END - PUPATION_GROUND_APPROACH;
-        const climbT = smoothstep(
-          Math.min(1, (progress - PUPATION_GROUND_APPROACH) / climbSpan),
-        );
-        caterpillar.y = climbT * PUPATION_GIRDLE_HEIGHT;
-        const drawnIn = smoothstep(
-          Math.max(
-            0,
-            Math.min(
-              1,
-              (progress - PUPATION_CLIMB_END) / (PUPATION_CHRYSALIS - PUPATION_CLIMB_END),
-            ),
-          ),
-        );
-        // Creep up as the body shortens, so its middle stays inside the silk.
-        caterpillar.y += drawnIn * 0.4;
-        const grown = species.instarScales[caterpillar.instar - 1];
-        caterpillar.bodyScale = grown * (1 - PUPATION_SHRINK * drawnIn);
-        // The thinner body closes on the bark as it goes.
-        const closer = pupationGoalDist - 0.24 * drawnIn;
-        caterpillar.x = stemX + Math.cos(pupationGoalAngle) * closer;
-        caterpillar.z = stemZ + Math.sin(pupationGoalAngle) * closer;
-      }
+      // Already walking when it arrives, and slowing to a stop at the top.
+      const climbed = Math.min(1, progress / PUPATION_CLIMB_END);
+      climb!.at(climb!.length * (1.5 * climbed - 0.5 * climbed ** 3), caterpillar);
+      const drawnIn = smoothstep(
+        (progress - PUPATION_CLIMB_END) / (PUPATION_CHRYSALIS - PUPATION_CLIMB_END),
+      );
+      // The head keeps its hold while the rest of the body is drawn up to it.
+      const grown = species.instarScales[caterpillar.instar - 1];
+      caterpillar.bodyScale = grown * (1 - PUPATION_SHRINK * drawnIn);
       // A little crawl wave while the scripted climb is underway. Position is
       // set above; this speed is only for the inchworm visual.
       caterpillar.speed = progress < PUPATION_CLIMB_END ? 0.55 : 0;
-      faceStem();
 
       wasp.fly(dt);
       if (pupationTimer >= PUPATION_DURATION) {
@@ -572,14 +529,6 @@ export function createGameSimulation(
     }
   }
 
-  function faceStem() {
-    const inwardX = layout.pupationStem.x - caterpillar.x;
-    const inwardZ = layout.pupationStem.z - caterpillar.z;
-    if (inwardX * inwardX + inwardZ * inwardZ < 1e-8) return;
-    // yaw = 0 faces world -Z, matching normal steering.
-    caterpillar.yaw = Math.atan2(inwardX, -inwardZ);
-  }
-
   function updatePupationCheck(events: GameEvent[]) {
     if (phase !== 'ready_to_pupate') return;
     const dist = Math.hypot(
@@ -589,13 +538,8 @@ export function createGameSimulation(
     if (dist <= layout.pupationStem.radius) {
       phase = 'pupating';
       pupationTimer = 0;
-      const dx = caterpillar.x - layout.pupationStem.x;
-      const dz = caterpillar.z - layout.pupationStem.z;
-      const gripDist = layout.pupationStem.solidRadius + caterpillar.bodyRadius;
-      pupationStartAngle = Math.atan2(dz, dx);
-      pupationStartDist = Math.max(gripDist, Math.hypot(dx, dz));
-      pupationGoalAngle = Math.atan2(PUPATION_GIRDLE_Z, PUPATION_GIRDLE_X);
-      pupationGoalDist = gripDist;
+      climb = planClimb(layout.pupationStem, caterpillar, PUPATION_HEAD_HEIGHT);
+      layout.pupationStem.side = climb.side;
       caterpillar.speed = 0;
       // A hit just before the stem must not leave the larva blinking up it.
       caterpillar.graceTimer = 0;

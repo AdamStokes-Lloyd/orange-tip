@@ -151,7 +151,7 @@ describe('follow camera', () => {
   });
 
   it('eases into the pupation orbit from any side, at any time', () => {
-    const stem = { x: 6, z: -4, radius: 0.7, solidRadius: 0.16 };
+    const stem = { x: 6, z: -4, radius: 0.7, solidRadius: 0.16, side: 0 };
     for (let k = 0; k < 24; k++) {
       const angle = (k / 24) * Math.PI * 2;
       const x = stem.x + Math.cos(angle) * 0.65;
@@ -178,7 +178,7 @@ describe('follow camera', () => {
   });
 
   describe('view from above', () => {
-    const stem = { x: 6, z: -4, radius: 0.7, solidRadius: 0.16 };
+    const stem = { x: 6, z: -4, radius: 0.7, solidRadius: 0.16, side: 0 };
     const heading = (follow: ReturnType<typeof createFollowCamera>) => {
       const view = follow.camera.getWorldDirection(new Vector3());
       return Math.atan2(view.x, -view.z);

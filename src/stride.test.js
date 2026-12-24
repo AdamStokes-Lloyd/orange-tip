@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { PerspectiveCamera, Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
+import { PUPATION_CHRYSALIS } from './game/simulation';
 import { createCaterpillarVisual } from './caterpillar';
 import { addUnderstory } from './understory';
 import { quality } from './quality';
@@ -178,7 +179,7 @@ it('bends on a turn, feeds, tucks, climbs and restarts without a stale pose', ()
   for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
     expect(Number.isFinite(mesh.getVertexPosition(i, p).length())).toBe(true);
   }
-  tick(0.7);
+  tick(PUPATION_CHRYSALIS);
   expect(visual.groundTrail.every((point) => point.y > 1)).toBe(true);
   expect(scene.children[0].visible).toBe(false);
   visual.resetTrail(0, 0, 1);

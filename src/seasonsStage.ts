@@ -30,7 +30,7 @@ export function createSeasonsStage(
   const startRadius = Math.hypot(camera.position.x - stem.x, camera.position.z - stem.z);
   const startHeight = camera.position.y;
   // Pass slowly in front of the chrysalis, from the view on one side to the other.
-  const across = chrysalisViews(startAngle)[1] - startAngle;
+  const across = chrysalisViews(stem.side, startAngle)[1] - startAngle;
   const target = new Vector3();
 
   return {
