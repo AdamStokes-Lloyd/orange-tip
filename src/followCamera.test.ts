@@ -24,6 +24,7 @@ function stubLarva(x = 0, z = 0, yaw = 0) {
     position: new Vector3(x, 0.15, z),
     getYaw: () => state.yaw,
     getSideReach: () => 0,
+    setShowThrough: () => {},
     resetTrail: () => {},
     update: () => {},
     dispose: () => {},
@@ -170,5 +171,101 @@ describe('follow camera', () => {
         expect(turn()).toBeLessThan(2);
       }
     }
+  });
+
+  describe('view from above', () => {
+    const stem = { x: 6, z: -4, radius: 0.7, solidRadius: 0.16 };
+    const heading = (follow: ReturnType<typeof createFollowCamera>) => {
+      const view = follow.camera.getWorldDirection(new Vector3());
+      return Math.atan2(view.x, -view.z);
+    };
+
+    it('rises over the caterpillar and returns without turning the controls', () => {
+      for (const size of [PORTRAIT, LANDSCAPE]) {
+        for (const yaw of [0, 1.1, -2.6]) {
+          const { visual } = stubLarva(1, -2, yaw);
+          const follow = createFollowCamera();
+          follow.resize(size[0], size[1]);
+          follow.snap(visual, GLADE);
+          const start = heading(follow);
+          const macro = follow.camera.position.clone();
+          const run = () => {
+            const turn = turnMeter(follow.camera);
+            for (let t = 0; t < 4; t += DT) {
+              follow.update(DT, t, 'playing', visual, 0, false, stem, GLADE);
+              expect(turn()).toBeLessThan(4);
+              const off = heading(follow) - start;
+              expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off))))
+                .toBeLessThan(0.03);
+            }
+          };
+          follow.toggleOverhead();
+          run();
+          expect(follow.isOverhead()).toBe(true);
+          expect(follow.camera.position.y).toBeGreaterThan(11);
+          follow.toggleOverhead();
+          run();
+          expect(follow.camera.position.distanceTo(macro)).toBeLessThan(0.05);
+        }
+      }
+    });
+
+    it('keeps its heading while the caterpillar crawls in any direction', () => {
+      const { visual, state } = stubLarva();
+      const follow = createFollowCamera();
+      follow.resize(...PORTRAIT);
+      follow.snap(visual, GLADE);
+      follow.toggleOverhead();
+      for (let t = 0; t < 40; t += DT) {
+        state.yaw = t * 0.5;
+        // Out to the bushes, where the macro view would have to swing round.
+        const r = Math.min(GLADE - 1, t);
+        visual.position.set(Math.sin(t * 0.1) * r, 0.15, Math.cos(t * 0.1) * r);
+        follow.update(DT, t, 'playing', visual, 1.9, false, stem, GLADE);
+        if (t > 2) expect(Math.abs(heading(follow))).toBeLessThan(0.03);
+      }
+    });
+
+    it('lets a drag turn the view and leave it part way up', () => {
+      const { visual } = stubLarva();
+      const follow = createFollowCamera();
+      follow.resize(...PORTRAIT);
+      follow.snap(visual, GLADE);
+      follow.swing(0.8, 0.3);
+      for (let t = 0; t < 4; t += DT) {
+        follow.update(DT, t, 'playing', visual, 0, false, stem, GLADE);
+      }
+      expect(heading(follow)).toBeCloseTo(0.8, 1);
+      expect(follow.camera.position.y).toBeGreaterThan(2.5);
+      expect(follow.camera.position.y).toBeLessThan(5);
+      follow.swing(0, -5);
+      expect(follow.isOverhead()).toBe(false);
+      for (let t = 0; t < 4; t += DT) {
+        follow.update(DT, t, 'playing', visual, 0, false, stem, GLADE);
+      }
+      expect(follow.camera.position.y).toBeLessThan(1.8);
+    });
+
+    it('comes back to the macro view for pupation and the next run', () => {
+      const { visual } = stubLarva(5.4, -4, Math.PI / 2);
+      const follow = createFollowCamera();
+      follow.resize(...PORTRAIT);
+      follow.snap(visual, GLADE);
+      follow.toggleOverhead();
+      let t = 0;
+      for (; t < 4; t += DT) {
+        follow.update(DT, t, 'ready_to_pupate', visual, 0, false, stem, GLADE);
+      }
+      expect(follow.camera.position.y).toBeGreaterThan(16);
+      for (; t < 8; t += DT) {
+        follow.update(DT, t, 'pupating', visual, 0, false, stem, GLADE);
+      }
+      expect(follow.camera.position.y).toBeLessThan(1.6);
+      expect(follow.isOverhead()).toBe(false);
+      follow.toggleOverhead();
+      follow.snap(visual, GLADE);
+      expect(follow.isOverhead()).toBe(false);
+      expect(follow.getTilt()).toBe(0);
+    });
   });
 });

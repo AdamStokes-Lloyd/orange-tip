@@ -12,14 +12,14 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 
 - **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
 - **Dodge a patrolling European Robin:** watch the grass for the bird's sweeping shadow and listen for its warning chirp. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it flies past.
-- **Pupate:** once fully grown (100%), follow the golden glow to the sturdy pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
+- **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
-- **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf.
-- **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide.
+- **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
+- **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.
 
 ## Run locally & try on your phone
 

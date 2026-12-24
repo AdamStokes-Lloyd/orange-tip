@@ -3,10 +3,13 @@
 import {
   CanvasTexture,
   CircleGeometry,
+  CustomBlending,
+  GreaterDepth,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  SkinnedMesh,
   SphereGeometry,
   SRGBColorSpace,
   type Scene,
@@ -51,6 +54,8 @@ export interface CaterpillarVisual {
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
   resetTrail(x: number, z: number, bodyScale?: number): void;
+  /** Shows the body through leaves that cover it: none (0) to clear (1). */
+  setShowThrough(strength: number, safe: boolean): void;
   update(
     dt: number,
     time: number,
@@ -153,6 +158,9 @@ export function createCaterpillarVisual(
       segments.push(segment);
     });
   }
+
+  const showThrough = addShowThrough(root);
+  ownedDisposables.push(showThrough.material);
 
   const shadowGeo = new CircleGeometry(1.0, 20);
   const shadowMat = createShadowMaterial();
@@ -394,6 +402,7 @@ export function createCaterpillarVisual(
     getYaw: () => yaw,
     getSideReach: () => sideReach,
     resetTrail,
+    setShowThrough: showThrough.set,
     update(dt, time, state, pupationProgress, nextBiteTarget = null) {
       const travel = Math.hypot(state.x - headX, state.y - headY, state.z - headZ);
       headX = state.x;
@@ -467,6 +476,56 @@ export function createCaterpillarVisual(
       shadowGeo.dispose();
       shadowMat.map?.dispose();
       shadowMat.dispose();
+    },
+  };
+}
+
+const COVERED = 0xffe9a8;
+const SAFE = 0xb9f5a0;
+
+/**
+ * Draws a flat copy of the body wherever something hides it. Both share the
+ * same geometry and skeleton. The copy is drawn after the plants but before
+ * the body, so the caterpillar never shows through itself.
+ */
+function addShowThrough(root: Group) {
+  const material = new MeshBasicMaterial({
+    color: COVERED,
+    depthFunc: GreaterDepth,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    // Custom blending keeps it in the opaque queue, where renderOrder applies.
+    blending: CustomBlending,
+    opacity: 0,
+  });
+  const bodies: Mesh[] = [];
+  root.traverse((object) => {
+    if (object instanceof Mesh) bodies.push(object);
+  });
+  const copies = bodies.map((body) => {
+    let copy: Mesh;
+    if (body instanceof SkinnedMesh) {
+      const skinned = new SkinnedMesh(body.geometry, material);
+      skinned.bind(body.skeleton, body.bindMatrix);
+      copy = skinned;
+    } else {
+      copy = new Mesh(body.geometry, material);
+    }
+    copy.name = 'Show through';
+    copy.frustumCulled = body.frustumCulled;
+    copy.visible = false;
+    copy.renderOrder = 1;
+    body.renderOrder = 2;
+    body.add(copy);
+    return copy;
+  });
+  return {
+    material,
+    set(strength: number, safe: boolean) {
+      for (const copy of copies) copy.visible = strength > 0.01;
+      material.opacity = strength * 0.85;
+      material.color.setHex(safe ? SAFE : COVERED);
     },
   };
 }

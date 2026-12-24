@@ -19,6 +19,7 @@ import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
+import { placeStemMarker } from './stemMarker';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
 function readLayoutSeed(): number {
@@ -60,7 +61,7 @@ async function boot() {
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const bird = createBirdVisual(world.scene, assets);
   const follow = createFollowCamera();
-  const input = createInput(canvas);
+  const input = createInput(canvas, () => follow.toggleOverhead());
   const audio = createNatureAudio();
 
   let level = readQuality();
@@ -129,6 +130,9 @@ async function boot() {
     onHideHoldChange(held) {
       input.setExternalHide(held);
     },
+    onToggleView() {
+      follow.toggleOverhead();
+    },
     onGuideToggle(open) {
       guideOpen = open;
       syncInputOverlayState();
@@ -164,6 +168,7 @@ async function boot() {
   let last = performance.now();
   let elapsed = 0;
   const worldWish = { wishX: 0, wishZ: 0 };
+  const swing = { turn: 0, tilt: 0 };
 
   document.addEventListener('visibilitychange', () => {
     tabHidden = document.hidden;
@@ -206,7 +211,7 @@ async function boot() {
         case 'pupation_ready':
           audio.playInstarUp();
           hud.showToast(
-            'Full size! Follow the golden glow to the pupation stem.',
+            'Full size! Tap View to look from above and find the golden stem.',
             'good',
           );
           break;
@@ -288,6 +293,8 @@ async function boot() {
         caterpillar.position,
       );
       bird.update(sim.bird, elapsed);
+      input.takeSwing(swing);
+      follow.swing(swing.turn, swing.tilt);
       follow.update(
         dt,
         elapsed,
@@ -297,6 +304,22 @@ async function boot() {
         sim.caterpillar.isHiding,
         sim.pupationStem,
         sim.layout.gladeRadius,
+      );
+      const tilt = follow.getTilt();
+      caterpillar.setShowThrough(
+        Math.min(1, Math.max(0, tilt - 0.15) / 0.35),
+        sim.caterpillar.isHidden,
+      );
+      hud.setView(
+        follow.isOverhead(),
+        sim.phase === 'ready_to_pupate' && tilt > 0.5
+          ? placeStemMarker(
+              follow.camera,
+              sim.pupationStem,
+              canvas!.clientWidth,
+              canvas!.clientHeight,
+            )
+          : null,
       );
       hud.sync(sim);
     }
