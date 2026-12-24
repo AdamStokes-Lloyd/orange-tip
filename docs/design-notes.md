@@ -71,6 +71,20 @@ Alongside day-flying moths like the Cinnabar, explore a **night-flying UK moth**
 
 This is an idea to explore beside the other later levels. Version 1 stays the spring woodland clearing.
 
+## Later: adult stage — flight energy and finding the host plant
+
+Adam's idea, 24 December 2026. Parked for Version 2 and later, beside adult flight. Keep Version 1 small and finishable.
+
+The adult butterfly stage has an energy meter that depletes while the insect is flying. The level goal is to locate the one ideal host plant for egg laying. For the Orange-tip, that is Cuckooflower or garlic mustard.
+
+Flight mechanics stay simple and phone-friendly. Alternating left and right taps could flap the wings. Wind currents and gusts could help, or push the butterfly off course, in the same gentle spirit as the weather notes above.
+
+Energy depletes as the player searches. Landing on a nectar flower to feed refills the meter. That gives a natural rest beat, and a reason to explore the flowers.
+
+For species that do not feed as adults, the field notes explain that they have no functional feeding mouthparts and live on energy stored as a caterpillar. Those levels become a gentle race against the clock, with no refills.
+
+Among UK species, adults that cannot feed are moths: Emperor moth, Oak Eggar, Vapourer, and Ghost moth, for example. That variant pairs naturally with the night-flying moth level above. UK butterflies all feed as adults, though some, such as Purple Emperor and Speckled Wood, take honeydew, sap, or rotting fruit rather than nectar. That is possible flavour for later levels.
+
 ## Open question: should later levels get harder?
 
 This is not decided.
