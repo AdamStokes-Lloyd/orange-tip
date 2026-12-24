@@ -12,6 +12,7 @@ import {
   isChrysalisVisible,
   isLarvaVisible,
   MUNCH_DURATION,
+  PUPATION_CHRYSALIS,
   PUPATION_CLIMB_END,
   PUPATION_GROUND_APPROACH,
   type GameEvent,
@@ -686,6 +687,11 @@ describe('feeding pause and pupation approach', () => {
           expect(quick.caterpillar.y).toBeGreaterThanOrEqual(firstClimbY - 1e-6);
         }
         lastClimbY = quick.caterpillar.y;
+      } else if (progress < PUPATION_CHRYSALIS) {
+        // Drawn in to spin the silk: no lower, no longer, and never inside the bark.
+        expect(quick.caterpillar.y).toBeGreaterThanOrEqual(lastClimbY);
+        expect(quick.caterpillar.bodyScale).toBeLessThanOrEqual(matureScale);
+        expect(dist).toBeGreaterThan(stem.solidRadius);
       }
     }
 
@@ -699,6 +705,7 @@ describe('feeding pause and pupation approach', () => {
 
   it('hands the larva off to the chrysalis with no shared frame', () => {
     expect(PUPATION_GROUND_APPROACH).toBeLessThan(PUPATION_CLIMB_END);
+    expect(PUPATION_CLIMB_END).toBeLessThan(PUPATION_CHRYSALIS);
     expect(isLarvaVisible(0)).toBe(true);
     expect(isChrysalisVisible(0)).toBe(false);
 
@@ -707,7 +714,7 @@ describe('feeding pause and pupation approach', () => {
       const larva = isLarvaVisible(progress);
       const chrysalis = isChrysalisVisible(progress);
       expect(larva && chrysalis).toBe(false);
-      if (progress < PUPATION_CLIMB_END) {
+      if (progress < PUPATION_CHRYSALIS) {
         expect(larva).toBe(true);
         expect(chrysalis).toBe(false);
       } else {

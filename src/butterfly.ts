@@ -34,6 +34,10 @@ export interface ButterflyPose {
   soar: number;
   /** 0 in the air, 1 resting with wings closed. */
   rest: number;
+  /** Nose up, for climbing a stem (radians). */
+  climb: number;
+  /** 0 crumpled as she leaves the chrysalis, 1 fully spread. */
+  spread: number;
 }
 
 export interface ButterflyVisual {
@@ -98,6 +102,7 @@ export function createButterflyVisual(
         wing.dip *= Math.exp(-7 * dt);
         const angle = inAir * (1 - rest) + closed * rest - wing.dip * 1.15 * (1 - rest);
         wing.part.rotation.z = wing.rest + wing.side * angle;
+        wing.part.scale.setScalar(0.16 + 0.84 * pose.spread);
       }
       root.position.set(
         pose.x,
@@ -105,7 +110,11 @@ export function createButterflyVisual(
         pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + rest * 0.12,
         pose.z,
       );
-      root.rotation.set(0.12 * beating - 0.05 * soar + 0.1 * rest, -pose.yaw, roll);
+      root.rotation.set(
+        0.12 * beating - 0.05 * soar + 0.1 * rest * (1 - Math.min(1, pose.climb)) + pose.climb,
+        -pose.yaw,
+        roll,
+      );
     },
     dispose() {
       scene.remove(root);

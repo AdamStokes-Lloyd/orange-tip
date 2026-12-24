@@ -36,11 +36,25 @@ Decisions to keep:
 
 See `src/followCamera.ts` and `src/stemMarker.ts`.
 
+## The year in the chrysalis
+
+Adam's idea, built December 2026. It joins the two halves of the level, with no card or button in between: the caterpillar spins its silk and becomes a chrysalis, the seasons go by, and the butterfly climbs out into the flight.
+
+- **Days, then seasons.** The sun crosses the sky thirteen times, so shadows sweep and nights fall, while summer turns to falling leaves, then snow, then spring. It takes about 24 seconds. **Skip** (or Escape) goes straight to the flight.
+- **Comfortable to watch.** Days never pass faster than about one a second, well under the rate at which flashing can harm. Anyone whose device asks for reduced motion gets three slow days instead.
+- **The plants really are next year's.** They die back under the snow. While they are gone, the eaten ones are swapped for fresh ones, which then grow.
+- **No cuts.** The days stop at the hour the game is always played at. The camera passes in front of the chrysalis and finishes exactly on the flight's first view.
+- **True to the species.** The silk girdle, the change from green to brown and the ten-month wait are all real.
+- **Nothing extra during play.** One set of numbers tints the whole scene (`src/seasonShade.ts`). They are zero in play. The butterfly is made ready during the winter, a piece at a time, so she appears without a pause.
+
+The timing is in `src/game/seasons.ts`. The drawing is in `src/seasonsStage.ts`, `src/weather.ts` and `setSeason` in `src/world.ts` and `src/flora.ts`.
+
 ## The butterfly flight
 
 Adam's idea, first playable version built December 2026. It is the second half of the level: the same clearing, a year on, flown by the egg-laying female.
 
 - **One press, not drumming.** Adam wanted a mechanic that recreates fluttering without repeated tapping. Side winds drift across her path. One press of the matching wing, as the wind arrives, catches it. She is carried faster and higher, saves energy, and a run of catches climbs a small scale. A missed wind only nudges her. Pressing at nothing costs a little energy.
+- **Playtest, 24 December 2026.** Adam found the wing presses satisfying and landing easy and intuitive, and asked for energy to drain faster. `flapCost` went from 3.2 to 4.8, half as fast again, which he chose from simulated results: 39% of flights finish catching no winds, 75% catching half and 98% catching nearly all. Before, it was 93%, 97% and 98%. Catching the wind now matters.
 - **Left is always left.** The camera always comes round behind her, so her left wing stays on the left of the screen.
 - **Let go to land.** Releasing the stick above a flower lands her. A pale ring marks the flower she can reach. Easing off the stick also spills the wind, or a fast glide would circle the flower for ever.
 - **The search.** Every host plant but three already carries another female's orange egg, which can be seen from the air. She lays one egg on each free plant. After 45 seconds or five plants without success, a gold arrow points to the nearest free one.
@@ -125,7 +139,7 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 **Hide pauses a bite.** Holding Hide used to set `munchProgress` back to 0 inside `updateFeeding`. A short defensive duck now freezes the current bite. Progress continues when Hide is released, as long as the caterpillar is still on that plant. Walking off the plant still cancels the bite. The goal line shows “Bite paused…” while this is happening.
 
-**The caterpillar and the chrysalis do not share a frame.** The larva hides and the chrysalis appears at the same progress, `PUPATION_CLIMB_END` (0.38), when the climb reaches the silk girdle. `isLarvaVisible` and `isChrysalisVisible` are the checks both meshes use. Previously the chrysalis appeared at 0.30 and the caterpillar hid at 0.38, so both showed for about a third of a second.
+**The caterpillar and the chrysalis do not share a frame.** The climb ends at `PUPATION_CLIMB_END` (0.28). The caterpillar then draws itself in and spins its girdle until `PUPATION_CHRYSALIS` (0.66), when it hides and the chrysalis appears. `isLarvaVisible` and `isChrysalisVisible` are the checks both meshes use. An early version showed both for about a third of a second. The chrysalis starts out about as big as the caterpillar, and where it was, so the change does not jump.
 
 **The first bite meets a low pod.** Cuckooflower and garlic mustard keep their tall recognising flowers, and add three bowed fruiting stems whose pods sit near hatchling mouth height. While munching, the front segments lift toward the active pod, the jaws close, and that stem recoils. Host feeding radius is `HOST_FEED_RADIUS` (0.95), down from 1.2, so the bite starts inside a short lean rather than a body-length stretch. Hide still pauses the bite and eases out of the pose; walking away cancels both at once.
 
@@ -148,10 +162,10 @@ These three fixes are easy to undo by accident. The tests cover them.
 Things to look at again as the clearing and the art grow. None of these are bugs to fix before the next art pass.
 
 - **The wasp needs its real model.** Adam will model it in the next Astra run, to [the brief](blender-asset-guide.md#the-wasp). He found the hum loud enough but slightly unpleasant up close, so it is now softer near the ear. That change has not been judged by ear yet.
-- **The flight needs a first play on a phone.** Check the timing of the wing press, whether landing is easy, and how long it lasts.
+- **The faster energy drain needs a play.** Check that running out feels fair for someone still learning to catch the wind.
 - **Length of the level.** Adam's estimate is 2 to 5 minutes for both halves together. The caterpillar half takes about a minute. Judge the difficulty of the two halves together.
 - **Spring or early summer.** Wasp workers appear in late May or June, near the end of the Orange-tip larva's season. The clearing still calls itself spring.
-- **Pupation deserves a better sequence.** Adam's playtest, December 2026: the climb and change into a chrysalis should become a more beautiful animated scene. Plan it with the chrysalis model, which is still a placeholder. Keep the trunk-first climb and the clean hand-over described above.
+- **The year in the chrysalis needs watching on a phone.** Check that it runs smoothly, that the captions can be read in time, and whether 24 seconds is the right length. Its sounds have not been judged by ear.
 - **Finding the stem.** In the same playtest, on a phone, the stem was found in about 1 of the 4 runs that reached the final instar. The view from above and its marker are the answer to that. In his first run with it, Adam found the stem.
 - **Placeholder plants.** The buttercups and bushes look plainest from above. Adam will replace the buttercups in the next Astra modelling run.
 - **Phone performance.** The live First Light build felt very smooth on Adam's phone. The view from above draws more at once and has not been tried on a phone yet. First Light adds local shadows on High and Ultra. Compare frame pacing during movement under a fern, biting a pod and dodging a threat on a real phone. Check first load on mobile data separately. Performance drops the shadow pass and dew, draws less distant detail and caps the pixel ratio at 1. Food and cover stay in place on all three settings.

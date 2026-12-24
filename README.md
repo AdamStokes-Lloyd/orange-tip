@@ -13,6 +13,7 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 - **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
 - **Escape a hunting wasp:** it searches the flowers one by one and is drawn to nibbled plants. Listen for its hum. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it leaves. Holding Hide beside a host plant's pods makes you harder to notice.
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
+- **Wait out the year:** the days race by, leaves fall and snow settles around the chrysalis.
 - **Fly:** next spring you emerge as the female butterfly. Catch side winds with one well-timed press of a wing, drink nectar, and lay three eggs, each on a host plant where no other female has laid.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
@@ -54,6 +55,7 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, pupation) with unit tests in `src/game/simulation.test.ts`.
 - `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.
 - `src/game/flight.ts`, `src/game/gusts.ts`, `src/game/males.ts` — the rules of the butterfly flight, tested in `src/game/flight.test.ts`.
+- `src/game/seasons.ts`, `src/seasonsStage.ts`, `src/weather.ts`, `src/seasonShade.ts` — the year in the chrysalis: its timing, camera, leaves and snow, and seasonal colours.
 - `src/flightStage.ts`, `src/butterfly.ts`, `src/wind.ts`, `src/chaseCamera.ts` — how the flight is drawn.
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.
 - `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/wasp.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.

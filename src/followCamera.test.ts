@@ -170,6 +170,10 @@ describe('follow camera', () => {
         );
         expect(turn()).toBeLessThan(2);
       }
+      // By the time the chrysalis forms, the stem must not be hiding it.
+      const { position } = follow.camera;
+      const side = Math.atan2(position.z - stem.z, position.x - stem.x);
+      expect(Math.abs(side)).toBeLessThan(0.8);
     }
   });
 

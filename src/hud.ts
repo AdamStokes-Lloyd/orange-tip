@@ -6,7 +6,7 @@ import type { PredatorSpecies } from './data/species';
 import type { StemMarker } from './stemMarker';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
-import type { GameSimulation } from './game/simulation';
+import type { GameSimulation, RunStats } from './game/simulation';
 
 export interface HudCallbacks {
   quality: Quality;
@@ -15,6 +15,7 @@ export interface HudCallbacks {
   onStart(): void;
   onRestart(): void;
   onStartFlight(): void;
+  onSkipSeasons(): void;
   onWing(side: WingSide): void;
   onToggleMute(): boolean;
   onHideHoldChange(held: boolean): void;
@@ -25,7 +26,9 @@ export interface HudCallbacks {
 export interface HudController {
   sync(sim: GameSimulation): void;
   /** Takes the place of sync while the butterfly is flying. */
-  syncFlight(flight: FlightSimulation): void;
+  syncFlight(flight: FlightSimulation, crawl: Readonly<RunStats> | null): void;
+  /** The year going by, with nothing to steer. Null puts the captions away. */
+  showSeason(caption: { title: string; note: string } | null): void;
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
@@ -74,6 +77,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
     <div id="wing-btns" class="wing-btns hidden">
       ${wingButton('left')}
       ${wingButton('right')}
+    </div>
+
+    <div id="season" class="season hidden">
+      <div id="season-text" class="season-text" aria-live="polite">
+        <h2 id="season-title"></h2>
+        <p id="season-note"></p>
+      </div>
+      <button id="skip-seasons-btn" class="skip-seasons-btn" type="button">Skip</button>
     </div>
 
     <section id="title-overlay" class="overlay">
@@ -154,6 +165,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
             </div>
           </li>
           <li>
+            <span class="swatch swatch-chrysalis"></span>
+            <div>
+              <strong>Chrysalis</strong><br />
+              Shaped like a slender thorn and tied to a stem by a silk girdle. It turns from green to brown and waits through winter, about ten months in all.
+            </div>
+          </li>
+          <li>
             <span class="swatch swatch-male"></span>
             <div>
               <strong>Orange-tip, male</strong> <em>(Anthocharis cardamines)</em><br />
@@ -181,7 +199,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     <section id="end-overlay" class="overlay hidden">
       <div class="journal-card" data-scrollable="true">
         <p id="end-eyebrow" class="eyebrow">Field Journal</p>
-        <h2 id="end-title">Chrysalis Formed</h2>
+        <h2 id="end-title"></h2>
         <p id="end-fact" class="card-body"></p>
         <dl id="end-stats" class="stats-grid"></dl>
         <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
@@ -218,6 +236,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
     left: root.querySelector<HTMLButtonElement>('#wing-left')!,
     right: root.querySelector<HTMLButtonElement>('#wing-right')!,
   };
+  const season = root.querySelector<HTMLElement>('#season')!;
+  const seasonText = root.querySelector<HTMLElement>('#season-text')!;
+  const seasonTitle = root.querySelector<HTMLElement>('#season-title')!;
+  const seasonNote = root.querySelector<HTMLElement>('#season-note')!;
+  const skipSeasonsBtn = root.querySelector<HTMLButtonElement>('#skip-seasons-btn')!;
   const titleOverlay = root.querySelector<HTMLElement>('#title-overlay')!;
   const guideOverlay = root.querySelector<HTMLElement>('#guide-overlay')!;
   const endOverlay = root.querySelector<HTMLElement>('#end-overlay')!;
@@ -276,10 +299,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const onGuideOpen = () => setGuideOpen(true);
   const onGuideClose = () => setGuideOpen(false);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.code === 'Escape' && guideOpen) {
-      setGuideOpen(false);
-    }
+    if (event.code !== 'Escape') return;
+    if (guideOpen) setGuideOpen(false);
+    else if (!season.classList.contains('hidden')) onSkipSeasons();
   };
+  const onSkipSeasons = () => callbacks.onSkipSeasons();
   const onMuteClick = () => {
     const muted = callbacks.onToggleMute();
     muteBtn.textContent = muted ? '×♪' : '♪';
@@ -314,6 +338,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   restartBtn.addEventListener('click', onOtherClick);
   nextBtn.addEventListener('click', onNextClick);
   skipBtn.addEventListener('click', onFlightClick);
+  skipSeasonsBtn.addEventListener('click', onSkipSeasons);
   wings.left.addEventListener('pointerdown', onWingDown);
   wings.right.addEventListener('pointerdown', onWingDown);
   guideBtn.addEventListener('click', onGuideOpen);
@@ -352,16 +377,12 @@ export function createHud(callbacks: HudCallbacks): HudController {
     }
   }
 
-  function showEndCard(sim: GameSimulation, won: boolean) {
+  function showCaught(sim: GameSimulation) {
     nextGoesToCrawl = false;
-    endEyebrow.textContent = won
-      ? 'Field Journal · Pupation Complete'
-      : 'Field Journal · Close Call';
-    endTitle.textContent = won ? 'Chrysalis Formed' : `Caught by a ${predator.shortName}`;
-    endFact.textContent = won
-      ? sim.species.pupationFact
-      : predator.caughtNote;
-    showEndButtons(won ? 'Fly as a Butterfly' : null, won ? 'Crawl Again' : 'Try Again');
+    endEyebrow.textContent = 'Field Journal · Close Call';
+    endTitle.textContent = `Caught by a ${predator.shortName}`;
+    endFact.textContent = predator.caughtNote;
+    showEndButtons(null, 'Try Again');
     showEndStats([
       ['Instar reached', `L${sim.caterpillar.instar} / 5`],
       ['Host bites eaten', sim.stats.hostBitesTaken],
@@ -385,7 +406,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     endOverlay.classList.remove('hidden');
   }
 
-  function showFlightEnd(flight: FlightSimulation) {
+  function showFlightEnd(flight: FlightSimulation, crawl: Readonly<RunStats> | null) {
     const { stats, adult } = flight;
     const won = flight.phase === 'laid';
     endEyebrow.textContent = won
@@ -403,6 +424,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
       ['Currents caught', stats.currentsCaught],
       ['Most in a row', stats.bestChain],
       ['Time in the air', clockLabel(stats.elapsedSeconds)],
+      // Only when the same life began as a caterpillar.
+      ...(crawl
+        ? ([
+            ['Time as a caterpillar', clockLabel(crawl.elapsedSeconds)],
+            ['Wasp strikes dodged', crawl.strikesDodged],
+          ] satisfies [string, string | number][])
+        : []),
     ]);
   }
 
@@ -448,8 +476,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
       if (phase !== lastPhase) {
         lastPhase = phase;
-        if (phase === 'complete') showEndCard(sim, true);
-        else if (phase === 'caught') showEndCard(sim, false);
+        if (phase === 'caught') showCaught(sim);
         else endOverlay.classList.add('hidden');
       }
 
@@ -524,7 +551,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
         statusPill.classList.add('hidden');
       }
     },
-    syncFlight(flight) {
+    showSeason(caption) {
+      season.classList.toggle('hidden', !caption);
+      if (!caption || seasonNote.textContent === caption.note) return;
+      topBar.classList.add('hidden');
+      seasonTitle.textContent = caption.title;
+      seasonNote.textContent = caption.note;
+      // Fade each caption in afresh.
+      seasonText.classList.remove('arriving');
+      void seasonText.offsetWidth;
+      seasonText.classList.add('arriving');
+    },
+    syncFlight(flight, crawl) {
       const { phase, butterfly, gust, stats, adult } = flight;
       const inPlay = phase === 'waiting' || phase === 'flying';
       setFlying(true);
@@ -540,7 +578,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         else {
           if (guideOpen) setGuideOpen(false);
           toastEl.classList.add('hidden');
-          showFlightEnd(flight);
+          showFlightEnd(flight, crawl);
         }
       }
       if (!inPlay) {
@@ -604,6 +642,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       restartBtn.removeEventListener('click', onOtherClick);
       nextBtn.removeEventListener('click', onNextClick);
       skipBtn.removeEventListener('click', onFlightClick);
+      skipSeasonsBtn.removeEventListener('click', onSkipSeasons);
       wings.left.removeEventListener('pointerdown', onWingDown);
       wings.right.removeEventListener('pointerdown', onWingDown);
       guideBtn.removeEventListener('click', onGuideOpen);

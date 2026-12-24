@@ -13,6 +13,7 @@ import {
   RingGeometry,
   type Scene,
   SphereGeometry,
+  type Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
 import { createButterflyVisual, type ButterflyPose } from './butterfly';
@@ -24,11 +25,20 @@ import {
   type FlightInput,
   type FlightSimulation,
 } from './game/flight';
+import { ramp } from './game/seasons';
 import { createWindVisual } from './wind';
+
+/** The heading of something on the +X side of the stem with its feet to the bark. */
+const STEM_FACING = -Math.PI / 2;
 
 export interface FlightStage {
   readonly sim: FlightSimulation;
   update(dt: number, time: number, input: FlightInput): FlightEvent[];
+  /**
+   * Before play: draws her climbing out of the chrysalis, from still inside (0)
+   * to ready to fly (1). Returns the view that play will begin with.
+   */
+  emerge(dt: number, time: number, progress: number): { eye: Vector3; look: Vector3 };
   dispose(): void;
 }
 
@@ -39,6 +49,8 @@ export function createFlightStage(
   species: SpeciesConfig,
   habitat: HabitatConfig,
   seed: number,
+  /** She is still in the chrysalis, so leave the camera where it is. */
+  emerging = false,
 ): FlightStage {
   const sim = createFlightSimulation(species, habitat, seed);
   const chase = createChaseCamera(camera);
@@ -53,6 +65,7 @@ export function createFlightStage(
 
   const pose: ButterflyPose = {
     x: 0, y: 0, z: 0, yaw: 0, turnRate: 0, bank: 0, soar: 0, rest: 0,
+    climb: 0, spread: 1,
   };
   const malePose: ButterflyPose = { ...pose };
 
@@ -94,11 +107,52 @@ export function createFlightStage(
     );
   }
 
-  draw(0, 0);
-  chase.snap(sim.butterfly);
+  function drawEmerging(dt: number, time: number, progress: number) {
+    const { butterfly } = sim;
+    draw(dt, time);
+    const out = ramp(progress, 0.12, 0.34);
+    const up = ramp(progress, 0.36, 0.68);
+    const over = ramp(progress, 0.54, 0.7);
+    // The chrysalis hangs on the +X side of the stem, so she climbs facing -X.
+    const turn = Math.atan2(
+      Math.sin(butterfly.yaw - STEM_FACING),
+      Math.cos(butterfly.yaw - STEM_FACING),
+    );
+    Object.assign(pose, {
+      x: butterfly.x + 0.34 * (1 - up),
+      y: 1.02 + 0.5 * out + (butterfly.y - 1.52) * up,
+      z: butterfly.z + 0.04 * (1 - up),
+      yaw: STEM_FACING + turn * over,
+      turnRate: 0,
+      bank: 0,
+      rest: 1,
+      climb: (Math.PI / 2) * (1 - over),
+      spread: ramp(progress, 0.6, 0.94),
+    });
+    female.update(dt, time, pose);
+    female.root.visible = progress > 0.12;
+    female.root.scale.setScalar(0.55 + 0.45 * out);
+    shade.show(progress > 0.68);
+    eggs.show(progress > 0.62);
+    for (const male of males) if (progress < 0.75) male.root.visible = false;
+  }
+
+  if (emerging) drawEmerging(0, 0, 0);
+  else {
+    draw(0, 0);
+    chase.snap(sim.butterfly);
+  }
 
   return {
     sim,
+    emerge(dt, time, progress) {
+      drawEmerging(dt, time, progress);
+      if (progress >= 1) {
+        pose.climb = 0;
+        pose.spread = 1;
+      }
+      return chase.ready(sim.butterfly);
+    },
     update(dt, time, input) {
       const events = sim.step(dt, input);
       for (const event of events) {
@@ -146,6 +200,9 @@ function createEggs(scene: Scene, sim: FlightSimulation) {
   });
   scene.add(root);
   return {
+    show(visible: boolean) {
+      root.visible = visible;
+    },
     update(time: number) {
       sim.flowers.forEach((flower, i) => {
         eggs[i].visible = flower.egg !== null;
@@ -220,6 +277,9 @@ function createShade(scene: Scene, count: number) {
     return spot;
   });
   return {
+    show(visible: boolean) {
+      for (const spot of spots) spot.visible = visible;
+    },
     place(i: number, x: number, y: number, z: number) {
       spots[i].position.set(x, 0.007, z);
       spots[i].scale.setScalar(0.75 + y * 0.12);

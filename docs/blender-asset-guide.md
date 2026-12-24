@@ -25,6 +25,15 @@ The game draws a simple stand-in until `"predator.common_wasp"` in the manifest 
 - **Size.** The stand-in is about 1.2 units long, a little under half of a full-grown caterpillar. `targetHeight` sets the scale from the model's height, wings and legs included.
 - **View from above.** Players often see it from overhead, so the yellow and black bands on the back matter most.
 
+### The chrysalis
+
+The game draws a simple stand-in until `"chrysalis.orange_tip"` has a `"glb"`.
+
+- **Colour it fresh green.** The game darkens it to brown over the year, then to pale and papery once it is empty.
+- **Leave out the silk.** The game spins the girdle round it.
+- **Head end up, straight, and about 0.9 units tall.** The game leans it and holds it against the +X side of the stem. Its middle sits at the origin, so set `yOffset` to about minus half its height.
+- **Seen from close by.** It fills much of the screen for about 24 seconds, so it is worth the detail.
+
 ### The butterflies
 
 Two models, `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. The game draws painted stand-ins until they arrive.
