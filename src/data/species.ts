@@ -29,17 +29,26 @@ export interface PredatorSpecies {
   commonName: string;
   scientificName: string;
   modelKey: string;
-  patrolSpeed: number;
-  /** Slow precession rate (rad/s) so the patrol sweeps the entire clearing. */
-  patrolPrecession: number;
-  patrolAltitude: number;
+  /** Plain word for status messages, such as "wasp". */
+  shortName: string;
+  /** Search speed between plants, in units per second. */
+  cruiseSpeed: number;
+  cruiseHeight: number;
+  /** Seconds spent searching each plant, on average. */
+  inspectTime: number;
   spotRadius: number;
-  /** Seconds of warning shadow and chirp before the dive begins. */
-  telegraphDuration: number;
-  swoopDuration: number;
+  /** Seconds of growing hum and closing hover before the strike. */
+  warningDuration: number;
+  /** How close it hovers just before striking. */
+  hoverDistance: number;
+  strikeDuration: number;
   strikeRadius: number;
-  /** Rest period in patrol after a swoop or dodge before spotting again. */
+  /** Rest after a strike or dodge before it can notice again. */
   cooldown: number;
+  /** Naturalist note for the Field Guide. */
+  fieldNote: string;
+  /** Shown when it ends a run. */
+  caughtNote: string;
 }
 
 export interface SpeciesConfig {
@@ -120,19 +129,29 @@ export const MEADOW_BUTTERCUP: PlantSpecies = {
     'Meadow Buttercup — not a host plant! Look for pale lilac Cuckooflower or white Garlic Mustard.',
 };
 
-export const EUROPEAN_ROBIN: PredatorSpecies = {
-  id: 'robin',
-  commonName: 'European Robin',
-  scientificName: 'Erithacus rubecula',
-  modelKey: 'bird.robin',
-  patrolSpeed: 0.48,
-  patrolPrecession: 0.17,
-  patrolAltitude: 6.4,
+/**
+ * See docs/predator-research.md. A naturalist has watched wasps take Orange-tip
+ * caterpillars, but did not name the species. Common Wasp is our inference.
+ */
+export const COMMON_WASP: PredatorSpecies = {
+  id: 'common_wasp',
+  commonName: 'Common Wasp',
+  scientificName: 'Vespula vulgaris',
+  modelKey: 'predator.common_wasp',
+  shortName: 'wasp',
+  cruiseSpeed: 3.6,
+  cruiseHeight: 1.9,
+  inspectTime: 1.4,
   spotRadius: 3.6,
-  telegraphDuration: 2.65,
-  swoopDuration: 0.85,
-  strikeRadius: 1.38,
-  cooldown: 4.0,
+  warningDuration: 2.65,
+  hoverDistance: 1.25,
+  strikeDuration: 0.38,
+  strikeRadius: 0.8,
+  cooldown: 4,
+  fieldNote:
+    'Social wasps have been seen taking Orange-tip caterpillars from garlic mustard. They search from plant to plant and learn to check nibbled leaves.',
+  caughtNote:
+    'Wasps hunt caterpillars to feed the grubs in their nest. Next time, listen for the hum, get beneath a fern or fallen oak leaf and hold Hide.',
 };
 
 export const ORANGE_TIP_SPECIES: SpeciesConfig = {
@@ -149,11 +168,11 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
   maxVitality: 3,
   hostPlants: [CUCKOOFLOWER, GARLIC_MUSTARD],
   distractorPlants: [MEADOW_BUTTERCUP],
-  predator: EUROPEAN_ROBIN,
+  predator: COMMON_WASP,
   instarNotes: [
     '1st Instar — freshly hatched! Find Cuckooflower or Garlic Mustard to feed.',
     '2nd Instar — moulted and growing. Your blue-green skin blends in with seedpods.',
-    '3rd Instar — keep an eye on the grass for a patrolling Robin’s shadow.',
+    '3rd Instar — a wasp searches the flowers one by one. Listen for its hum.',
     '4th Instar — nearly full size! Duck under ferns or fallen oak leaves to hide.',
     '5th Instar — final moult! Finish feeding, then climb the sturdy pupation stem.',
   ],

@@ -9,7 +9,6 @@ import {
 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createNatureAudio } from './audio';
-import { createBirdVisual } from './bird';
 import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
@@ -20,6 +19,7 @@ import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
 import { placeStemMarker } from './stemMarker';
+import { createWaspVisual, humLevel } from './wasp';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
 function readLayoutSeed(): number {
@@ -59,7 +59,11 @@ async function boot() {
   const world = createWorld(sim.layout, textures ?? loadWorldTextures());
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
-  const bird = createBirdVisual(world.scene, assets);
+  const wasp = createWaspVisual(
+    world.scene,
+    assets,
+    sim.species.predator.modelKey,
+  );
   const follow = createFollowCamera();
   const input = createInput(canvas, () => follow.toggleOverhead());
   const audio = createNatureAudio();
@@ -88,6 +92,7 @@ async function boot() {
 
   const hud = createHud({
     quality: level,
+    predator: sim.species.predator,
     onQualityChange(next) {
       level = next;
       applyQuality();
@@ -135,6 +140,7 @@ async function boot() {
     },
     onGuideToggle(open) {
       guideOpen = open;
+      syncHum();
       syncInputOverlayState();
       if (!open) {
         last = performance.now();
@@ -192,12 +198,17 @@ async function boot() {
           audio.playInstarUp();
           hud.showToast(event.note, 'good');
           break;
-        case 'bird_spotting':
-          audio.playBirdWarning();
+        case 'predator_warning':
+          audio.playPredatorWarning();
           break;
-        case 'bird_dodged':
-          audio.playBirdDodged();
-          hud.showToast('The Robin flew past — well hidden!', 'good');
+        case 'predator_dodged':
+          audio.playPredatorDodged();
+          hud.showToast(
+            sim.caterpillar.isHidden
+              ? 'The wasp moved on — well hidden!'
+              : 'The wasp missed — keep moving!',
+            'good',
+          );
           break;
         case 'player_hit':
           audio.playHit();
@@ -230,10 +241,21 @@ async function boot() {
         case 'collision':
         case 'game_over':
         case 'plant_finished':
-        case 'bird_swoop':
+        case 'predator_strike':
           break;
       }
     }
+  }
+
+  function syncHum() {
+    const inPlay = sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
+    const level = inPlay && !guideOpen ? humLevel(sim.predator, sim.caterpillar) : 0;
+    // Which side of the screen it is on, so the ear and the eye agree.
+    const right = follow.camera.matrixWorld.elements;
+    const dx = sim.predator.x - sim.caterpillar.x;
+    const dz = sim.predator.z - sim.caterpillar.z;
+    const side = (dx * right[0] + dz * right[2]) / Math.max(1.5, Math.hypot(dx, dz));
+    audio.setHum(level, side * 0.8);
   }
 
   let drawn = false;
@@ -291,8 +313,10 @@ async function boot() {
         sim.caterpillar.munchProgress,
         caterpillar.mouth,
         caterpillar.position,
+        sim.predator,
       );
-      bird.update(sim.bird, elapsed);
+      wasp.update(sim.predator, elapsed);
+      syncHum();
       input.takeSwing(swing);
       follow.swing(swing.turn, swing.tilt);
       follow.update(

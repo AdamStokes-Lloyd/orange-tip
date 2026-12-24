@@ -52,6 +52,8 @@ export interface FloraVisuals {
     munchProgress: number,
     mouth?: Vector3,
     player?: Vector3,
+    /** Something flying close enough to disturb the plants. */
+    stirrer?: Readonly<{ x: number; z: number }>,
   ): void;
   getActiveBiteTarget(
     plants: readonly PlantInstance[],
@@ -356,19 +358,27 @@ export function createFloraVisuals(
       munchProgress,
       mouth,
       player,
+      stirrer,
     ) {
       for (let i = 0; i < plantEntries.length; i++) {
         const entry = plantEntries[i];
         const state = plants[i];
         if (!state) continue;
         syncBites(entry, state);
+        // The draught from the wasp's wings shivers the plant it is searching.
+        const stir = stirrer
+          ? Math.max(0, 1 - Math.hypot(stirrer.x - state.x, stirrer.z - state.z) / 1.7)
+          : 0;
+        entry.root.rotation.x = Math.sin(time * 27 + entry.swayPhase) * 0.02 * stir;
 
         const isBeingMunched = munchTargetId === entry.id;
         const tug = isBeingMunched
           ? Math.sin(munchProgress * Math.PI) * 0.044
           : 0;
         entry.root.rotation.z =
-          Math.sin(time * 1.5 + entry.swayPhase) * 0.026 + tug;
+          Math.sin(time * 1.5 + entry.swayPhase) * 0.026 +
+          Math.sin(time * 23 + entry.swayPhase) * 0.024 * stir +
+          tug;
 
         for (let p = 0; p < entry.edibleParts.length; p++) {
           const stem = entry.edibleParts[p];

@@ -227,9 +227,9 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
 
     // Wait for spotting, then blindly walk straight forward without using shelters.
     let spotted = false;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 200; i++) {
       const ev = sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
-      if (ev.some((e) => e.type === 'bird_spotting')) {
+      if (ev.some((e) => e.type === 'predator_warning')) {
         spotted = true;
         break;
       }
@@ -268,21 +268,21 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     expect(arrival.arrived).toBe(true);
     expect(sim.caterpillar.inShelter).toBe(true);
 
-    // Wait exposed until Robin spots us, then hold Hide to break sight cleanly.
+    // Wait exposed until the wasp notices us, then hold Hide to break sight cleanly.
     let spotted = false;
     for (let i = 0; i < 160; i++) {
       const ev = sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
-      if (ev.some((e) => e.type === 'bird_spotting')) {
+      if (ev.some((e) => e.type === 'predator_warning')) {
         spotted = true;
         break;
       }
     }
     expect(spotted).toBe(true);
 
-    // Zero-dt step during telegraph must keep yaw finite and unchanged.
-    const yawBefore = sim.bird.yaw;
+    // Zero-dt step during the warning must keep yaw finite and unchanged.
+    const yawBefore = sim.predator.yaw;
     sim.step(0, { wishX: 0, wishZ: 0, hideHeld: false });
-    expect(sim.bird.yaw).toBe(yawBefore);
+    expect(sim.predator.yaw).toBe(yawBefore);
 
     const dodgeEvents = stepMany(sim, 30, 0.05, () => ({
       wishX: 0,
@@ -290,36 +290,8 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
       hideHeld: true,
     }));
     expect(sim.caterpillar.isHidden).toBe(true);
-    expect(dodgeEvents.some((e) => e.type === 'bird_dodged')).toBe(true);
+    expect(dodgeEvents.some((e) => e.type === 'predator_dodged')).toBe(true);
     expect(sim.caterpillar.vitality).toBe(fastSpecies.maxVitality);
-  });
-
-  it('precesses Robin patrol across all quadrants with no permanent outer-rim blind zone', () => {
-    const calmSim = createGameSimulation(
-      {
-        ...ORANGE_TIP_SPECIES,
-        predator: { ...ORANGE_TIP_SPECIES.predator, spotRadius: 0 },
-      },
-      WOODLAND_EDGE_HABITAT,
-      77,
-    );
-    calmSim.start();
-
-    let maxReachX = 0;
-    let maxReachZ = 0;
-    const quadrants = new Set<string>();
-    for (let i = 0; i < 1600; i++) {
-      calmSim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
-      const { x, z } = calmSim.bird;
-      maxReachX = Math.max(maxReachX, Math.abs(x));
-      maxReachZ = Math.max(maxReachZ, Math.abs(z));
-      if (Math.hypot(x, z) > 9) {
-        quadrants.add(`${x >= 0 ? '+' : '-'}${z >= 0 ? '+' : '-'}`);
-      }
-    }
-    expect(maxReachX).toBeGreaterThan(11.5);
-    expect(maxReachZ).toBeGreaterThan(11.5);
-    expect(quadrants.size).toBe(4);
   });
 
   it('allows holding S (reverse) with FollowCamera without spinning in place', () => {
@@ -395,7 +367,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
         let wishZ = 0;
         let hideHeld = false;
 
-        if (sim.bird.state === 'telegraph' || sim.bird.state === 'swoop') {
+        if (sim.predator.state === 'warning' || sim.predator.state === 'strike') {
           if (!fleeingToShelter) {
             reactionTimer += dt;
             if (reactionTimer >= 0.45) {
@@ -451,8 +423,8 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
         }
 
         const events = sim.step(dt, { wishX, wishZ, hideHeld });
-        if (events.some((e) => e.type === 'bird_spotting')) totalSpottings++;
-        if (events.some((e) => e.type === 'bird_dodged')) totalDodges++;
+        if (events.some((e) => e.type === 'predator_warning')) totalSpottings++;
+        if (events.some((e) => e.type === 'predator_dodged')) totalDodges++;
       }
 
       expect(sim.phase).toBe('complete');
@@ -460,7 +432,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     }
 
     expect(totalWins).toBe(10);
-    // Across 10 realistic runs, the Robin must actively engage the player (no dead runs).
+    // Across 10 realistic runs, the wasp must actively engage the player (no dead runs).
     expect(totalSpottings).toBeGreaterThanOrEqual(8);
     expect(totalDodges).toBeGreaterThanOrEqual(8);
   });
@@ -479,7 +451,7 @@ describe('recovery blink after a hit', () => {
   });
 
   it('ends when pupation starts, even straight after a hit', () => {
-    // One bite to full size beside a watchful Robin: wait for a hit, then go.
+    // One bite to full size beside a watchful wasp: wait for a hit, then go.
     const [host] = ORANGE_TIP_SPECIES.hostPlants;
     const species = {
       ...ORANGE_TIP_SPECIES,
