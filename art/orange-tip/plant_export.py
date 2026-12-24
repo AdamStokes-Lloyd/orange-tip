@@ -18,7 +18,7 @@ def export(name, objects, *, vertex_color='MATERIAL'):
     bpy.ops.export_scene.gltf(filepath=str(path), use_selection=True, export_extras=True,
         export_tangents=False, export_animations=False, export_yup=True,
         export_vertex_color=vertex_color, export_image_format='AUTO')
-    print(name, path.stat().st_size, 'bytes', sum(len(o.data.polygons)*2 for o in objects), 'triangles')
+    print(name, path.stat().st_size, 'bytes', sum(len(o.data.loop_triangles) for o in objects), 'triangles')
 
 
 def painted(name, geo, coords, pigment, rough):
