@@ -1,8 +1,10 @@
 // Keyboard (WASD / Arrows + Space/Shift to Hide) and floating left-half phone
 // thumbstick, combined with the mobile Hide button state. Dragging the right
 // side of the screen swings the camera, and C switches the view from above.
+// In flight, Q and E are the left and right wings.
 
 import { type Camera, Vector3 } from 'three';
+import type { WingSide } from './game/gusts';
 
 export interface PlayerInputReading {
   /** Right on the screen is positive. Range -1 to 1. */
@@ -16,6 +18,9 @@ export interface PlayerInputReading {
 export interface InputController {
   read(): PlayerInputReading;
   setExternalHide(held: boolean): void;
+  pressWing(side: WingSide): void;
+  /** Hands over a wing pressed since the last call. */
+  takeWing(): WingSide | null;
   /** Disables canvas/keyboard interception while an overlay (title, guide, journal) is open. */
   setOverlayActive(active: boolean): void;
   clearActiveInputs(): void;
@@ -54,6 +59,7 @@ export function createInput(
   let turn = 0;
   let tilt = 0;
   let externalHide = false;
+  let wing: WingSide | null = null;
   let overlayActive = true;
 
   const reading: PlayerInputReading = { x: 0, y: 0, hideHeld: false };
@@ -85,6 +91,12 @@ export function createInput(
   function onKeyDown(event: KeyboardEvent) {
     if (event.code === 'KeyC' && !overlayActive && !event.repeat) {
       if (!event.ctrlKey && !event.metaKey && !event.altKey) onToggleView();
+      return;
+    }
+    if (!overlayActive && !event.repeat && (event.code === 'KeyQ' || event.code === 'KeyE')) {
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        wing = event.code === 'KeyQ' ? 'left' : 'right';
+      }
       return;
     }
     if (overlayActive || !isControlKey(event.code)) return;
@@ -178,6 +190,7 @@ export function createInput(
     keys.clear();
     activePointer = null;
     externalHide = false;
+    wing = null;
     stopSwing();
     hideStick();
   }
@@ -250,6 +263,14 @@ export function createInput(
     read,
     setExternalHide(held) {
       externalHide = held;
+    },
+    pressWing(side) {
+      wing = side;
+    },
+    takeWing() {
+      const pressed = wing;
+      wing = null;
+      return pressed;
     },
     setOverlayActive(active) {
       overlayActive = active;

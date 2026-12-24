@@ -4,6 +4,8 @@
 import type { Quality } from './quality';
 import type { PredatorSpecies } from './data/species';
 import type { StemMarker } from './stemMarker';
+import type { FlightSimulation } from './game/flight';
+import type { WingSide } from './game/gusts';
 import type { GameSimulation } from './game/simulation';
 
 export interface HudCallbacks {
@@ -12,6 +14,8 @@ export interface HudCallbacks {
   onQualityChange(level: Quality): void;
   onStart(): void;
   onRestart(): void;
+  onStartFlight(): void;
+  onWing(side: WingSide): void;
   onToggleMute(): boolean;
   onHideHoldChange(held: boolean): void;
   onToggleView(): void;
@@ -20,6 +24,8 @@ export interface HudCallbacks {
 
 export interface HudController {
   sync(sim: GameSimulation): void;
+  /** Takes the place of sync while the butterfly is flying. */
+  syncFlight(flight: FlightSimulation): void;
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
@@ -65,6 +71,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
       <span id="hide-btn-sub" class="hide-btn-sub">Hold to freeze</span>
     </button>
 
+    <div id="wing-btns" class="wing-btns hidden">
+      ${wingButton('left')}
+      ${wingButton('right')}
+    </div>
+
     <section id="title-overlay" class="overlay">
       <div class="journal-card" data-scrollable="true">
         <p class="eyebrow">UK Butterfly Life Cycle · Woodland Edge</p>
@@ -74,14 +85,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
           Crawl through a sunlit spring clearing. Eat <strong>Cuckooflower</strong> (pale lilac)
           and <strong>Garlic Mustard</strong> (white clusters) to grow through five instars,
           duck under ferns or fallen oak leaves when a hunting <strong>${predator.shortName}</strong> hums
-          close, and climb the sturdy stem to pupate.
+          close, and climb the sturdy stem to pupate. Then take wing as a butterfly and lay your eggs.
         </p>
         <div class="controls-hint">
           <span><strong>Phone:</strong> Left thumb to crawl · Right button to hide</span>
           <span><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
           <span><strong>Camera:</strong> View button (C) · Drag the right side to swing</span>
+          <span><strong>Flying:</strong> Tap a wing (Q / E) as the wind reaches it · Let go to land</span>
         </div>
-        <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
+        <div class="title-btns">
+          <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
+          <button id="skip-btn" class="secondary-btn" type="button">Try the Butterfly Flight</button>
+        </div>
       </div>
     </section>
 
@@ -138,6 +153,27 @@ export function createHud(callbacks: HudCallbacks): HudController {
               ${predator.fieldNote} Holding <strong>Hide</strong> beside a host plant’s pods makes you harder to notice, but only cover will shake it off.
             </div>
           </li>
+          <li>
+            <span class="swatch swatch-male"></span>
+            <div>
+              <strong>Orange-tip, male</strong> <em>(Anthocharis cardamines)</em><br />
+              White wings with bright orange tips. Males flutter along the woodland edge looking for females.
+            </div>
+          </li>
+          <li>
+            <span class="swatch swatch-female"></span>
+            <div>
+              <strong>Orange-tip, female</strong><br />
+              No orange at all: her wing tips are grey-black. Both sexes are mottled mossy green underneath, which hides them at rest.
+            </div>
+          </li>
+          <li>
+            <span class="swatch swatch-egg"></span>
+            <div>
+              <strong>Eggs</strong><br />
+              One to a flower head. They are laid pale and turn orange within days, so an orange egg means the plant is taken.
+            </div>
+          </li>
         </ul>
       </div>
     </section>
@@ -148,7 +184,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <h2 id="end-title">Chrysalis Formed</h2>
         <p id="end-fact" class="card-body"></p>
         <dl id="end-stats" class="stats-grid"></dl>
-        <button id="restart-btn" class="primary-btn" type="button">Crawl Again</button>
+        <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
+        <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
       </div>
     </section>
   `;
@@ -174,6 +211,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const muteBtn = root.querySelector<HTMLButtonElement>('#mute-btn')!;
   const startBtn = root.querySelector<HTMLButtonElement>('#start-btn')!;
   const restartBtn = root.querySelector<HTMLButtonElement>('#restart-btn')!;
+  const nextBtn = root.querySelector<HTMLButtonElement>('#next-btn')!;
+  const skipBtn = root.querySelector<HTMLButtonElement>('#skip-btn')!;
+  const wingBtns = root.querySelector<HTMLElement>('#wing-btns')!;
+  const wings = {
+    left: root.querySelector<HTMLButtonElement>('#wing-left')!,
+    right: root.querySelector<HTMLButtonElement>('#wing-right')!,
+  };
   const titleOverlay = root.querySelector<HTMLElement>('#title-overlay')!;
   const guideOverlay = root.querySelector<HTMLElement>('#guide-overlay')!;
   const endOverlay = root.querySelector<HTMLElement>('#end-overlay')!;
@@ -187,6 +231,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
   let guideOpen = false;
   let lastPhase = '';
   let overhead = false;
+  let flying = false;
+  /** After a finished flight the first button starts the caterpillar again. */
+  let nextGoesToCrawl = false;
   let lastVitality = -1;
   let lastMaxVitality = -1;
 
@@ -196,6 +243,28 @@ export function createHud(callbacks: HudCallbacks): HudController {
     setGuideOpen(false);
     endOverlay.classList.add('hidden');
     callbacks.onRestart();
+  };
+  const onFlightClick = () => {
+    setGuideOpen(false);
+    endOverlay.classList.add('hidden');
+    callbacks.onStartFlight();
+  };
+  const onNextClick = () => {
+    if (nextGoesToCrawl) onRestartClick();
+    else onFlightClick();
+  };
+  const onOtherClick = () => {
+    if (nextGoesToCrawl) onFlightClick();
+    else onRestartClick();
+  };
+  const onWingDown = (event: PointerEvent) => {
+    const side = event.currentTarget === wings.left ? 'left' : 'right';
+    callbacks.onWing(side);
+    // Restart the press animation even when it is tapped twice quickly.
+    wings[side].classList.remove('pressed');
+    void wings[side].offsetWidth;
+    wings[side].classList.add('pressed');
+    event.preventDefault();
   };
   const setGuideOpen = (open: boolean) => {
     if (guideOpen === open) return;
@@ -242,7 +311,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
   };
 
   startBtn.addEventListener('click', onStartClick);
-  restartBtn.addEventListener('click', onRestartClick);
+  restartBtn.addEventListener('click', onOtherClick);
+  nextBtn.addEventListener('click', onNextClick);
+  skipBtn.addEventListener('click', onFlightClick);
+  wings.left.addEventListener('pointerdown', onWingDown);
+  wings.right.addEventListener('pointerdown', onWingDown);
   guideBtn.addEventListener('click', onGuideOpen);
   closeGuideBtn.addEventListener('click', onGuideClose);
   muteBtn.addEventListener('click', onMuteClick);
@@ -262,7 +335,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
     toastTimer = window.setTimeout(() => {
       toastEl.classList.add('hidden');
       toastTimer = null;
-    }, 3400);
+      // Long notes need longer to read.
+    }, Math.max(3400, message.length * 55));
   }
 
   function renderVitality(current: number, max: number) {
@@ -279,6 +353,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   }
 
   function showEndCard(sim: GameSimulation, won: boolean) {
+    nextGoesToCrawl = false;
     endEyebrow.textContent = won
       ? 'Field Journal · Pupation Complete'
       : 'Field Journal · Close Call';
@@ -286,19 +361,62 @@ export function createHud(callbacks: HudCallbacks): HudController {
     endFact.textContent = won
       ? sim.species.pupationFact
       : predator.caughtNote;
-    restartBtn.textContent = won ? 'Play Again' : 'Try Again';
+    showEndButtons(won ? 'Fly as a Butterfly' : null, won ? 'Crawl Again' : 'Try Again');
+    showEndStats([
+      ['Instar reached', `L${sim.caterpillar.instar} / 5`],
+      ['Host bites eaten', sim.stats.hostBitesTaken],
+      ['Strikes dodged', sim.stats.strikesDodged],
+      ['Time in clearing', clockLabel(sim.stats.elapsedSeconds)],
+    ]);
+  }
 
-    const mins = Math.floor(sim.stats.elapsedSeconds / 60);
-    const secs = Math.floor(sim.stats.elapsedSeconds % 60);
-    const timeLabel = `${mins}:${secs.toString().padStart(2, '0')}`;
+  /** The button that carries on goes first, and stands out. */
+  function showEndButtons(next: string | null, restart: string) {
+    nextBtn.classList.toggle('hidden', next === null);
+    if (next) nextBtn.textContent = next;
+    restartBtn.textContent = restart;
+    restartBtn.className = next === null ? 'primary-btn' : 'secondary-btn';
+  }
 
-    endStats.innerHTML = `
-      <div><dt>Instar reached</dt><dd>L${sim.caterpillar.instar} / 5</dd></div>
-      <div><dt>Host bites eaten</dt><dd>${sim.stats.hostBitesTaken}</dd></div>
-      <div><dt>Strikes dodged</dt><dd>${sim.stats.strikesDodged}</dd></div>
-      <div><dt>Time in clearing</dt><dd>${timeLabel}</dd></div>
-    `;
+  function showEndStats(stats: [string, string | number][]) {
+    endStats.innerHTML = stats
+      .map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`)
+      .join('');
     endOverlay.classList.remove('hidden');
+  }
+
+  function showFlightEnd(flight: FlightSimulation) {
+    const { stats, adult } = flight;
+    const won = flight.phase === 'laid';
+    endEyebrow.textContent = won
+      ? 'Field Journal · Life Cycle Complete'
+      : 'Field Journal · Worn Out';
+    endTitle.textContent = won ? 'The Cycle Begins Again' : 'Too Tired to Fly On';
+    endFact.textContent = won ? adult.layingFact : adult.exhaustedNote;
+    nextGoesToCrawl = won;
+    showEndButtons(
+      won ? 'Begin Again as a Caterpillar' : 'Fly Again',
+      won ? 'Fly Again' : 'Start from the Caterpillar',
+    );
+    showEndStats([
+      ['Eggs laid', `${stats.eggsLaid} / ${adult.eggsToLay}`],
+      ['Currents caught', stats.currentsCaught],
+      ['Most in a row', stats.bestChain],
+      ['Time in the air', clockLabel(stats.elapsedSeconds)],
+    ]);
+  }
+
+  function setPill(text: string | null, tone: 'safe' | 'danger' | 'golden' = 'safe') {
+    statusPill.className = text === null ? 'status-pill hidden' : `status-pill ${tone}`;
+    if (text !== null) statusPill.textContent = text;
+  }
+
+  function setFlying(next: boolean) {
+    if (flying === next) return;
+    flying = next;
+    root.classList.toggle('in-flight', flying);
+    wingBtns.classList.toggle('hidden', !flying);
+    growthFill.classList.remove('low');
   }
 
   return {
@@ -319,6 +437,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     },
     sync(sim) {
       const { phase, caterpillar, predator: hunter } = sim;
+      setFlying(false);
       const inPlay = phase === 'playing' || phase === 'ready_to_pupate';
 
       titleOverlay.classList.toggle('hidden', phase !== 'title');
@@ -405,10 +524,88 @@ export function createHud(callbacks: HudCallbacks): HudController {
         statusPill.classList.add('hidden');
       }
     },
+    syncFlight(flight) {
+      const { phase, butterfly, gust, stats, adult } = flight;
+      const inPlay = phase === 'waiting' || phase === 'flying';
+      setFlying(true);
+      releaseHide();
+      titleOverlay.classList.add('hidden');
+      hideBtn.classList.add('hidden');
+      viewBtn.classList.add('hidden');
+      topBar.classList.toggle('hidden', !inPlay);
+      wingBtns.classList.toggle('hidden', !inPlay);
+      if (lastPhase !== `flight-${phase}`) {
+        lastPhase = `flight-${phase}`;
+        if (inPlay) endOverlay.classList.add('hidden');
+        else {
+          if (guideOpen) setGuideOpen(false);
+          toastEl.classList.add('hidden');
+          showFlightEnd(flight);
+        }
+      }
+      if (!inPlay) {
+        setPill(null);
+        return;
+      }
+
+      const energy = Math.round(butterfly.energy);
+      instarBadge.textContent = `Eggs ${stats.eggsLaid}/${adult.eggsToLay}`;
+      growthPct.textContent = `Energy ${energy}%`;
+      growthFill.style.width = `${energy}%`;
+      growthFill.classList.toggle('low', energy < 30);
+      goalLabel.textContent =
+        butterfly.mode === 'laying'
+          ? 'Laying an egg…'
+          : butterfly.drinking
+            ? 'Drinking nectar…'
+            : 'Find plants with no egg';
+
+      for (const side of ['left', 'right'] as const) {
+        const coming = gust.active && gust.side === side && butterfly.mode === 'flying';
+        wings[side].classList.toggle('coming', coming);
+        wings[side].classList.toggle('ripe', coming && gust.ripe);
+        wings[side].style.setProperty('--gap', coming ? `${1 - gust.approach}` : '1');
+      }
+
+      if (phase === 'waiting') {
+        setPill('Push the stick to fly', 'golden');
+      } else if (butterfly.weary !== null && butterfly.mode === 'flying') {
+        setPill(`Worn out! Land on a flower: ${Math.ceil(butterfly.weary)}`, 'danger');
+      } else if (butterfly.mode === 'laying') {
+        setPill('Laying a single egg…', 'golden');
+      } else if (butterfly.mode !== 'flying') {
+        setPill(butterfly.drinking ? 'Drinking nectar' : 'Push the stick to fly on');
+      } else if (energy < 30) {
+        setPill('Tired: let go above a host plant to drink', 'danger');
+      } else if (gust.active && stats.currentsCaught < 3) {
+        // Only until the idea is clear. After that the wing itself is enough.
+        setPill(
+          gust.ripe
+            ? `Now! Tap ${gust.side === 'left' ? 'Left' : 'Right'}`
+            : `Wind from the ${gust.side}: get ready`,
+          gust.ripe ? 'golden' : 'safe',
+        );
+      } else if (butterfly.glide > 0) {
+        setPill(
+          butterfly.chain > 1 ? `Riding the wind ×${butterfly.chain}` : 'Riding the wind',
+          'golden',
+        );
+      } else if (flight.inReach && stats.flowersVisited < 4) {
+        setPill('Let go of the stick to land', 'golden');
+      } else if (stats.flowersVisited < 1) {
+        setPill('Fly over a lilac or white flower');
+      } else {
+        setPill(null);
+      }
+    },
     dispose() {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       startBtn.removeEventListener('click', onStartClick);
-      restartBtn.removeEventListener('click', onRestartClick);
+      restartBtn.removeEventListener('click', onOtherClick);
+      nextBtn.removeEventListener('click', onNextClick);
+      skipBtn.removeEventListener('click', onFlightClick);
+      wings.left.removeEventListener('pointerdown', onWingDown);
+      wings.right.removeEventListener('pointerdown', onWingDown);
       guideBtn.removeEventListener('click', onGuideOpen);
       closeGuideBtn.removeEventListener('click', onGuideClose);
       muteBtn.removeEventListener('click', onMuteClick);
@@ -423,4 +620,21 @@ export function createHud(callbacks: HudCallbacks): HudController {
       root.remove();
     },
   };
+}
+
+function clockLabel(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
+}
+
+function wingButton(side: WingSide): string {
+  const name = side === 'left' ? 'Left' : 'Right';
+  const key = side === 'left' ? 'Q' : 'E';
+  return `
+      <button id="wing-${side}" class="wing-btn ${side}" type="button" aria-label="${name} wing" title="${name} wing (${key})">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M8 58 C22 30 52 8 86 8 C100 10 94 40 82 56 C92 66 88 88 66 92 C40 96 16 84 8 58Z" />
+        </svg>
+        <span>${name}</span>
+      </button>`;
 }

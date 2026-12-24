@@ -13,12 +13,14 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 - **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
 - **Escape a hunting wasp:** it searches the flowers one by one and is drawn to nibbled plants. Listen for its hum. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it leaves. Holding Hide beside a host plant's pods makes you harder to notice.
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
+- **Fly:** next spring you emerge as the female butterfly. Catch side winds with one well-timed press of a wing, drink nectar, and lay three eggs, each on a host plant where no other female has laid.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
 - **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
+- **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer).
 - **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.
 
 ## Run locally & try on your phone
@@ -51,6 +53,8 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `src/game/worldLayout.ts` — seeded woodland-edge glade generator.
 - `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, pupation) with unit tests in `src/game/simulation.test.ts`.
 - `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.
+- `src/game/flight.ts`, `src/game/gusts.ts`, `src/game/males.ts` — the rules of the butterfly flight, tested in `src/game/flight.test.ts`.
+- `src/flightStage.ts`, `src/butterfly.ts`, `src/wind.ts`, `src/chaseCamera.ts` — how the flight is drawn.
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.
 - `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/wasp.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.
 - `src/input.ts`, `src/hud.ts`, `src/audio.ts`, `src/main.ts` — mobile thumbstick/keyboard controls, Field Guide HUD, procedural Web Audio nature soundscape, and main loop.

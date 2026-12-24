@@ -36,6 +36,20 @@ Decisions to keep:
 
 See `src/followCamera.ts` and `src/stemMarker.ts`.
 
+## The butterfly flight
+
+Adam's idea, first playable version built December 2026. It is the second half of the level: the same clearing, a year on, flown by the egg-laying female.
+
+- **One press, not drumming.** Adam wanted a mechanic that recreates fluttering without repeated tapping. Side winds drift across her path. One press of the matching wing, as the wind arrives, catches it. She is carried faster and higher, saves energy, and a run of catches climbs a small scale. A missed wind only nudges her. Pressing at nothing costs a little energy.
+- **Left is always left.** The camera always comes round behind her, so her left wing stays on the left of the screen.
+- **Let go to land.** Releasing the stick above a flower lands her. A pale ring marks the flower she can reach. Easing off the stick also spills the wind, or a fast glide would circle the flower for ever.
+- **The search.** Every host plant but three already carries another female's orange egg, which can be seen from the air. She lays one egg on each free plant. After 45 seconds or five plants without success, a gold arrow points to the nearest free one.
+- **Why three eggs.** The first plan was one ideal plant. Simulated players found it in about 17 seconds. Laying one egg on each of several flower heads is also what real females do.
+- **Energy.** It drains in flight, and nectar from the host plants refills it. At zero she has ten seconds to reach a flower. Buttercup gives none: no source was found for Orange-tips feeding on it.
+- **Males are company.** Three patrol the edge and turn aside to look at her. They never affect the outcome. The first to come close brings up a field note on how the sexes differ.
+
+The rules are in `src/game/flight.ts`, `gusts.ts` and `males.ts`. The numbers to tune are in `adult` in `src/data/species.ts`. Simulated players take about 30 seconds knowing roughly where to look, and about a minute landing on every plant. It has no predator and no weather yet.
+
 ## Later levels: other UK species and places
 
 Version 1 is the Orange-tip at a woodland edge. The data is already split so a new level can be another species in another habitat, without rewriting the rules.
@@ -83,7 +97,7 @@ Whichever way it goes, Version 1 should remain a fair, readable first clearing. 
 
 ## Keep the brain separate from the body
 
-`src/game/simulation.ts` is the brain. It holds movement, eating, growth, shelter, and pupation. The predator has its own file beside it, `src/game/wasp.ts`: it reports what happened, and the simulation decides what that costs. Neither may import Three.js or touch the page.
+`src/game/simulation.ts` is the brain. It holds movement, eating, growth, shelter, and pupation. The flight has its own brain in `src/game/flight.ts`. The predator has its own file beside it, `src/game/wasp.ts`: it reports what happened, and the simulation decides what that costs. Neither may import Three.js or touch the page.
 
 The body is the rendering: `src/caterpillar.ts`, `src/flora.ts`, `src/wasp.ts`, `src/world.ts`, and the HUD. They read the simulation and draw it. They do not decide whether a bite landed or whether the wasp hit.
 
@@ -119,7 +133,9 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 Things to look at again as the clearing and the art grow. None of these are bugs to fix before the next art pass.
 
-- **The wasp needs its real model and a listen.** Adam will model it in the next Astra run, to [the brief](blender-asset-guide.md#the-wasp). The hum is generated in code and has not been judged by ear on a phone.
+- **The wasp needs its real model.** Adam will model it in the next Astra run, to [the brief](blender-asset-guide.md#the-wasp). He found the hum loud enough but slightly unpleasant up close, so it is now softer near the ear. That change has not been judged by ear yet.
+- **The flight needs a first play on a phone.** Check the timing of the wing press, whether landing is easy, and how long it lasts.
+- **Length of the level.** Adam's estimate is 2 to 5 minutes for both halves together. The caterpillar half takes about a minute. Judge the difficulty of the two halves together.
 - **Spring or early summer.** Wasp workers appear in late May or June, near the end of the Orange-tip larva's season. The clearing still calls itself spring.
 - **Pupation deserves a better sequence.** Adam's playtest, December 2026: the climb and change into a chrysalis should become a more beautiful animated scene. Plan it with the chrysalis model, which is still a placeholder. Keep the trunk-first climb and the clean hand-over described above.
 - **Finding the stem.** In the same playtest, on a phone, the stem was found in about 1 of the 4 runs that reached the final instar. The view from above and its marker are the answer to that. In his first run with it, Adam found the stem.

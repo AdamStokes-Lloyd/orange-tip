@@ -1,0 +1,234 @@
+// Puts the flight on screen: owns its rules, butterflies, wind, eggs and camera,
+// so main.ts only has to start it, step it and take it down.
+
+import {
+  CanvasTexture,
+  CircleGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  type PerspectiveCamera,
+  RingGeometry,
+  type Scene,
+  SphereGeometry,
+} from 'three';
+import type { AssetManager } from './assets/assetManager';
+import { createButterflyVisual, type ButterflyPose } from './butterfly';
+import { createChaseCamera } from './chaseCamera';
+import type { HabitatConfig, SpeciesConfig } from './data/species';
+import {
+  createFlightSimulation,
+  type FlightEvent,
+  type FlightInput,
+  type FlightSimulation,
+} from './game/flight';
+import { createWindVisual } from './wind';
+
+export interface FlightStage {
+  readonly sim: FlightSimulation;
+  update(dt: number, time: number, input: FlightInput): FlightEvent[];
+  dispose(): void;
+}
+
+export function createFlightStage(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  assets: AssetManager,
+  species: SpeciesConfig,
+  habitat: HabitatConfig,
+  seed: number,
+): FlightStage {
+  const sim = createFlightSimulation(species, habitat, seed);
+  const chase = createChaseCamera(camera);
+  const wind = createWindVisual(scene);
+  const female = createButterflyVisual(scene, assets, species.adult.femaleModelKey, 'female');
+  const males = sim.males.map((_, i) =>
+    createButterflyVisual(scene, assets, species.adult.maleModelKey, 'male', 1.7 * (i + 1)),
+  );
+  const eggs = createEggs(scene, sim);
+  const perchRing = createPerchRing(scene);
+  const shade = createShade(scene, 1 + males.length);
+
+  const pose: ButterflyPose = {
+    x: 0, y: 0, z: 0, yaw: 0, turnRate: 0, bank: 0, soar: 0, rest: 0,
+  };
+  const malePose: ButterflyPose = { ...pose };
+
+  function draw(dt: number, time: number) {
+    const { butterfly } = sim;
+    const resting =
+      sim.phase === 'waiting' ||
+      sim.phase === 'laid' ||
+      butterfly.mode === 'perched' ||
+      butterfly.mode === 'laying';
+    Object.assign(pose, {
+      x: butterfly.x,
+      y: butterfly.y,
+      z: butterfly.z,
+      yaw: butterfly.yaw,
+      turnRate: butterfly.turnRate,
+      bank: butterfly.glideBank * Math.min(1, butterfly.glide) + butterfly.wobble * 0.6,
+      soar: butterfly.glide > 0 ? 1 : 0,
+      rest: resting ? 1 : 0,
+    });
+    female.update(dt, time, pose);
+    shade.place(0, butterfly.x, butterfly.y, butterfly.z);
+    sim.males.forEach((male, i) => {
+      Object.assign(malePose, male, { bank: 0, soar: 0, rest: 0 });
+      males[i].update(dt, time, malePose);
+      // Never let one fill the screen by passing just in front of the lens.
+      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > 2;
+      shade.place(i + 1, male.x, male.y, male.z);
+    });
+    eggs.update(time);
+    perchRing.update(time, sim.inReach);
+    wind.update(
+      dt,
+      sim.gust,
+      butterfly.y,
+      butterfly,
+      Math.min(1, butterfly.glide),
+      butterfly.mode === 'flying',
+    );
+  }
+
+  draw(0, 0);
+  chase.snap(sim.butterfly);
+
+  return {
+    sim,
+    update(dt, time, input) {
+      const events = sim.step(dt, input);
+      for (const event of events) {
+        if (event.type === 'caught') female.beat(event.side === 'left' ? -1 : 1);
+        if (event.type === 'flutter' && input.press) {
+          female.beat(input.press === 'left' ? -1 : 1);
+        }
+      }
+      draw(dt, time);
+      chase.update(dt, sim.phase, sim.butterfly);
+      return events;
+    },
+    dispose() {
+      female.dispose();
+      for (const male of males) male.dispose();
+      wind.dispose();
+      eggs.dispose();
+      perchRing.dispose();
+      shade.dispose();
+    },
+  };
+}
+
+/** Eggs are far larger than life, so they can be spotted from the air on a phone. */
+function createEggs(scene: Scene, sim: FlightSimulation) {
+  const root = new Group();
+  const geo = new SphereGeometry(1, 10, 8);
+  const ripe = new MeshLambertMaterial({
+    color: 0xff7a12,
+    emissive: 0xff5a00,
+    emissiveIntensity: 0.55,
+  });
+  // Newly laid eggs are pale. They only turn orange after a day or two.
+  const fresh = new MeshLambertMaterial({
+    color: 0xf3f0cf,
+    emissive: 0xd8d690,
+    emissiveIntensity: 0.45,
+  });
+  const eggs = sim.flowers.map((flower) => {
+    const egg = new Mesh(geo, ripe);
+    egg.scale.set(0.085, 0.13, 0.085);
+    egg.position.set(flower.x + 0.2, flower.top, flower.z + 0.2);
+    root.add(egg);
+    return egg;
+  });
+  scene.add(root);
+  return {
+    update(time: number) {
+      sim.flowers.forEach((flower, i) => {
+        eggs[i].visible = flower.egg !== null;
+        eggs[i].material = flower.egg === 'own' ? fresh : ripe;
+        const swell = flower.egg === 'own' ? 1.15 + 0.12 * Math.sin(time * 3) : 1;
+        eggs[i].scale.set(0.085 * swell, 0.13 * swell, 0.085 * swell);
+      });
+    },
+    dispose() {
+      scene.remove(root);
+      geo.dispose();
+      ripe.dispose();
+      fresh.dispose();
+    },
+  };
+}
+
+/** Circles the flower she will land on when the stick is let go. */
+function createPerchRing(scene: Scene) {
+  const geo = new RingGeometry(0.62, 0.7, 36);
+  const mat = new MeshBasicMaterial({
+    color: 0xfff0b0,
+    transparent: true,
+    opacity: 0.9,
+    side: DoubleSide,
+    depthWrite: false,
+    fog: false,
+  });
+  const ring = new Mesh(geo, mat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  return {
+    update(time: number, flower: Readonly<{ x: number; z: number; top: number }> | null) {
+      ring.visible = flower !== null;
+      if (!flower) return;
+      ring.position.set(flower.x, flower.top + 0.04, flower.z);
+      ring.scale.setScalar(1 + 0.06 * Math.sin(time * 7));
+    },
+    dispose() {
+      scene.remove(ring);
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}
+
+/** Soft spots on the ground, which are what show how high each one is flying. */
+function createShade(scene: Scene, count: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not paint the shade');
+  const grad = ctx.createRadialGradient(32, 32, 3, 32, 32, 31);
+  grad.addColorStop(0, 'rgba(20,26,14,0.6)');
+  grad.addColorStop(1, 'rgba(20,26,14,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const map = new CanvasTexture(canvas);
+  const geo = new CircleGeometry(0.75, 16);
+  const mat = new MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const spots = Array.from({ length: count }, () => {
+    const spot = new Mesh(geo, mat);
+    spot.rotation.x = -Math.PI / 2;
+    scene.add(spot);
+    return spot;
+  });
+  return {
+    place(i: number, x: number, y: number, z: number) {
+      spots[i].position.set(x, 0.007, z);
+      spots[i].scale.setScalar(0.75 + y * 0.12);
+    },
+    dispose() {
+      scene.remove(...spots);
+      geo.dispose();
+      mat.dispose();
+      map.dispose();
+    },
+  };
+}

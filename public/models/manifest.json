@@ -48,6 +48,18 @@
       "targetHeight": 0.6,
       "yOffset": -0.35,
       "rotationY": 0
+    },
+    "butterfly.orange_tip_female": {
+      "glb": null,
+      "targetHeight": 0.4,
+      "yOffset": -0.2,
+      "rotationY": 0
+    },
+    "butterfly.orange_tip_male": {
+      "glb": null,
+      "targetHeight": 0.4,
+      "yOffset": -0.2,
+      "rotationY": 0
     }
   }
 }

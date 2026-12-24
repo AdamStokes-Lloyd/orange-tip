@@ -13,7 +13,9 @@ import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { createFloraVisuals, type FloraVisuals } from './flora';
+import { createFlightStage, type FlightStage } from './flightStage';
 import { createFollowCamera } from './followCamera';
+import type { FlightEvent } from './game/flight';
 import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
@@ -65,7 +67,11 @@ async function boot() {
     sim.species.predator.modelKey,
   );
   const follow = createFollowCamera();
-  const input = createInput(canvas, () => follow.toggleOverhead());
+  /** The winged half of the game, while it is being played. */
+  let flight: FlightStage | null = null;
+  const input = createInput(canvas, () => {
+    if (!flight) follow.toggleOverhead();
+  });
   const audio = createNatureAudio();
 
   let level = readQuality();
@@ -85,9 +91,36 @@ async function boot() {
   let guideOpen = false;
 
   function syncInputOverlayState() {
-    const inPlay =
-      sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
+    const inPlay = flight
+      ? flight.sim.phase === 'waiting' || flight.sim.phase === 'flying'
+      : sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
     input.setOverlayActive(!inPlay || guideOpen);
+  }
+
+  function endFlight() {
+    flight?.dispose();
+    flight = null;
+    wasp.setVisible(true);
+  }
+
+  function startFlight() {
+    flight?.dispose();
+    flight = createFlightStage(
+      world.scene,
+      follow.camera,
+      assets,
+      sim.species,
+      sim.habitat,
+      // The same clearing she grew up in, a year on.
+      sim.layout.seed,
+    );
+    flora.dispose();
+    flora = createFloraVisuals(world.scene, flight.sim.layout, assets);
+    caterpillar.update(0, elapsed, sim.caterpillar, 1);
+    wasp.setVisible(false);
+    audio.setHum(0, 0);
+    input.clearActiveInputs();
+    syncInputOverlayState();
   }
 
   const hud = createHud({
@@ -112,6 +145,7 @@ async function boot() {
     onRestart() {
       audio.unlock();
       guideOpen = false;
+      endFlight();
       input.clearActiveInputs();
       sim.reset(readLayoutSeed());
       world.rebuildEnvironment(sim.layout);
@@ -126,6 +160,15 @@ async function boot() {
       follow.snap(caterpillar, sim.layout.gladeRadius);
       syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
+    },
+    onStartFlight() {
+      audio.unlock();
+      guideOpen = false;
+      startFlight();
+      hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
+    },
+    onWing(side) {
+      input.pressWing(side);
     },
     onToggleMute() {
       const nextMuted = !audio.isMuted();
@@ -247,7 +290,59 @@ async function boot() {
     }
   }
 
+  function handleFlightEvents(events: FlightEvent[]) {
+    for (const event of events) {
+      switch (event.type) {
+        case 'gust_near':
+          audio.playGustNear(event.side === 'left' ? -1 : 1);
+          break;
+        case 'caught':
+          audio.playCatch(event.chain, event.clean);
+          break;
+        case 'flutter':
+          audio.playFlutter();
+          break;
+        case 'landed':
+          audio.playSip();
+          break;
+        case 'taken':
+          audio.playWrongPlant();
+          hud.showToast(event.note, 'info');
+          break;
+        case 'wrong_plant':
+          audio.playWrongPlant();
+          hud.showToast(event.note, 'warn');
+          break;
+        case 'laying':
+          hud.showToast('No egg here. This one is yours!', 'good');
+          break;
+        case 'laid': {
+          audio.playEggLaid();
+          const left = flight!.sim.goals.length;
+          if (left > 0) {
+            hud.showToast(
+              `Egg laid! ${left} more, each on a flower head of its own.`,
+              'good',
+            );
+          }
+          break;
+        }
+        case 'male_near':
+          hud.showToast(event.note, 'info');
+          break;
+        case 'weary':
+          audio.playWeary();
+          break;
+        case 'exhausted':
+        case 'missed':
+        case 'took_off':
+          break;
+      }
+    }
+  }
+
   function syncHum() {
+    if (flight) return;
     const inPlay = sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
     const level = inPlay && !guideOpen ? humLevel(sim.predator, sim.caterpillar) : 0;
     // Which side of the screen it is on, so the ear and the eye agree.
@@ -256,6 +351,113 @@ async function boot() {
     const dz = sim.predator.z - sim.caterpillar.z;
     const side = (dx * right[0] + dz * right[2]) / Math.max(1.5, Math.hypot(dx, dz));
     audio.setHum(level, side * 0.8);
+  }
+
+  function tickCrawl(dt: number) {
+    const reading = input.read();
+    input.toWorldWish(follow.camera, worldWish);
+
+    const events = sim.step(dt, {
+      wishX: worldWish.wishX,
+      wishZ: worldWish.wishZ,
+      hideHeld: reading.hideHeld,
+    });
+    handleEvents(events);
+    syncInputOverlayState();
+
+    const biteTarget = flora.getActiveBiteTarget(
+      sim.plants,
+      sim.caterpillar.munchTargetId,
+      sim.caterpillar.x,
+      sim.caterpillar.z,
+    );
+    caterpillar.update(
+      dt,
+      elapsed,
+      sim.caterpillar,
+      sim.pupationProgress,
+      biteTarget,
+    );
+    flora.update(
+      elapsed,
+      sim.plants,
+      sim.phase === 'ready_to_pupate',
+      sim.pupationProgress,
+      sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
+      sim.caterpillar.munchProgress,
+      caterpillar.mouth,
+      caterpillar.position,
+      sim.predator,
+    );
+    wasp.update(sim.predator, elapsed);
+    syncHum();
+    input.takeSwing(swing);
+    follow.swing(swing.turn, swing.tilt);
+    follow.update(
+      dt,
+      elapsed,
+      sim.phase,
+      caterpillar,
+      sim.caterpillar.speed,
+      sim.caterpillar.isHiding,
+      sim.pupationStem,
+      sim.layout.gladeRadius,
+    );
+    const tilt = follow.getTilt();
+    caterpillar.setShowThrough(
+      Math.min(1, Math.max(0, tilt - 0.15) / 0.35),
+      sim.caterpillar.isHidden,
+    );
+    hud.setView(
+      follow.isOverhead(),
+      sim.phase === 'ready_to_pupate' && tilt > 0.5
+        ? placeStemMarker(
+            follow.camera,
+            sim.pupationStem,
+            canvas!.clientWidth,
+            canvas!.clientHeight,
+          )
+        : null,
+    );
+    hud.sync(sim);
+  }
+
+  function tickFlight(stage: FlightStage, dt: number) {
+    const reading = input.read();
+    // Swinging the view has no use in the air yet. Drop it, or it all arrives at once later.
+    input.takeSwing(swing);
+    const events = stage.update(dt, elapsed, {
+      steerX: reading.x,
+      steerY: reading.y,
+      press: input.takeWing(),
+    });
+    handleFlightEvents(events);
+    syncInputOverlayState();
+    const { sim: rules } = stage;
+    flora.update(
+      elapsed,
+      rules.layout.plants,
+      false,
+      // Her empty chrysalis is still on the stem.
+      1,
+      null,
+      0,
+      undefined,
+      undefined,
+      rules.gust.active ? rules.gust : undefined,
+    );
+    hud.setView(
+      false,
+      rules.hint
+        ? placeStemMarker(
+            follow.camera,
+            rules.hint,
+            canvas!.clientWidth,
+            canvas!.clientHeight,
+          )
+        : null,
+    );
+    hud.syncFlight(rules);
   }
 
   let drawn = false;
@@ -279,76 +481,17 @@ async function boot() {
 
     if (!guideOpen) {
       elapsed += dt;
-
-      const reading = input.read();
-      input.toWorldWish(follow.camera, worldWish);
-
-      const events = sim.step(dt, {
-        wishX: worldWish.wishX,
-        wishZ: worldWish.wishZ,
-        hideHeld: reading.hideHeld,
-      });
-      handleEvents(events);
-      syncInputOverlayState();
-
-      const biteTarget = flora.getActiveBiteTarget(
-        sim.plants,
-        sim.caterpillar.munchTargetId,
-        sim.caterpillar.x,
-        sim.caterpillar.z,
-      );
-      caterpillar.update(
-        dt,
-        elapsed,
-        sim.caterpillar,
-        sim.pupationProgress,
-        biteTarget,
-      );
-      flora.update(
-        elapsed,
-        sim.plants,
-        sim.phase === 'ready_to_pupate',
-        sim.pupationProgress,
-        sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
-        sim.caterpillar.munchProgress,
-        caterpillar.mouth,
-        caterpillar.position,
-        sim.predator,
-      );
-      wasp.update(sim.predator, elapsed);
-      syncHum();
-      input.takeSwing(swing);
-      follow.swing(swing.turn, swing.tilt);
-      follow.update(
-        dt,
-        elapsed,
-        sim.phase,
-        caterpillar,
-        sim.caterpillar.speed,
-        sim.caterpillar.isHiding,
-        sim.pupationStem,
-        sim.layout.gladeRadius,
-      );
-      const tilt = follow.getTilt();
-      caterpillar.setShowThrough(
-        Math.min(1, Math.max(0, tilt - 0.15) / 0.35),
-        sim.caterpillar.isHidden,
-      );
-      hud.setView(
-        follow.isOverhead(),
-        sim.phase === 'ready_to_pupate' && tilt > 0.5
-          ? placeStemMarker(
-              follow.camera,
-              sim.pupationStem,
-              canvas!.clientWidth,
-              canvas!.clientHeight,
-            )
-          : null,
-      );
-      hud.sync(sim);
+      if (flight) tickFlight(flight, dt);
+      else tickCrawl(dt);
     }
 
-    world.update(guideOpen ? 0 : dt, elapsed, sim.caterpillar, caterpillar.groundTrail, follow.camera);
+    world.update(
+      guideOpen ? 0 : dt,
+      elapsed,
+      flight ? flight.sim.butterfly : sim.caterpillar,
+      caterpillar.groundTrail,
+      follow.camera,
+    );
     renderer.render(world.scene, follow.camera);
     drawn = true;
     bootScreen.finish();
