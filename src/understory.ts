@@ -208,7 +208,10 @@ export function addUnderstory(
   const ear = model('NoddingEar');
   const panicle = model('OpenPanicle');
   const meadowRandom = mulberry32(layout.seed ^ 0x5092);
-  const stems = { ear: [] as Vector3[], panicle: [] as Vector3[] };
+  type Stem = { x: number; z: number; height: number; tuftIndex: number };
+  const stems = { ear: [] as Stem[], panicle: [] as Stem[] };
+  const innerCount = 385;
+  const fringeCount = 360;
 
   function scatter(
     name: string,
@@ -239,11 +242,12 @@ export function addUnderstory(
     mesh.castShadow = kind === 'grass' || kind === 'wood';
     if (mesh.castShadow) mesh.customDepthMaterial = tall ? grassShadow : shadow;
     let i = 0;
-    if (seedHead) {
-      for (const root of stems[kind]) {
+    const heads = seedHead ? stems[kind] : null;
+    if (heads) {
+      for (const root of heads) {
         dummy.position.set(root.x, 0, root.z);
         dummy.rotation.y = meadowRandom() * tau;
-        const height = root.y * (0.83 + 0.36 * meadowRandom());
+        const height = root.height * (0.83 + 0.36 * meadowRandom());
         dummy.scale.set(0.82 + meadowRandom() * 0.34, height, 0.93);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -257,7 +261,7 @@ export function addUnderstory(
           colour.multiplyScalar(0.77 + 0.49 * canopyLight(root.x, root.z)),
         );
       }
-    } else
+    } else {
       for (let n = 0; n < count * 6 && i < count; n++) {
         const a = random() * tau;
         const bank = banks[n % banks.length];
@@ -267,7 +271,7 @@ export function addUnderstory(
           ? 0.65 * random() ** 0.68 + (colony ? 0 : 0.47)
           : Math.sqrt(random()) * (layout.gladeRadius + 2);
         // A broken fringe of taller grasses runs into the feet of the hedge.
-        const fringe = kind === 'spring' && i >= 385;
+        const fringe = kind === 'spring' && i >= innerCount;
         const distance = fringe ? layout.gladeRadius - 2.5 + 5.5 * random() : r;
         const x = distance * Math.sin(a) + (grouped && !fringe ? bank[0] : 0);
         const z = distance * Math.cos(a) + (grouped && !fringe ? bank[1] : 0);
@@ -304,12 +308,12 @@ export function addUnderstory(
           const edge = Math.hypot(x, z) > layout.gladeRadius - 3;
           const open = meadowRandom() < 0.38;
           if (meadowRandom() < (edge ? 0.68 : 0.29)) {
-            // One or two stems emerge from the same tussock. Root.y holds the height scale.
-            const heads = open ? stems.panicle : stems.ear;
+            // Let both stems share the tuft's placement and culling threshold.
+            const group = open ? stems.panicle : stems.ear;
             const height = (0.53 + 0.38 * scale) * (edge ? 1.08 : 0.88);
-            heads.push(new Vector3(x, height, z));
+            group.push({ x, z, height, tuftIndex: i });
             if (meadowRandom() < 0.35)
-              heads.push(new Vector3(x + 0.036, height * 0.83, z - 0.033));
+              group.push({ x, z, height: height * 0.83, tuftIndex: i });
           }
         }
         dummy.position.set(x, 0, z);
@@ -332,6 +336,7 @@ export function addUnderstory(
         mesh.setColorAt(i, colour.multiplyScalar(shade));
         i++;
       }
+    }
     mesh.count = i;
     let droplets: InstancedMesh | undefined;
     let drops: Float32Array | undefined;
@@ -376,10 +381,11 @@ export function addUnderstory(
       for (let n = 0; n < i; n++) {
         const dx = x - matrices[16 * n + 12],
           dz = z - matrices[16 * n + 14];
-        const limit = distance * (0.66 + ((n * 61) % 101) * 0.0044);
+        const source = heads ? heads[n].tuftIndex : n;
+        const limit = distance * (0.66 + ((source * 61) % 101) * 0.0044);
         if (dx * dx + dz * dz > limit * limit) continue;
         if (lastFov > 0) {
-          bounds.center.set(x - dx, seedHead ? 1 : 0.23, z - dz);
+          bounds.center.set(x - dx, seedHead || kind === 'spring' ? 1 : 0.23, z - dz);
           if (!frustum.intersectsSphere(bounds)) continue;
         }
         for (let k = 0; k < 16; k++)
@@ -584,12 +590,14 @@ export function addUnderstory(
   }
   scatter('Moss capsules', 'spores', 132, 0.94, 0.68);
 
-  // Narrow, arching spring leaves break up the distant edge of the floor.
+  // Keep the fallback and its random draws so placements match with or
+  // without the meadow asset.
   for (let j = 0; j < 7; j++) {
     const a = j * 2.4;
     const reach = 0.31 + 0.35 * random();
     const h = 0.25 + 0.33 * random();
     const width = 0.043 + 0.032 * random();
+    if (tuft) continue;
     for (let k = 0; k <= 5; k++) {
       const t = k / 5;
       const mid = radial(
@@ -611,7 +619,7 @@ export function addUnderstory(
   scatter(
     'Spring ground foliage',
     'spring',
-    tuft ? 745 : 385,
+    innerCount + (tuft ? fringeCount : 0),
     1.04,
     1.87,
     tuft,

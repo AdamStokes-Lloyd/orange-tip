@@ -46,7 +46,17 @@ def tuft():
         h = rand(.51,.88)*(1-.83*outer)
         reach = rand(.16,.27)+.37*outer
         blade(geo, radial(a)*(.012+.074*outer)-Z*.012, a, h, reach,
-              rand(.012,.024), .36+2.45*outer, ['739d39','a4bc4c','538739','85973e','bbb166'][j%5])
+              rand(.011,.022), .36+2.45*outer, ['739d39','a4bc4c','538739','85973e','bbb166'][j%5])
+    # A few older blades fall away from the upright centre.
+    for j in range(5):
+        a = j*2.4+.7
+        origin = radial(a)*.055-Z*.012
+        def edge(t, f):
+            p = origin + radial(a + .36*t)*(.38+.035*j)*t**1.5
+            p += Z*(.25+.05*sin(a))*sin(t*2.83)
+            w = radial(a+pi/2)*(.014*(1-.97*t))
+            return p+w*(2*f-1), rgb('b5a65c' if j==2 else '77923d')*(.32+.65*t+.29*f)
+        geo.grid(4,2,edge,False,True)
     return geo.build('ArchingTuft',pigment)
 
 
@@ -56,9 +66,9 @@ def spikelet(geo, base, tip, width, colour):
     belly = base.lerp(tip,.4)
     k = len(geo.v)
     geo.pt(base,colour*.46)
-    geo.pt(belly-u*width,colour*.76)
-    geo.pt(belly+v*width*.88,colour*1.35)
-    geo.pt(belly+u*width,colour*.84)
+    geo.pt(belly-u*width,colour*.62)
+    geo.pt(belly+v*width*.88,colour*1.53)
+    geo.pt(belly+u*width,colour*.72)
     geo.pt(tip,lerp(colour,rgb('ffebae'),.57))
     geo.f.extend([(k,k+1,k+2),(k,k+2,k+3),(k+1,k+4,k+2),(k+2,k+4,k+3)])
 
@@ -88,24 +98,31 @@ def stem(loose):
             fork = start + spread*.63 + Z*rand(.048,.102)
             end = fork + spread*.37 + Z*(.096-.045*t)
             # Narrow branchlets carry a loose fan of pink and bronze spikelets.
-            geo.line([start,fork,end], [.0038,.003,.0018],3,
-                     lambda t,f: lerp(straw,rgb('a55045'),t))
+            # Each fine lateral is a twisted ribbon facing across the stem.
+            def branch(t,f):
+                side = radial(a+pi/2+.65*t)+Y*.22
+                p = [start,fork,end][round(2*t)]
+                return p+side*(2*f-1)*(.0044-.002*t), lerp(straw,rgb('a55b45'),t)
+            geo.grid(3,2,branch,False,True)
             for k in range(3):
                 p = fork.lerp(end,k*.5)
                 d = radial(a+(-1)**k*.7)*.034 + Z*rand(.039,.068)
-                spikelet(geo,p,p+d,.011,rgb(['c57267','ac6256','d19a71'][k]))
+                spikelet(geo,p,p+d,.011,rgb(['bc8271','a46859','d5a574'][k]))
         spikelet(geo,axis(1),axis(1)+Z*.057+X*.023,.009,rgb('e9ba82'))
     else:
-        for j in range(21):
-            t = j/21
+        # Lower spikelets stand apart. The upper ones overlap in a tapered ear.
+        for j in range(26):
+            t = (j/26)**.78
             start = axis(t)
             fan = radial(j*2.4)
             tangent = (axis(t+.05)-start).normalized()
             u,v = basis(tangent)
             out = u*fan.x + v*fan.y
-            d = tangent*rand(.072,.112)+out*(.052-.039*t)
-            spikelet(geo,start,start+d,.017-.006*t,
-                     rgb(['d4a065','ead595','bda06a','d6b891'][j%4]))
+            d = tangent*rand(.078,.112)+out*(.054-.042*t)
+            spikelet(geo,start,start+d,.018-.007*t,
+                     rgb(['c89056','e9d093','a7885d','d5b58d'][j%4]))
+            if j < 8 and j % 2 == 0:
+                spikelet(geo,start+d*.24,start+d*1.17+out*.024,.013,rgb('d7ad7e'))
     return geo.build('OpenPanicle' if loose else 'NoddingEar',pigment)
 
 
