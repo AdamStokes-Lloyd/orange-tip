@@ -113,6 +113,47 @@ For species that do not feed as adults, the field notes explain that they have n
 
 Among UK species, adults that cannot feed are moths: Emperor moth, Oak Eggar, Vapourer, and Ghost moth, for example. That variant pairs naturally with the night-flying moth level above. UK butterflies all feed as adults, though some, such as Purple Emperor and Speckled Wood, take honeydew, sap, or rotting fruit rather than nectar. That is possible flavour for later levels.
 
+## Later: in-game camera and species journal
+
+Adam's idea, from the playtest review on 24 December 2026. Parked for later. Keep Version 1 small and finishable.
+
+Each level gives the player an in-game camera. Before finishing the caterpillar stage, and again before finishing the adult stage, the player takes one photo of that stage, at any moment they choose. Every player's photos are then their own, rather than the same butterfly on the same final flower. The photos are macro-style snapshots. They go into a journal that records both the caterpillar and the adult for every species completed. In a full game of 25 to 50 levels, that journal becomes the collection.
+
+This joins two outside pitches that Adam felt duplicated each other: a field-postcard photo ending, in the spirit of New Pokémon Snap or Alba, and a self-filling journal, in the spirit of the Animal Crossing museum. One camera and one journal cover both.
+
+Keep the requirement soft. A gentle prompt before the stage ends is enough; a missed photo does not fail the stage. Apply the macro look — background blur and a slight vignette — only to the captured still, so there is no ongoing performance cost while the player is moving.
+
+A possible extra: the first time the player touches a plant, the field-note card could show one of Adam's reference photos.
+
+## Later: flight as a strength — longer wind-chain flights
+
+From the same playtest review, 24 December 2026. Parked for later levels.
+
+Playtesters, including Adam, found flight the most fun part of the level. They sometimes landed by accident, or forgot to land and drink. Treat that as a strength. Later levels can have longer, more complex flights: catching a set number of air currents in succession to reach a distant destination or host plant. That adds variety and a sense of progression, without changing the calm first clearing.
+
+If those wind-chain flights get hard, an assist mode can be revisited then. It is not needed yet.
+
+## To revisit: Hide feedback
+
+From the same playtest review, 24 December 2026. This is not decided.
+
+Shelter under foliage alone is often enough without pressing Hide. Pressing Hide while only partly under shelter can still show “Well hidden!” while the caterpillar looks exposed. The intended design is that pressing Hide near foliage gives a chance of not being spotted, rather than a guarantee.
+
+A suggested fix: show a visible cover level, for example a small leaf icon that fills, and base the message on that level so the chance feels fair.
+
+The hatchling can also get lost in foliage early on. Prompt the overhead View earlier than at fully grown.
+
+## Small notes from the 24 December 2026 playtest
+
+These are parked beside the later ideas above. None of them is a change for Version 1.
+
+- **Left and Right in flight.** The Left and Right flight buttons may sit too close to Android's gesture bar. Check the safe-area spacing.
+- **Haptics.** A short vibration on a bite, a wasp approach, a wind catch and an egg laid, with a mute toggle, is welcome if it stays simple. `navigator.vibrate` has no effect on iPhone browsers.
+- **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
+- **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
+- **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
+- **Emerge pose.** It is a placeholder until the butterfly is modelled.
+
 ## Open question: should later levels get harder?
 
 This is not decided.
