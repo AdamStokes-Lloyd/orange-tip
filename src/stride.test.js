@@ -553,8 +553,10 @@ it('fits the mixed hedge to the original bush footprints and culls all layers to
   hedge.focus(camera);
   expect(total()).toBeGreaterThan(0);
   expect(total()).toBeLessThan(layout.bushes.length);
-  hedge.focus(camera, 5);
-  expect(scene.children.every(mesh => mesh.count === 0)).toBe(true);
+  // From the far side it still hides the bare rim of the ground.
+  camera.position.z = layout.gladeRadius;
+  hedge.focus(camera);
+  expect(total()).toBeGreaterThan(0);
   hedge.focus();
   expect(total()).toBe(layout.bushes.length);
   hedge.dispose();

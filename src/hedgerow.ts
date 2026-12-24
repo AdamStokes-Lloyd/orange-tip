@@ -22,6 +22,24 @@ import { followSeasons } from './seasonShade';
 const shrubs = ['Hawthorn', 'Bramble', 'Bilberry', 'Thicket'];
 const parts = ['Wood', 'Leaves', 'Flowers', 'Fruit'] as const;
 
+// Seen across the clearing the haze would hide the hedge completely, and leave
+// the pale rim of the ground against the darker painted woods. It never quite does.
+const MOST_HAZE = 0.72;
+
+/** Call before followSeasons, which keeps what is already here. */
+function showThroughHaze(material: MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `#ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor,
+          min(smoothstep(fogNear, fogFar, vFogDepth), ${MOST_HAZE}));
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => 'hedge';
+}
+
 /** Keep the original low-poly boundary if the optional model didn't load. */
 export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetManager) {
   const model = assets?.instantiate('habitat.hedgerow');
@@ -90,6 +108,7 @@ export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetMan
     vertexColors: authored,
     flatShading: !authored,
   });
+  showThroughHaze(wood);
   followSeasons(wood);
   const leaves = new MeshLambertMaterial({
     map: atlas,
@@ -99,6 +118,8 @@ export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetMan
   });
   // Keep red haws and dark blackberries distinct as the foliage turns.
   const fruit = leaves.clone();
+  showThroughHaze(leaves);
+  showThroughHaze(fruit);
   followSeasons(leaves);
   const fallback = authored ? null : new DodecahedronGeometry(1.15, 0);
   for (const [i, group] of groups.entries()) {
@@ -118,7 +139,7 @@ export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetMan
 
   const frustum = new Frustum();
   const clip = new Matrix4();
-  function focus(camera?: PerspectiveCamera, far = Infinity) {
+  function focus(camera?: PerspectiveCamera) {
     if (camera) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(
@@ -130,11 +151,7 @@ export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetMan
       let changed = false;
       for (let i = 0; i < plants.length; i++) {
         const { matrix, bounds, tint } = plants[i];
-        if (
-          camera &&
-          (!frustum.intersectsSphere(bounds) || bounds.distanceToPoint(camera.position) > far)
-        )
-          continue;
+        if (camera && !frustum.intersectsSphere(bounds)) continue;
         if (last[count] !== i) {
           for (const mesh of meshes) {
             mesh.setMatrixAt(count, matrix);

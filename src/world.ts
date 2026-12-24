@@ -265,7 +265,7 @@ export function createWorld(
       const rise = Math.max(0, (camera?.position.y ?? 0) - 3);
       haze.near = HAZE_NEAR + rise * 1.25;
       haze.far = HAZE_FAR + rise * 1.6;
-      bushesVisual.focus(camera, haze.far);
+      bushesVisual.focus(camera);
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
       pollenVisual.update(dt, time);
     },
