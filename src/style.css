@@ -338,9 +338,9 @@ body {
 }
 
 /* Lift the status line above the 96px Hide button on phone viewports.
-   Width alone misses landscape phones (Pixel 8 Pro is ~915–1000 CSS px
-   wide and ~412 px tall). Height and coarse-pointer landscape cover that
-   short edge without moving the desktop pill off the bottom. */
+   Height and coarse-pointer landscape catch other touch screens without moving
+   the desktop pill off the bottom. The last rules in this file bring it back
+   down on a phone held sideways. */
 @media (max-width: 640px),
   (max-height: 520px),
   ((orientation: landscape) and (pointer: coarse)) {
@@ -910,4 +910,57 @@ body {
 @media (max-width: 360px) {
   .vitality-panel { padding: 10px 7px; gap: 4px; }
   .right-status { gap: 4px; }
+}
+
+/* A phone on its side has little height, and a browser bar takes more of it.
+   Keep both messages off the middle of the view: field notes go into the gap in
+   the top row, and the status line sits beside the buttons at the bottom. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .growth-panel {
+    flex: 0 1 300px;
+  }
+  .in-flight .growth-panel {
+    flex-basis: 350px;
+  }
+  .toast {
+    top: max(12px, env(safe-area-inset-top));
+    left: calc(max(12px, env(safe-area-inset-left)) + 310px);
+    right: calc(max(12px, env(safe-area-inset-right)) + 172px);
+    width: fit-content;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 7px 12px;
+    transform: none;
+    font-size: 12.5px;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  .in-flight .toast {
+    left: calc(max(12px, env(safe-area-inset-left)) + 360px);
+    right: calc(max(12px, env(safe-area-inset-right)) + 92px);
+  }
+  .status-pill {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    max-width: 44vw;
+  }
+}
+
+/* No gap in the top row on a small phone, so the notes go under the goal. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 699px) {
+  .toast,
+  .in-flight .toast {
+    top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    max-width: 230px;
+    margin: 0;
+    text-align: left;
+  }
+}
+
+/* So short that the View button would reach the icons in the top row. */
+@media (orientation: landscape) and (max-height: 300px) {
+  .view-btn {
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 108px);
+  }
 }
