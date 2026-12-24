@@ -60,3 +60,4 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.
 - `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/wasp.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.
 - `src/input.ts`, `src/hud.ts`, `src/audio.ts`, `src/main.ts` — mobile thumbstick/keyboard controls, Field Guide HUD, procedural Web Audio nature soundscape, and main loop.
+- `src/game/birds.ts`, `src/birdsong.ts`, `public/sounds/birds/` — which birds sing when, how they are played, and the recordings with their sources.
