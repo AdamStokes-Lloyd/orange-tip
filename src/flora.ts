@@ -4,6 +4,9 @@
 // drop-in Blender .glb swaps via AssetManager.
 
 import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
   CanvasTexture,
   CircleGeometry,
   ConeGeometry,
@@ -11,6 +14,7 @@ import {
   DodecahedronGeometry,
   DoubleSide,
   Group,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -46,6 +50,8 @@ export interface FloraVisuals {
     pupationProgress: number,
     munchTargetId: string | null,
     munchProgress: number,
+    mouth?: Vector3,
+    player?: Vector3,
   ): void;
   getActiveBiteTarget(
     plants: readonly PlantInstance[],
@@ -61,6 +67,7 @@ interface PlantVisualEntry {
   root: Group;
   edibleParts: Group[];
   stemVisible: boolean[];
+  authoredPods: boolean;
   activeStem: number;
   swayPhase: number;
   lastBites: number;
@@ -84,21 +91,24 @@ export function createFloraVisuals(
   const shadeGeo = new CircleGeometry(1, 20);
   const fernCrownGeo = new CylinderGeometry(0.12, 0.16, 0.72, 6);
   const fernFrondGeo = new ConeGeometry(0.42, 1.95, 4);
-  const oakCanopyGeo = new SphereGeometry(
-    1,
-    10,
-    6,
-    0,
-    Math.PI * 2,
-    0,
-    Math.PI * 0.34,
-  );
-  const oakTwigGeo = new CylinderGeometry(0.07, 0.12, 1.18, 6);
+  const oakCanopyGeo = oakBlade();
 
-  const stemMat = new MeshLambertMaterial({ color: 0x4c8a36, flatShading: true });
-  const fruitMat = new MeshLambertMaterial({ color: 0x7eae4a, flatShading: true });
-  const podMat = new MeshLambertMaterial({ color: 0xc5d978, flatShading: true });
-  const darkLeafMat = new MeshLambertMaterial({ color: 0x3b742c, flatShading: true });
+  const stemMat = new MeshLambertMaterial({
+    color: 0x4c8a36,
+    flatShading: true,
+  });
+  const fruitMat = new MeshLambertMaterial({
+    color: 0x7eae4a,
+    flatShading: true,
+  });
+  const podMat = new MeshLambertMaterial({
+    color: 0xc5d978,
+    flatShading: true,
+  });
+  const darkLeafMat = new MeshLambertMaterial({
+    color: 0x3b742c,
+    flatShading: true,
+  });
   const lilacPetalMat = new MeshLambertMaterial({
     color: 0xf1c2e6,
     emissive: 0x4a2444,
@@ -117,15 +127,26 @@ export function createFloraVisuals(
     emissiveIntensity: 0.18,
     flatShading: true,
   });
-  const stamenMat = new MeshLambertMaterial({ color: 0xebd36a, flatShading: true });
-  const fernMat = new MeshLambertMaterial({ color: 0x3e7d34, flatShading: true });
-  const fernCrownMat = new MeshLambertMaterial({ color: 0x4e462d, flatShading: true });
-  const oakLeafMat = new MeshLambertMaterial({
-    color: 0x9e6938,
+  const stamenMat = new MeshLambertMaterial({
+    color: 0xebd36a,
     flatShading: true,
+  });
+  const fernMat = new MeshLambertMaterial({
+    color: 0x3e7d34,
+    flatShading: true,
+  });
+  const fernCrownMat = new MeshLambertMaterial({
+    color: 0x4e462d,
+    flatShading: true,
+  });
+  const oakLeafMat = new MeshLambertMaterial({
+    vertexColors: true,
     side: DoubleSide,
   });
-  const woodyStemMat = new MeshLambertMaterial({ color: 0x6f5737, flatShading: true });
+  const woodyStemMat = new MeshLambertMaterial({
+    color: 0x6f5737,
+    flatShading: true,
+  });
 
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
@@ -141,8 +162,18 @@ export function createFloraVisuals(
     const custom = assets.instantiate(modelKey);
     const edibleParts: Group[] = [];
 
+    const arm = custom?.getObjectByName('SiliqueArm');
     if (custom) {
       root.add(custom);
+      if (arm) {
+        arm.removeFromParent();
+        for (let j = 0; j < HOST_FRUIT_STEMS.length; j++) {
+          const pivot = new Group();
+          pivot.add(arm.clone());
+          root.add(pivot);
+          edibleParts.push(pivot);
+        }
+      }
     } else if (plant.kind === 'cuckooflower') {
       buildCuckooflower(
         root,
@@ -193,6 +224,7 @@ export function createFloraVisuals(
       id: plant.id,
       root,
       edibleParts,
+      authoredPods: !!arm,
       stemVisible: edibleParts.map(() => true),
       activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
@@ -201,7 +233,11 @@ export function createFloraVisuals(
   }
 
   // Shelters: stationary shade disc on the moss + high-clearance swaying foliage canopy.
-  const shelterSwayGroups: { canopy: Group; phase: number }[] = [];
+  const shelterSwayGroups: {
+    canopy: Group;
+    phase: number;
+    shelter: ShelterInstance;
+  }[] = [];
   for (let i = 0; i < layout.shelters.length; i++) {
     const shelter = layout.shelters[i];
     const anchor = new Group();
@@ -221,14 +257,33 @@ export function createFloraVisuals(
     if (custom) {
       canopy.add(custom);
     } else if (shelter.kind === 'fern') {
-      buildFernShelter(canopy, shelter, fernCrownGeo, fernFrondGeo, fernCrownMat, fernMat);
+      buildFernShelter(
+        canopy,
+        shelter,
+        fernCrownGeo,
+        fernFrondGeo,
+        fernCrownMat,
+        fernMat,
+      );
     } else {
-      buildOakLeafShelter(canopy, shelter, oakCanopyGeo, oakTwigGeo, oakLeafMat, woodyStemMat);
+      const leaf = new Mesh(oakCanopyGeo, oakLeafMat);
+      leaf.name = 'OakCurl';
+      canopy.add(leaf);
     }
+    canopy.traverse((obj) => {
+      if (obj instanceof Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.material.userData.shelter = true;
+      }
+    });
     anchor.add(canopy);
 
     container.add(anchor);
-    shelterSwayGroups.push({ canopy, phase: i * 0.9 });
+    // Only the living fronds sway. Both ends of the dry leaf stay on the ground.
+    if (shelter.kind === 'fern') {
+      shelterSwayGroups.push({ canopy, shelter, phase: i * 0.9 });
+    }
   }
 
   const stemVisual = buildPupationStem(
@@ -239,6 +294,58 @@ export function createFloraVisuals(
   );
   container.add(stemVisual.root);
 
+  // Thin out foliage directly in front of the lens. The player can pass
+  // under cover without a frond filling the screen on a tall phone.
+  container.traverse((obj) => {
+    if (!(obj instanceof Mesh) || obj.material.transparent) return;
+    const near = obj.material.userData.shelter ? '2.1' : '1.05';
+    obj.material.customProgramCacheKey = () => 'near-foliage-' + near;
+    obj.material.onBeforeCompile = (shader: { fragmentShader: string }) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float depthToLeaf = 1.0 / gl_FragCoord.w;
+        if (depthToLeaf < ${near}) {
+          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))));
+          if (noise >= smoothstep(${near} - .32, ${near}, depthToLeaf)) discard;
+        }`,
+      );
+    };
+  });
+
+  const tip = new Vector3();
+  const rest = new Vector3();
+  const along = new Vector3();
+  const side = new Vector3();
+  const down = new Vector3();
+  const frame = new Matrix4();
+  const up = new Vector3(0, 1, 0);
+
+  let lockedPlant: string | null = null;
+  function syncBites(entry: PlantVisualEntry, state: PlantInstance) {
+    if (state.isHost && entry.lastBites !== state.bitesRemaining) {
+      if (lockedPlant === entry.id) lockedPlant = null;
+      const lost = entry.lastBites - state.bitesRemaining;
+      entry.lastBites = state.bitesRemaining;
+      if (entry.edibleParts.length > 0) {
+        for (let n = 0; n < lost; n++) {
+          const hideIndex =
+            entry.activeStem >= 0 && entry.stemVisible[entry.activeStem]
+              ? entry.activeStem
+              : entry.stemVisible.lastIndexOf(true);
+          if (hideIndex >= 0) {
+            entry.stemVisible[hideIndex] = false;
+            entry.edibleParts[hideIndex].visible = false;
+          }
+        }
+        entry.activeStem = entry.stemVisible.lastIndexOf(true);
+      } else {
+        const ratio =
+          state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
+        entry.root.scale.setScalar(0.45 + ratio * 0.55);
+      }
+    }
+  }
   return {
     update(
       time,
@@ -247,55 +354,63 @@ export function createFloraVisuals(
       pupationProgress,
       munchTargetId,
       munchProgress,
+      mouth,
+      player,
     ) {
       for (let i = 0; i < plantEntries.length; i++) {
         const entry = plantEntries[i];
         const state = plants[i];
         if (!state) continue;
+        syncBites(entry, state);
 
         const isBeingMunched = munchTargetId === entry.id;
-        const swayAmp = isBeingMunched ? 0.08 : 0.026;
-        const swayFreq = isBeingMunched ? 11 : 1.5;
+        const tug = isBeingMunched
+          ? Math.sin(munchProgress * Math.PI) * 0.044
+          : 0;
         entry.root.rotation.z =
-          Math.sin(time * swayFreq + entry.swayPhase) * swayAmp;
+          Math.sin(time * 1.5 + entry.swayPhase) * 0.026 + tug;
 
-        if (state.isHost && entry.edibleParts.length > 0) {
-          const recoil = isBeingMunched
-            ? Math.sin(Math.min(1, munchProgress) * Math.PI) * 0.18
-            : 0;
-          for (let p = 0; p < entry.edibleParts.length; p++) {
-            const stem = entry.edibleParts[p];
-            stem.rotation.x = p === entry.activeStem ? recoil : 0;
-            stem.rotation.z = p === entry.activeStem ? -recoil * 0.45 : 0;
+        for (let p = 0; p < entry.edibleParts.length; p++) {
+          const stem = entry.edibleParts[p];
+          if (!stem.visible) continue;
+          const local = hostFruitLocalTip(p);
+          rest.set(local.x, local.y, local.z);
+          tip.copy(rest);
+          if (isBeingMunched && p === entry.activeStem && mouth) {
+            // Pull the selected fruit towards the rising jaw, then hold
+            // contact through closure. Steering never changes the bite rule.
+            entry.root.worldToLocal(tip.copy(mouth));
+            const t = Math.min(1, munchProgress * 2.4);
+            tip.lerp(rest, 1 - t * t * (3 - 2 * t));
           }
-        }
-
-        if (state.isHost && entry.lastBites !== state.bitesRemaining) {
-          const lost = entry.lastBites - state.bitesRemaining;
-          entry.lastBites = state.bitesRemaining;
-          if (entry.edibleParts.length > 0) {
-            for (let n = 0; n < lost; n++) {
-              const hideIndex =
-                entry.activeStem >= 0 && entry.stemVisible[entry.activeStem]
-                  ? entry.activeStem
-                  : entry.stemVisible.lastIndexOf(true);
-              if (hideIndex >= 0) {
-                entry.stemVisible[hideIndex] = false;
-                entry.edibleParts[hideIndex].visible = false;
-              }
-            }
-            entry.activeStem = entry.stemVisible.lastIndexOf(true);
+          const length = Math.max(tip.length(), 0.001);
+          along.copy(tip).normalize();
+          if (entry.authoredPods) {
+            // Map the arm's +Y to the endpoint, its bowed -Z edge to the sky.
+            side.crossVectors(up, along);
+            if (side.lengthSq() < 1e-8) side.set(1, 0, 0);
+            side.normalize();
+            down.crossVectors(side, along);
+            stem.quaternion.setFromRotationMatrix(
+              frame.makeBasis(side, along, down),
+            );
+            stem.scale.y = length;
           } else {
-            const ratio =
-              state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
-            entry.root.scale.setScalar(0.45 + ratio * 0.55);
+            stem.scale.setScalar(length / rest.length());
+            stem.quaternion.setFromUnitVectors(rest.normalize(), along);
           }
         }
       }
 
       for (const item of shelterSwayGroups) {
+        const s = item.shelter;
+        const distance = player
+          ? Math.hypot(player.x - s.x, player.z - s.z)
+          : Infinity;
+        const brush = Math.max(0, 1 - distance / s.coverRadius);
         item.canopy.rotation.z =
-          Math.sin(time * 1.15 + item.phase) * 0.015;
+          Math.sin(time * 1.15 + item.phase) * 0.015 +
+          Math.sin(time * 2.9 + item.phase) * 0.038 * brush;
       }
 
       stemVisual.beaconRing.visible = pupationReady && pupationProgress === 0;
@@ -309,21 +424,32 @@ export function createFloraVisuals(
       if (isChrysalisVisible(pupationProgress)) {
         stemVisual.chrysalis.visible = true;
         const span = Math.max(0.001, 1 - PUPATION_CLIMB_END);
-        const reveal = Math.min(1, (pupationProgress - PUPATION_CLIMB_END) / span);
+        const reveal = Math.min(
+          1,
+          (pupationProgress - PUPATION_CLIMB_END) / span,
+        );
         stemVisual.chrysalis.scale.setScalar(0.2 + reveal * 0.8);
       } else {
         stemVisual.chrysalis.visible = false;
       }
     },
     getActiveBiteTarget(plants, munchTargetId, fromX, fromZ) {
-      if (!munchTargetId) return null;
+      if (!munchTargetId) {
+        lockedPlant = null;
+        return null;
+      }
       for (let i = 0; i < plants.length; i++) {
         const plant = plants[i];
         if (plant.id !== munchTargetId) continue;
         const entry = plantEntries[i];
-        // Custom .glb hosts keep their authored mesh; bite points follow the
-        // procedural bowed tips only when those fruiting stems are present.
         if (!entry || entry.edibleParts.length === 0) return null;
+        // Commit the consumed arm before looking for the next one. A small
+        // steering correction mid-bite must not swap food under the jaws.
+        syncBites(entry, plant);
+        if (lockedPlant === plant.id && entry.stemVisible[entry.activeStem]) {
+          writeHostFruitWorldTip(plant, entry.activeStem, biteScratch);
+          return biteScratch;
+        }
         const nearest = nearestHostBiteIndexFromMask(
           plant,
           fromX,
@@ -331,6 +457,7 @@ export function createFloraVisuals(
           entry.stemVisible,
         );
         if (nearest < 0) return null;
+        lockedPlant = plant.id;
         entry.activeStem = nearest;
         writeHostFruitWorldTip(plant, nearest, biteScratch);
         return biteScratch;
@@ -349,7 +476,6 @@ export function createFloraVisuals(
       fernCrownGeo.dispose();
       fernFrondGeo.dispose();
       oakCanopyGeo.dispose();
-      oakTwigGeo.dispose();
       stemMat.dispose();
       fruitMat.dispose();
       podMat.dispose();
@@ -407,7 +533,11 @@ function buildCuckooflower(
     root.add(stalk);
 
     const head = new Group();
-    head.position.set(s.x + s.leanX * s.h * 0.4, s.h, s.z + s.leanZ * s.h * 0.4);
+    head.position.set(
+      s.x + s.leanX * s.h * 0.4,
+      s.h,
+      s.z + s.leanZ * s.h * 0.4,
+    );
 
     for (let p = 0; p < 4; p++) {
       const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
@@ -425,7 +555,14 @@ function buildCuckooflower(
     root.add(head);
   }
 
-  addBowedFruitingStems(root, edibleParts, fruitStemGeo, podGeo, fruitMat, podMat);
+  addBowedFruitingStems(
+    root,
+    edibleParts,
+    fruitStemGeo,
+    podGeo,
+    fruitMat,
+    podMat,
+  );
 }
 
 function buildGarlicMustard(
@@ -475,7 +612,11 @@ function buildGarlicMustard(
     for (let b = 0; b < 3; b++) {
       const ba = (b / 3) * Math.PI * 2;
       const flower = new Group();
-      flower.position.set(Math.cos(ba) * 0.14, (b % 2) * 0.08, Math.sin(ba) * 0.14);
+      flower.position.set(
+        Math.cos(ba) * 0.14,
+        (b % 2) * 0.08,
+        Math.sin(ba) * 0.14,
+      );
       for (let p = 0; p < 4; p++) {
         const pa = (p / 4) * Math.PI * 2;
         const petal = new Mesh(petalGeo, whitePetalMat);
@@ -493,7 +634,14 @@ function buildGarlicMustard(
     root.add(cluster);
   }
 
-  addBowedFruitingStems(root, edibleParts, fruitStemGeo, podGeo, fruitMat, podMat);
+  addBowedFruitingStems(
+    root,
+    edibleParts,
+    fruitStemGeo,
+    podGeo,
+    fruitMat,
+    podMat,
+  );
 }
 
 const STEM_UP = new Vector3(0, 1, 0);
@@ -635,29 +783,38 @@ function buildFernShelter(
   }
 }
 
-function buildOakLeafShelter(
-  group: Group,
-  shelter: ShelterInstance,
-  canopyGeo: SphereGeometry,
-  twigGeo: CylinderGeometry,
-  oakLeafMat: MeshLambertMaterial,
-  woodyMat: MeshLambertMaterial,
-) {
-  // Propped woody twig anchor at the rear edge (matches shelter.solidX/Z and meets canopy underside).
-  const propOffset = shelter.coverRadius * 0.72;
-  const twig = new Mesh(twigGeo, woodyMat);
-  twig.position.set(0, 0.56, propOffset);
-  twig.rotation.x = -0.15;
-  group.add(twig);
-
-  // High-arched curled fallen oak leaf canopy: all rims (including rear) sit at
-  // y >= 0.78, giving generous clearance for L1..L5 caterpillars and clear sightlines.
-  const radius = shelter.coverRadius * 0.95;
-  const canopy = new Mesh(canopyGeo, oakLeafMat);
-  canopy.scale.set(radius * 1.15, radius * 0.75, radius * 1.24);
-  canopy.position.set(0, 0.34, 0);
-  canopy.rotation.x = 0.05;
-  group.add(canopy);
+// Keep the fallback's stalk and tip on the same two colliders as OakCurl.
+// Local X follows the midrib. The passage through the arch runs along Z.
+function oakBlade() {
+  const positions: number[] = [],
+    colours: number[] = [],
+    indices: number[] = [];
+  const c = new Color();
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    const arch = Math.sin(Math.PI * t);
+    const u = -Math.cos(Math.PI * t);
+    const x = 1.52 * u - 0.25 * u ** 9;
+    const span = (0.21 + 1.19 * arch ** 1.52) * (1 + 0.12 * Math.cos(39 * t));
+    for (let j = 0; j <= 8; j++) {
+      const s = (j - 4) / 4;
+      const fold = 0.07 * Math.sin(31 * t + 3 * s) * s;
+      const y = arch * (1.3 - 0.16 * s * s - 0.05 * x + fold) - 0.012;
+      positions.push(x, y, s * span);
+      c.setHex(j === 4 ? 0xb98550 : 0x935836).multiplyScalar(
+        0.48 + 0.36 * arch + 0.15 * Math.cos(39 * t + s),
+      );
+      colours.push(c.r, c.g, c.b);
+      const k = i * 9 + j;
+      if (i && j) indices.push(k - 10, k - 1, k, k - 10, k, k - 9);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function buildPupationStem(

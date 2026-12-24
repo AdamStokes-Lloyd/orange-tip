@@ -1,0 +1,493 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { PerspectiveCamera, Scene, Vector3 } from 'three';
+import { createAssetManager } from './assets/assetManager';
+import { createCaterpillarVisual } from './caterpillar';
+import { addUnderstory } from './understory';
+import { quality } from './quality';
+import { createFloraVisuals } from './flora';
+import { createWorldLayout } from './game/worldLayout';
+import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
+import { MUNCH_DURATION } from './game/simulation';
+import { createStrideAnimator, isStrideRig } from './stride';
+
+const key = 'caterpillar.orange_tip';
+const assets = createAssetManager();
+const manifest = JSON.parse(
+  readFileSync('public/models/manifest.json', 'utf8'),
+);
+const file = readFileSync('public/models/orange-tip.glb');
+
+beforeAll(async () => {
+  // Keep Three's real loader, animation mixer, skeleton and CPU skinning.
+  // Substitute only the browser image decoder, HTTP transport and shadow canvas.
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 768, height: 256 }));
+  vi.stubGlobal('ProgressEvent', class {});
+  const fetchURL = globalThis.fetch;
+  const files = new Map();
+  for (const item of Object.values(manifest.assets)) {
+    if (!item.glb) continue;
+    const path = item.glb;
+    item.glb = new URL(path, 'https://example.invalid/').href;
+    files.set(item.glb, readFileSync('public/' + path));
+  }
+  vi.stubGlobal('fetch', (input, options) => {
+    if (input === './models/manifest.json')
+      return Promise.resolve(Response.json(manifest));
+    if (files.has(input.url))
+      return Promise.resolve(new Response(files.get(input.url)));
+    return fetchURL(input, options);
+  });
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => ({
+        createRadialGradient: () => ({ addColorStop() {} }),
+        fillRect() {},
+      }),
+    }),
+  });
+  await assets.loadManifest();
+});
+afterAll(() => vi.unstubAllGlobals());
+
+it('ships a single mobile skin with independent skeletons and four actions', () => {
+  const model = assets.instantiate(key);
+  expect(isStrideRig(model)).toBe(true);
+  const feed = model.animations.find((clip) => clip.name === 'Feed');
+  expect(feed.duration).toBeCloseTo(MUNCH_DURATION, 6);
+  const mesh = model.getObjectByName('OrangeTip');
+  const second = assets.instantiate(key).getObjectByName('OrangeTip');
+  expect(mesh.skeleton.bones[0]).not.toBe(second.skeleton.bones[0]);
+  expect(mesh.geometry).toBe(second.geometry);
+  expect(mesh.geometry.index.count / 3).toBeLessThanOrEqual(2000);
+  expect(file.length).toBeLessThan(256 * 1024);
+  expect(mesh.skeleton.bones.length).toBe(24);
+  expect(mesh.material.map).toBeTruthy();
+  expect(Array.isArray(mesh.material)).toBe(false);
+  const weights = mesh.geometry.attributes.skinWeight;
+  for (let i = 0; i < weights.count; i++) {
+    expect(weights.getX(i) + weights.getY(i)).toBeCloseTo(1);
+  }
+});
+
+it('plants each grip on the ground for part of a stride and lifts it on return', () => {
+  const model = assets.instantiate(key);
+  const animator = createStrideAnimator(model);
+  const grips = model
+    .getObjectByName('OrangeTip')
+    .skeleton.bones.filter((b) => b.name.startsWith('Grip_'));
+  expect(grips.length).toBe(8);
+  const samples = grips.map(() => []);
+  for (let frame = 0; frame < 72; frame++) {
+    model.position.z -= 0.46 / 24;
+    animator.animate(1 / 24, 0.46 / 24, 1, 0, null);
+    if (frame >= 48)
+      grips.forEach((b, i) =>
+        samples[i].push(b.getWorldPosition(new Vector3())),
+      );
+  }
+  for (const points of samples) {
+    expect(Math.max(...points.map((p) => p.y))).toBeGreaterThan(0.1);
+    const planted = points.filter(
+      (p, i) => i && p.distanceTo(points[i - 1]) < 0.001,
+    );
+    expect(planted.length).toBeGreaterThanOrEqual(6);
+  }
+  animator.dispose();
+});
+
+it('bends on a turn, feeds, tucks, climbs and restarts without a stale pose', () => {
+  const scene = new Scene();
+  const visual = createCaterpillarVisual(scene, assets);
+  const state = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    speed: 1,
+    bodyScale: 1,
+    isHiding: false,
+    isMunching: false,
+    munchProgress: 0,
+  };
+  const mesh = scene.getObjectByName('OrangeTip');
+  const bone = (name) => scene.getObjectByName(name);
+  const at = (name) => bone(name).getWorldPosition(new Vector3());
+  let time = 0;
+  function tick(progress = 0) {
+    time += 1 / 60;
+    visual.update(1 / 60, time, state, progress);
+    scene.updateMatrixWorld(true);
+  }
+  visual.resetTrail(0, 0, 1);
+  const initial = at('Head');
+  const vertex = mesh.getVertexPosition(0, new Vector3());
+  // Holding forwards against a collision reports speed but no displacement.
+  for (let i = 0; i < 45; i++) {
+    tick();
+    expect(at('Grip_A4').y).toBeCloseTo(0.055, 3);
+  }
+  for (let i = 0; i < 120; i++) {
+    state.z -= 1 / 60;
+    tick();
+  }
+  for (let i = 1; i <= 45; i++) {
+    state.yaw = (i * Math.PI) / 90;
+    state.x += Math.sin(state.yaw) / 60;
+    state.z -= Math.cos(state.yaw) / 60;
+    tick();
+  }
+  expect(
+    mesh.getVertexPosition(0, new Vector3()).distanceTo(vertex),
+  ).toBeGreaterThan(0.5);
+  expect(visual.getSideReach()).toBeGreaterThan(1);
+  expect(visual.groundTrail[0].x).toBeCloseTo(state.x);
+  expect(visual.groundTrail[0].z).toBeCloseTo(state.z);
+  expect(visual.groundTrail.at(-1).x).toBeCloseTo(0);
+  expect(visual.groundTrail.at(-1).z).toBeGreaterThan(state.z + 1);
+  expect(at('Head').x - at('A10').x).toBeLessThan(0.7);
+  expect(at('Head').distanceTo(at('A10'))).toBeGreaterThan(1.2);
+  state.isMunching = true;
+  for (let i = 0; i < 30; i++) tick();
+  state.munchProgress = 0.5;
+  const jaw = bone('Jaw_L').quaternion.clone();
+  for (let i = 0; i < 15; i++) tick();
+  expect(bone('Jaw_L').quaternion.angleTo(jaw)).toBeGreaterThan(0.3);
+  state.isMunching = false;
+  state.isHiding = true;
+  for (let i = 0; i < 60; i++) tick();
+  expect(at('Head').y).toBeLessThan(initial.y - 0.025);
+  let lift = 0;
+  for (let i = 0; i < 100; i++) {
+    state.x += 0.005;
+    tick();
+    lift = Math.max(lift, at('Grip_A4').y);
+  }
+  expect(lift).toBeGreaterThan(0.1);
+  state.isHiding = false;
+  for (let i = 0; i < 60; i++) {
+    state.y += 0.015;
+    tick(0.3);
+  }
+  expect(at('Head').y).toBeGreaterThan(0.85);
+  expect(visual.groundTrail[0].y).toBeGreaterThan(0.8);
+  expect(visual.groundTrail.at(-1).y).toBeCloseTo(0);
+  expect(at('A10').y).toBeLessThan(0.3);
+  const p = new Vector3();
+  for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+    expect(Number.isFinite(mesh.getVertexPosition(i, p).length())).toBe(true);
+  }
+  tick(0.4);
+  expect(visual.groundTrail.every((point) => point.y > 1)).toBe(true);
+  expect(scene.children[0].visible).toBe(false);
+  visual.resetTrail(0, 0, 1);
+  expect(scene.children[0].visible).toBe(true);
+  expect(at('Head').distanceTo(initial)).toBeLessThan(0.001);
+  visual.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('retains the procedural caterpillar when the model is unavailable', () => {
+  const scene = new Scene();
+  const visual = createCaterpillarVisual(scene, createAssetManager());
+  visual.resetTrail(1, 2, 0.72);
+  visual.update(
+    1 / 60,
+    1,
+    { x: 1, y: 0, z: 1.98, bodyScale: 0.72, speed: 1, yaw: 0 },
+    0,
+  );
+  expect(visual.position.z).toBeCloseTo(1.98);
+  expect(visual.getSideReach()).toBeGreaterThan(0);
+  visual.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it.each([
+  ['cuckooflower', 'Cuckooflower', 'FourPetals'],
+  ['garlic_mustard', 'GarlicMustard', 'MustardLeaves'],
+])(
+  'meets the moving %s fruit at the mouth and removes one arm per bite',
+  (kind, stem, foliage) => {
+    const scene = new Scene();
+    const layout = createWorldLayout(
+      ORANGE_TIP_SPECIES,
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    const flora = createFloraVisuals(scene, layout, assets);
+    const visual = createCaterpillarVisual(scene, assets);
+    const host = layout.plants.find((p) => p.kind === kind);
+    const arms = scene
+      .getObjectByName(stem)
+      .parent.parent.children.filter(
+        (o) => o.children[0]?.name === 'SiliqueArm',
+      );
+    expect(arms.length).toBe(3);
+    const x = host.x,
+      z = host.z + 0.82;
+    visual.resetTrail(x, z);
+    const state = {
+      x,
+      y: 0,
+      z,
+      yaw: 0,
+      speed: 0,
+      bodyScale: 0.72,
+      isHiding: false,
+      isMunching: true,
+      munchTargetId: host.id,
+      munchProgress: 0,
+    };
+    for (let n = 0; n < 3; n++) {
+      const point = flora.getActiveBiteTarget(layout.plants, host.id, x, z);
+      expect(point).not.toBeNull();
+      for (let k = 1; k < 50; k++) {
+        state.munchProgress = k / 50;
+        visual.update(1 / 60, k / 60, state, 0, point);
+        flora.update(
+          k / 60,
+          layout.plants,
+          false,
+          0,
+          host.id,
+          state.munchProgress,
+          visual.mouth,
+        );
+      }
+      const touching = arms.filter(
+        (arm) =>
+          arm.visible &&
+          arm.localToWorld(new Vector3(0, 1, 0)).distanceTo(visual.mouth) <
+            0.005,
+      );
+      expect(touching).toHaveLength(1);
+      expect(
+        scene.getObjectByName('Grip_A4').getWorldPosition(new Vector3()).y,
+      ).toBeCloseTo(0.055 * 0.72, 3);
+      host.bitesRemaining--;
+      // The renderer asks for the next target before updating the plant.
+      if (host.bitesRemaining > 0)
+        expect(
+          flora.getActiveBiteTarget(layout.plants, host.id, x, z),
+        ).not.toBeNull();
+      flora.update(1, layout.plants, false, 0, null, 0);
+      expect(touching[0].visible).toBe(false);
+      expect(arms.filter((a) => a.visible)).toHaveLength(2 - n);
+    }
+    expect(flora.getActiveBiteTarget(layout.plants, host.id, x, z)).toBeNull();
+    expect(scene.getObjectByName(foliage).visible).toBe(true);
+    visual.dispose();
+    flora.dispose();
+    expect(scene.children).toHaveLength(0);
+  },
+);
+
+it('grounds both ends of the oak and clears the animated fifth instar between them', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  // Measure the animated fifth instar as it crawls into cover and settles.
+  const visual = createCaterpillarVisual(scene, assets);
+  const mesh = scene.getObjectByName('OrangeTip');
+  const bodyScale = ORANGE_TIP_SPECIES.instarScales.at(-1);
+  const state = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    speed: 1,
+    bodyScale,
+    isHiding: false,
+    isMunching: false,
+    munchProgress: 0,
+  };
+  visual.resetTrail(0, 0, bodyScale);
+  const p = new Vector3();
+  let height = 0;
+  for (let frame = 0; frame < 90; frame++) {
+    if (frame < 45) state.z -= 1 / 60;
+    else {
+      state.isHiding = true;
+      state.speed = 0;
+    }
+    visual.update(1 / 60, frame / 60, state, 0);
+    if (frame % 5 !== 0) continue;
+    scene.updateMatrixWorld(true);
+    for (let k = 0; k < mesh.geometry.attributes.position.count; k++) {
+      mesh.getVertexPosition(k, p).applyMatrix4(mesh.matrixWorld);
+      height = Math.max(height, p.y);
+    }
+  }
+  expect(height).toBeGreaterThan(0.4);
+  visual.dispose();
+
+  const oaks = layout.shelters.filter((s) => s.kind === 'oak_leaf');
+  for (const manager of [assets, createAssetManager()]) {
+    const flora = createFloraVisuals(scene, layout, manager);
+    flora.update(1.4, layout.plants, false, 0, null, 0);
+    scene.updateMatrixWorld(true);
+    const curls = [];
+    scene.traverse((obj) => {
+      if (obj.name === 'OakCurl') curls.push(obj);
+    });
+    expect(curls).toHaveLength(oaks.length);
+    curls.forEach((curl, i) => {
+      if (manager === assets) expect(curl.material.map).toBeTruthy();
+      const ends = ['base', 'tip'].map((end) =>
+        layout.colliders.find((c) => c.id === oaks[i].id + '-' + end),
+      );
+      const blade = curl.geometry.attributes.position;
+      if (manager !== assets) {
+        expect(curl.geometry.attributes.color.count).toBe(blade.count);
+      }
+      const grounded = new Set();
+      let overhang = -Infinity;
+      for (let k = 0; k < blade.count; k++) {
+        p.fromBufferAttribute(blade, k).applyMatrix4(curl.matrixWorld);
+        if (p.y > Math.max(height, 0.65)) continue;
+        // Any low part of the blade must lie inside one of the two solid ends.
+        const distances = ends.map(({ x, z, axis, radius }) => {
+          const across = (p.x - x) * axis.z - (p.z - z) * axis.x;
+          const along = (p.x - x) * axis.x + (p.z - z) * axis.z;
+          return (
+            Math.hypot(across, Math.max(0, Math.abs(along) - axis.halfLength)) -
+            radius
+          );
+        });
+        overhang = Math.max(overhang, Math.min(...distances));
+        if (p.y <= 0) grounded.add(distances.indexOf(Math.min(...distances)));
+      }
+      expect(grounded.size).toBe(2);
+      expect(
+        overhang,
+        manager === assets ? 'Blender' : 'fallback',
+      ).toBeLessThanOrEqual(0);
+    });
+    flora.dispose();
+  }
+});
+
+it('keeps the arch above the final instar outside the crown', () => {
+  const fern = assets.instantiate('shelter.fern').getObjectByName('FernCrown');
+  const vertices = fern.geometry.attributes.position;
+  fern.updateWorldMatrix(true, false);
+  const p = new Vector3();
+  let minY = Infinity;
+  for (let i = 0; i < vertices.count; i++) {
+    p.fromBufferAttribute(vertices, i).applyMatrix4(fern.matrixWorld);
+    if (Math.hypot(p.x, p.z) > 0.19) minY = Math.min(minY, p.y);
+  }
+  expect(minY).toBeGreaterThan(0.63);
+});
+it('scales ground cover with the graphics setting and restores the seeded view', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  const floor = addUnderstory(scene, layout);
+  const grass = scene.getObjectByName('Woodland grasses');
+  const dew = scene.getObjectByName('Dew');
+  floor.focus(0, 0, quality.high.detailRadius);
+  const count = grass.count;
+  const initial = dew.instanceMatrix.array.slice(0, dew.count * 16);
+  expect(initial.length).toBeGreaterThan(0);
+  floor.focus(0, 0, quality.performance.detailRadius);
+  expect(grass.count).toBeLessThan(count);
+  expect(dew.visible).toBe(false);
+  floor.focus(0, 0, quality.ultra.detailRadius);
+  expect(grass.count).toBeGreaterThan(count);
+  expect(dew.visible).toBe(true);
+  floor.focus(8, 4, quality.high.detailRadius);
+  floor.focus(0, 0, quality.high.detailRadius);
+  expect(dew.instanceMatrix.array.slice(0, dew.count * 16)).toEqual(initial);
+  floor.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('anchors the fern roots, clears the first approach and leaves collisions unchanged', () => {
+  for (const seed of [9, 101, 728]) {
+    const scene = new Scene();
+    const layout = createWorldLayout(
+      ORANGE_TIP_SPECIES,
+      WOODLAND_EDGE_HABITAT,
+      seed,
+    );
+    const original = structuredClone(layout.colliders);
+    const floor = addUnderstory(scene, layout);
+    floor.focus(0, 0, quality.high.detailRadius);
+    const roots = scene.getObjectByName('Fern rootlets');
+    const ferns = layout.shelters.filter((s) => s.kind === 'fern');
+    expect(roots.count).toBe(ferns.length);
+    ferns.forEach((fern, index) => {
+      const matrix = roots.instanceMatrix.array;
+      expect(matrix[16 * index + 12]).toBeCloseTo(fern.x);
+      expect(matrix[16 * index + 14]).toBeCloseTo(fern.z);
+    });
+    for (const name of [
+      'Moss colonies',
+      'Moss capsules',
+      'Woodland grasses',
+      'Spring ground foliage',
+    ]) {
+      const mesh = scene.getObjectByName(name);
+      let intrusion = false;
+      for (let i = 0; i < mesh.count; i++) {
+        const x = mesh.instanceMatrix.array[16 * i + 12],
+          z = mesh.instanceMatrix.array[16 * i + 14];
+        if (z > -4 && z < 0 && Math.abs(x - 0.23 * z) < 0.699) intrusion = true;
+        if (layout.plants.some((p) => Math.hypot(p.x - x, p.z - z) < 0.859))
+          intrusion = true;
+      }
+      expect(intrusion).toBe(false);
+    }
+    expect(layout.colliders).toEqual(original);
+    floor.dispose();
+    expect(scene.children).toHaveLength(0);
+  }
+});
+
+it('reselects detail on camera turns, and updates the grass under the feet between selections', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  const floor = addUnderstory(scene, layout);
+  const moss = scene.getObjectByName('Moss colonies');
+  const camera = new PerspectiveCamera(38, 1, 0.1, 60);
+  const trail = Array.from(
+    { length: 6 },
+    (_, i) => new Vector3(0, 0, i * 0.22),
+  );
+  const radius = quality.high.detailRadius;
+  floor.focus(0, 0, radius);
+  const all = moss.count;
+  camera.position.set(0, 1, 1);
+  camera.lookAt(0, 0.25, -3);
+  floor.focus(0, 0, radius, trail, camera);
+  expect(moss.count).toBeGreaterThan(0);
+  expect(moss.count).toBeLessThan(all);
+  const first = moss.instanceMatrix.array.slice(0, moss.count * 16);
+  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>' };
+  moss.material.onBeforeCompile(shader);
+  trail[0].x = 0.16;
+  floor.focus(0.16, 0, radius, trail, camera);
+  expect(shader.uniforms.back.value[0].x).toBeCloseTo(0.16);
+  camera.lookAt(0, 0.25, 5);
+  floor.focus(0, 0, radius, trail, camera);
+  expect(moss.instanceMatrix.array.slice(0, moss.count * 16)).not.toEqual(
+    first,
+  );
+  camera.lookAt(0, 0.25, -3);
+  floor.focus(0, 0, radius, trail, camera);
+  expect(moss.instanceMatrix.array.slice(0, moss.count * 16)).toEqual(first);
+  floor.dispose();
+});

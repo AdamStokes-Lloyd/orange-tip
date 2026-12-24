@@ -11,6 +11,7 @@ import {
   createGameSimulation,
   isChrysalisVisible,
   isLarvaVisible,
+  MUNCH_DURATION,
   PUPATION_CLIMB_END,
   PUPATION_GROUND_APPROACH,
   type GameEvent,
@@ -52,6 +53,45 @@ function crawlTowards(
 }
 
 describe('worldLayout & shelter fairness', () => {
+  it('lets each instar cross the oak arch and blocks hiding through either folded end', () => {
+    const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+    sim.start();
+    for (const oak of sim.shelters.filter((s) => s.kind === 'oak_leaf')) {
+      const cos = Math.cos(oak.rotation);
+      const sin = Math.sin(oak.rotation);
+      const at = (x: number, z: number) => ({
+        x: oak.x + cos * x + sin * z,
+        z: oak.z - sin * x + cos * z,
+      });
+      const ends = sim.colliders.filter((c) => c.id.startsWith(oak.id + '-'));
+      expect(ends).toHaveLength(2);
+      for (const scale of ORANGE_TIP_SPECIES.instarScales) {
+        const r = scale * ORANGE_TIP_SPECIES.baseBodyRadius;
+        const resolve = (x: number, z: number) => {
+          const p = at(x, z);
+          return resolveCircleCollisions(p.x, p.z, r, ends, sim.layout.gladeRadius, 0);
+        };
+        for (let i = -18; i <= 18; i++) {
+          expect(resolve(0, i / 10).contacts).toHaveLength(0);
+        }
+        for (const side of [-1, 1]) {
+          const hit = resolve(side * 1.48, 0.3);
+          expect(hit.contacts).toHaveLength(1);
+          const normal = hit.contacts[0];
+          expect(normal.normalX * cos - normal.normalZ * sin).toBeCloseTo(side);
+        }
+      }
+      for (const side of [-1, 1]) {
+        Object.assign(sim.caterpillar, at(side * 1.82, 0));
+        sim.step(1 / 60, { wishX: 0, wishZ: 0, hideHeld: true });
+        expect(sim.caterpillar.isHidden).toBe(false);
+        Object.assign(sim.caterpillar, at(0, side * 1.1));
+        sim.step(1 / 60, { wishX: 0, wishZ: 0, hideHeld: true });
+        expect(sim.caterpillar.isHidden).toBe(true);
+      }
+    }
+  });
+
   it('guarantees deterministic layout, sufficient nutrition, and reachable shelters across 30 seeds', () => {
     const layoutA = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);
     const layoutB = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);
@@ -136,6 +176,29 @@ describe('Solid object collision detection', () => {
 });
 
 describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
+  it.each([20, 30, 60])('times three bites in 2.5 seconds at %i fps', (fps) => {
+    const sim = createGameSimulation(
+      { ...ORANGE_TIP_SPECIES, predator: { ...ORANGE_TIP_SPECIES.predator, spotRadius: 0 } },
+      WOODLAND_EDGE_HABITAT,
+      101,
+    );
+    sim.start();
+    const host = sim.plants[0];
+    expect(crawlTowards(sim, host.x, host.z, 0.8).arrived).toBe(true);
+    const idle = { wishX: 0, wishZ: 0, hideHeld: false };
+    sim.step(1 / fps, { ...idle, hideHeld: true });
+    // Hide preserves a partial bite. Subtract it from the expected frame times.
+    const paused = sim.caterpillar.munchProgress;
+    const bites: number[] = [];
+    for (let frame = 1; frame <= 2.5 * fps; frame++) {
+      const events = sim.step(1 / fps, idle);
+      if (events.some((e) => e.type === 'munch')) bites.push(frame);
+    }
+    expect(bites).toEqual([1, 2, 3].map((n) => Math.ceil((n - paused) * fps * 5 / 6 - 1e-9)));
+    expect(host.bitesRemaining).toBe(0);
+    expect(sim.caterpillar.munchProgress).toBe(0);
+  });
+
   it('stays in title phase until start() and clamps movement to the glade', () => {
     const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
     expect(sim.phase).toBe('title');
@@ -273,6 +336,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     const follow = createFollowCamera();
     follow.resize(390, 844);
     const proxyCat = {
+      groundTrail: [],
       position: new Vector3(0, 0.2, 0),
       getYaw: () => sim.caterpillar.yaw,
       getSideReach: () => 0,
@@ -401,6 +465,50 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
   });
 });
 
+describe('recovery blink after a hit', () => {
+  const still = () => ({ wishX: 0, wishZ: 0, hideHeld: false });
+
+  it('ends with the run, so the larva does not flicker behind the end card', () => {
+    const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 3);
+    sim.start();
+    for (let i = 0; i < 6000 && sim.phase !== 'caught'; i++) sim.step(0.05, still());
+    expect(sim.phase).toBe('caught');
+    expect(sim.stats.hitsTaken).toBe(ORANGE_TIP_SPECIES.maxVitality);
+    expect(sim.caterpillar.graceTimer).toBe(0);
+  });
+
+  it('ends when pupation starts, even straight after a hit', () => {
+    // One bite to full size beside a watchful Robin: wait for a hit, then go.
+    const [host] = ORANGE_TIP_SPECIES.hostPlants;
+    const species = {
+      ...ORANGE_TIP_SPECIES,
+      maxVitality: 50,
+      hostPlants: [{ ...host, nutrition: 100 }],
+      predator: { ...ORANGE_TIP_SPECIES.predator, spotRadius: 40, cooldown: 0 },
+    };
+    const sim = createGameSimulation(species, WOODLAND_EDGE_HABITAT, 101);
+    sim.start();
+    crawlTowards(sim, sim.plants[0].x, sim.plants[0].z, 0.72);
+    stepMany(sim, 40, 0.05, still);
+    expect(sim.phase).toBe('ready_to_pupate');
+    const stem = sim.pupationStem;
+    crawlTowards(sim, stem.x, stem.z, stem.radius + 0.4);
+    for (let i = 0; i < 400; i++) {
+      if (sim.step(0.05, still()).some((e) => e.type === 'player_hit')) break;
+    }
+    expect(sim.caterpillar.graceTimer).toBeGreaterThan(2);
+    for (let i = 0; i < 40 && sim.phase === 'ready_to_pupate'; i++) {
+      sim.step(0.05, {
+        wishX: stem.x - sim.caterpillar.x,
+        wishZ: stem.z - sim.caterpillar.z,
+        hideHeld: false,
+      });
+    }
+    expect(sim.phase).toBe('pupating');
+    expect(sim.caterpillar.graceTimer).toBe(0);
+  });
+});
+
 describe('feeding pause and pupation approach', () => {
   const calmPredator = {
     ...ORANGE_TIP_SPECIES.predator,
@@ -444,9 +552,11 @@ describe('feeding pause and pupation approach', () => {
       expect(sim.caterpillar.growth).toBe(growthBefore);
     }
 
-    sim.step(0.05, { wishX: 0, wishZ: 0, hideHeld: false });
+    // Resume halfway to the next bite boundary, even when almost finished.
+    const resumeDt = Math.min(0.05, (1 - pausedAt) * MUNCH_DURATION / 2);
+    sim.step(resumeDt, { wishX: 0, wishZ: 0, hideHeld: false });
     expect(sim.caterpillar.isMunching).toBe(true);
-    expect(sim.caterpillar.munchProgress).toBeGreaterThan(pausedAt);
+    expect(sim.caterpillar.munchProgress).toBeCloseTo(pausedAt + resumeDt / MUNCH_DURATION, 6);
     expect(sim.caterpillar.munchTargetId).toBe(targetId);
 
     const resumed: GameEvent[] = [];

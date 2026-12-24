@@ -3,12 +3,14 @@
 
 import {
   ACESFilmicToneMapping,
+  PCFShadowMap,
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createNatureAudio } from './audio';
 import { createBirdVisual } from './bird';
+import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { createFloraVisuals, type FloraVisuals } from './flora';
@@ -16,7 +18,8 @@ import { createFollowCamera } from './followCamera';
 import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
-import { createWorld } from './world';
+import { quality, readQuality } from './quality';
+import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
 function readLayoutSeed(): number {
   const raw = new URLSearchParams(window.location.search).get('seed');
@@ -25,19 +28,34 @@ function readLayoutSeed(): number {
   return Number.isFinite(parsed) ? parsed >>> 0 : Date.now();
 }
 
+const bootScreen = createBootScreen();
+
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing the #game canvas');
 
+  // Ask for WebGL first. A phone that cannot run the game should say so
+  // before it downloads anything.
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+
+  // Ask for the floor textures straight after the models. They share the wait,
+  // but never hold up a model that play cannot start without.
+  let textures: WorldTextures | null = null;
   const assets = createAssetManager('./models/manifest.json');
-  await assets.loadManifest();
+  await assets.loadManifest(bootScreen.setProgress, () => {
+    textures = loadWorldTextures();
+  });
 
   const sim = createGameSimulation(
     ORANGE_TIP_SPECIES,
     WOODLAND_EDGE_HABITAT,
     readLayoutSeed(),
   );
-  const world = createWorld(sim.layout);
+  const world = createWorld(sim.layout, textures ?? loadWorldTextures());
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const bird = createBirdVisual(world.scene, assets);
@@ -45,11 +63,14 @@ async function boot() {
   const input = createInput(canvas);
   const audio = createNatureAudio();
 
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
+  let level = readQuality();
+  function applyQuality() {
+    const settings = quality[level];
+    renderer.shadowMap.enabled = settings.shadowSize > 0;
+    world.setQuality(level);
+  }
+  applyQuality();
+  renderer.shadowMap.type = PCFShadowMap;
   renderer.outputColorSpace = SRGBColorSpace;
   // Softens bright sunlit highlights so the warm spring palette stays photographic.
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -65,6 +86,17 @@ async function boot() {
   }
 
   const hud = createHud({
+    quality: level,
+    onQualityChange(next) {
+      level = next;
+      applyQuality();
+      resize();
+      try {
+        window.localStorage.setItem('orange-tip.quality', level);
+      } catch {
+        // The current session still uses the chosen settings.
+      }
+    },
     onStart() {
       audio.unlock();
       sim.start();
@@ -115,8 +147,7 @@ async function boot() {
       1,
       Math.round(window.visualViewport?.height ?? window.innerHeight),
     );
-    // Cap pixel ratio at 2 so high-DPI phones stay cool and smooth at 60fps.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality[level].pixelRatio));
     renderer.setSize(width, height);
     follow.resize(width, height);
   }
@@ -200,8 +231,19 @@ async function boot() {
     }
   }
 
+  let drawn = false;
   function frame(now: number) {
+    try {
+      tick(now);
+    } catch (error) {
+      // Before the first picture, stop and explain. Afterwards, log and play on.
+      if (!drawn) return stopBoot(error);
+      console.error(error);
+    }
     requestAnimationFrame(frame);
+  }
+
+  function tick(now: number) {
     if (tabHidden) return;
 
     // Cap the step so switching phone apps never flings the caterpillar.
@@ -222,7 +264,6 @@ async function boot() {
       handleEvents(events);
       syncInputOverlayState();
 
-      world.update(dt, elapsed);
       const biteTarget = flora.getActiveBiteTarget(
         sim.plants,
         sim.caterpillar.munchTargetId,
@@ -243,6 +284,8 @@ async function boot() {
         sim.pupationProgress,
         sim.caterpillar.isMunching ? sim.caterpillar.munchTargetId : null,
         sim.caterpillar.munchProgress,
+        caterpillar.mouth,
+        caterpillar.position,
       );
       bird.update(sim.bird, elapsed);
       follow.update(
@@ -258,10 +301,18 @@ async function boot() {
       hud.sync(sim);
     }
 
+    world.update(guideOpen ? 0 : dt, elapsed, sim.caterpillar, caterpillar.groundTrail, follow.camera);
     renderer.render(world.scene, follow.camera);
+    drawn = true;
+    bootScreen.finish();
   }
 
   requestAnimationFrame(frame);
 }
 
-void boot();
+function stopBoot(error: unknown) {
+  console.error('[Boot] Orange-tip could not start.', error);
+  bootScreen.fail();
+}
+
+boot().catch(stopBoot);

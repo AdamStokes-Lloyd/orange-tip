@@ -2,7 +2,7 @@
   "notes": "Set any entry's \"glb\" field to a relative path such as \"./models/orange_tip.glb\" to replace the built-in procedural low-poly model with your own Blender glTF export.",
   "assets": {
     "caterpillar.orange_tip": {
-      "glb": null,
+      "glb": "./models/orange-tip.glb",
       "targetHeight": 0.48,
       "yOffset": 0,
       "rotationY": 0
@@ -14,13 +14,13 @@
       "rotationY": 0
     },
     "plant.cuckooflower": {
-      "glb": null,
+      "glb": "./models/cuckooflower.glb",
       "targetHeight": 2.0,
       "yOffset": 0,
       "rotationY": 0
     },
     "plant.garlic_mustard": {
-      "glb": null,
+      "glb": "./models/garlic-mustard.glb",
       "targetHeight": 2.3,
       "yOffset": 0,
       "rotationY": 0
@@ -32,13 +32,13 @@
       "rotationY": 0
     },
     "shelter.fern": {
-      "glb": null,
+      "glb": "./models/fern.glb",
       "targetHeight": 1.65,
       "yOffset": 0,
       "rotationY": 0
     },
     "shelter.oak_leaf": {
-      "glb": null,
+      "glb": "./models/oak-leaf.glb",
       "targetHeight": 0.85,
       "yOffset": 0,
       "rotationY": 0

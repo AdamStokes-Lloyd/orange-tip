@@ -15,6 +15,7 @@ import {
 } from './collision';
 import {
   createWorldLayout,
+  OAK_OPENING_HALF_WIDTH,
   type PlantInstance,
   type PupationStem,
   type ShelterInstance,
@@ -143,7 +144,7 @@ const ACCEL_EASE = 8.0;
 const BRAKE_EASE = 16.0;
 const HIDE_BRAKE_EASE = 24.0;
 
-const MUNCH_DURATION = 0.68;
+export const MUNCH_DURATION = 20 / 24; // One Feed cycle at the Blender scene frame rate.
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
 const PUPATION_DURATION = 3.6;
@@ -406,13 +407,16 @@ export function createGameSimulation(
     // Slight rim forgiveness when actively holding Hide right at a fern/leaf edge.
     const grace = hideHeld ? SHELTER_FRINGE_GRACE : 0;
     for (const shelter of layout.shelters) {
-      if (
-        Math.hypot(caterpillar.x - shelter.x, caterpillar.z - shelter.z) <=
-        shelter.coverRadius + grace
-      ) {
-        insideCover = true;
-        break;
+      const dx = caterpillar.x - shelter.x;
+      const dz = caterpillar.z - shelter.z;
+      if (Math.hypot(dx, dz) > shelter.coverRadius + grace) continue;
+      if (shelter.kind === 'oak_leaf') {
+        // The closed ends block entry even when Hide grants extra reach.
+        const across = dx * Math.cos(shelter.rotation) - dz * Math.sin(shelter.rotation);
+        if (Math.abs(across) > OAK_OPENING_HALF_WIDTH + grace) continue;
       }
+      insideCover = true;
+      break;
     }
 
     caterpillar.inShelter = insideCover;
@@ -482,8 +486,9 @@ export function createGameSimulation(
       caterpillar.isMunching = true;
       caterpillar.munchProgress += dt / MUNCH_DURATION;
 
-      if (caterpillar.munchProgress >= 1) {
-        caterpillar.munchProgress = 0;
+      if (caterpillar.munchProgress >= 1 - 1e-9) {
+        // Keep the fraction of this frame spent on the next bite.
+        caterpillar.munchProgress = Math.max(0, caterpillar.munchProgress - 1);
         nearestHost.bitesRemaining = Math.max(0, nearestHost.bitesRemaining - 1);
         const plantInfo = findPlantSpecies(species, nearestHost.kind);
 
@@ -509,11 +514,13 @@ export function createGameSimulation(
           });
         }
 
+        if (!caterpillar.isMunching) caterpillar.munchProgress = 0;
         checkInstarUpgrade(events);
 
         if (caterpillar.growth >= 100 && phase === 'playing') {
           phase = 'ready_to_pupate';
           caterpillar.isMunching = false;
+          caterpillar.munchProgress = 0;
           caterpillar.munchTargetId = null;
           events.push({ type: 'pupation_ready' });
         }
@@ -601,6 +608,8 @@ export function createGameSimulation(
       pupationGoalAngle = Math.atan2(PUPATION_GIRDLE_Z, PUPATION_GIRDLE_X);
       pupationGoalDist = gripDist;
       caterpillar.speed = 0;
+      // A hit just before the stem must not leave the larva blinking up it.
+      caterpillar.graceTimer = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
       caterpillar.isHidden = false;
@@ -883,6 +892,8 @@ export function createGameSimulation(
           });
           if (caterpillar.vitality <= 0) {
             phase = 'caught';
+            // Nothing counts this down once play stops, and the larva blinks while it runs.
+            caterpillar.graceTimer = 0;
             bird.state = 'recover';
             birdStateTimer = 0;
             bird.telegraphProgress = 0;

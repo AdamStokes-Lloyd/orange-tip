@@ -1,7 +1,4 @@
-// Renders the Orange-tip caterpillar: blue-green with a pale stripe along each side.
-// The body is a chain of spheres following the path the head has walked, with
-// instar growth scaling, organic pitched inchworm crawl waves, munching head-bobs,
-// hiding tuck poses, smooth pupation bark climbing, and optional Blender .glb swap.
+// The skinned Orange-tip and procedural fallback share one path and camera anchor.
 
 import {
   CanvasTexture,
@@ -18,6 +15,7 @@ import {
 import type { AssetManager } from './assets/assetManager';
 import type { BitePoint } from './floraBite';
 import { isLarvaVisible, type CaterpillarState } from './game/simulation';
+import { createStrideAnimator, isStrideRig } from './stride';
 
 const BODY_COLOUR = 0x5ecfc0;
 const STRIPE_COLOUR = 0xfff6e8;
@@ -45,6 +43,10 @@ const FEED_LIFT_WEIGHTS = [1, 0.64, 0.3, 0.08];
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
   readonly position: Vector3;
+  /** Six points on the trail where vegetation yields under the body. */
+  readonly groundTrail: readonly Vector3[];
+  /** Current jaw tip for visual contact with the food. */
+  readonly mouth?: Vector3;
   getYaw(): number;
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
@@ -67,6 +69,7 @@ export function createCaterpillarVisual(
   scene.add(root);
 
   const customModel = assets.instantiate('caterpillar.orange_tip');
+  const motion = customModel && isStrideRig(customModel) ? createStrideAnimator(customModel) : null;
   let customPivot: Group | null = null;
   const segments: Group[] = [];
   const jaws: Mesh[] = [];
@@ -172,8 +175,11 @@ export function createCaterpillarVisual(
   let hasBiteTarget = false;
   let biteProgress = 0;
 
+  const groundTrail = Array.from({length: 6}, () => new Vector3());
   const position = new Vector3();
   const here = new Vector3();
+  const mouth = new Vector3();
+  const headBone = motion && customModel?.getObjectByName('Head');
   const ahead = new Vector3();
 
   resetTrail(0, 0, 0.72);
@@ -187,17 +193,24 @@ export function createCaterpillarVisual(
     hideBlend = 0;
     feedBlend = 0;
     crawlPhase = 0;
+    motion?.reset();
+    motion?.animate(0, 0, smoothScale, 0, null);
+    root.visible = true;
     hasBiteTarget = false;
     biteProgress = 0;
     trail.length = 0;
     const maxLength = (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE;
     const steps = Math.max(12, Math.round(maxLength / TRAIL_STEP));
-    for (let i = steps; i >= 1; i--) {
-      const distance = i * TRAIL_STEP;
-      const bend = Math.sin((distance / maxLength) * Math.PI) * 0.16;
-      trail.push(new Vector3(x + bend, 0, z + distance));
+    let lastBend = 0;
+    let depth = z;
+    for (let i = 1; i <= steps; i++) {
+      const bend = Math.sin((i / steps) * Math.PI) * 0.16;
+      depth += Math.sqrt(TRAIL_STEP ** 2 - (bend - lastBend) ** 2);
+      trail.push(new Vector3(x + bend, 0, depth));
+      lastBend = bend;
     }
-    layout(0, false);
+    trail.reverse();
+    layout(null);
   }
 
   function recordHead(bodyLength: number) {
@@ -225,34 +238,20 @@ export function createCaterpillarVisual(
   }
 
   function pointBehind(distance: number, target: Vector3) {
-    let remaining = distance;
-    let newerX = headX;
-    let newerY = headY;
-    let newerZ = headZ;
-
-    for (let i = trail.length - 1; i >= 0; i--) {
-      const older = trail[i];
-      const span = Math.hypot(
-        newerX - older.x,
-        newerY - older.y,
-        newerZ - older.z,
-      );
-      if (span >= remaining && span > 0) {
-        const t = remaining / span;
-        target.set(
-          newerX + (older.x - newerX) * t,
-          newerY + (older.y - newerY) * t,
-          newerZ + (older.z - newerZ) * t,
-        );
-        return;
-      }
-      remaining -= span;
-      newerX = older.x;
-      newerY = older.y;
-      newerZ = older.z;
+    // Only the span to the newest point is partial. All previous spans are
+    // TRAIL_STEP long, so each joint can sample the path in constant time.
+    const last = trail.length - 1;
+    target.set(headX, headY, headZ);
+    const firstSpan = target.distanceTo(trail[last]);
+    if (distance <= firstSpan) {
+      if (firstSpan > 0) target.lerp(trail[last], distance / firstSpan);
+      return;
     }
-
-    target.set(newerX, newerY, newerZ);
+    const steps = (distance - firstSpan) / TRAIL_STEP;
+    const whole = Math.floor(steps);
+    const index = last - whole;
+    if (index <= 0) target.copy(trail[0]);
+    else target.lerpVectors(trail[index], trail[index - 1], steps - whole);
   }
 
   function waveHeight(index: number): number {
@@ -271,13 +270,27 @@ export function createCaterpillarVisual(
     return weight * 0.26 * smoothScale * feedBlend;
   }
 
-  function layout(time: number, isMunching: boolean) {
+  function layout(bite: number | null) {
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
+    for (let i = 0; i < groundTrail.length; i++) {
+      pointBehind(bodyLength * i / (groundTrail.length - 1), groundTrail[i]);
+    }
     const squashFactor = 1 - hideBlend * 0.26;
     const feeding = feedBlend > 0.02 && hasBiteTarget;
 
     if (customPivot) {
+      customPivot.position.set(headX, headY, headZ);
+      if (motion) {
+        customPivot.scale.setScalar(smoothScale);
+        sideReach = motion.bend(smoothScale, yaw, pointBehind, feeding ? biteTarget : null, feedBlend);
+        position.set(headX, headY + 0.21 * smoothScale, headZ);
+        pointBehind(bodyLength * 0.45, here);
+        shadow.position.set(here.x, 0.005, here.z);
+        shadow.scale.setScalar(smoothScale);
+        shadow.visible = headY < 0.35;
+        return;
+      }
       const lift = feedLift(0);
       customPivot.position.set(headX, headY + lift, headZ);
       customPivot.rotation.set(feeding ? -0.28 * feedBlend : 0, -yaw, 0);
@@ -323,9 +336,7 @@ export function createCaterpillarVisual(
       const wave = waveHeight(i);
       const lift = feedLift(i);
       const munchBob =
-        i === 0 && isMunching
-          ? Math.abs(Math.sin(time * 13)) * 0.025 * smoothScale * feedBlend
-          : 0;
+        i === 0 && bite !== null ? Math.sin(Math.PI * bite) * 0.025 * smoothScale * feedBlend : 0;
 
       // Rest belly cleanly above y = 0.006 so ground decals never slice lower flanks.
       const baseY =
@@ -343,7 +354,7 @@ export function createCaterpillarVisual(
 
       if (i === 0) {
         const pitch = feeding
-          ? -0.55 * feedBlend + Math.sin(time * 13) * 0.06 * feedBlend
+          ? -0.55 * feedBlend + Math.sin((bite ?? 0) * Math.PI * 2) * 0.06 * feedBlend
           : 0;
         segment.rotation.set(pitch, -yaw, 0);
         position.set(segment.position.x, y, segment.position.z);
@@ -378,10 +389,13 @@ export function createCaterpillarVisual(
 
   return {
     position,
+    groundTrail,
+    mouth,
     getYaw: () => yaw,
     getSideReach: () => sideReach,
     resetTrail,
     update(dt, time, state, pupationProgress, nextBiteTarget = null) {
+      const travel = Math.hypot(state.x - headX, state.y - headY, state.z - headZ);
       headX = state.x;
       headY = state.y;
       headZ = state.z;
@@ -417,23 +431,37 @@ export function createCaterpillarVisual(
         hasBiteTarget = false;
       }
 
-      if (state.speed > 0.04) {
+      if (!motion && state.speed > 0.04) {
         crawlPhase += dt * (4.5 + state.speed * 4.2);
       }
 
       const bodyLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
-      recordHead(bodyLength);
-      layout(time, state.isMunching);
-
       if (!isLarvaVisible(pupationProgress)) {
+        for (const p of groundTrail) p.set(0, 100, 0);
         root.visible = false;
-      } else if (state.graceTimer > 0) {
+        return;
+      }
+      const bite = state.isMunching ? state.munchProgress : null;
+      motion?.animate(dt, travel, smoothScale, hideBlend, bite);
+      recordHead(bodyLength);
+      layout(bite);
+      if (bite !== null) {
+        if (headBone) {
+          // Blender's +Y is forward in the head bone's local coordinates.
+          headBone.localToWorld(mouth.set(0, 0.185, -0.074));
+        } else {
+          mouth.set(Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(0.24 * smoothScale).add(position);
+        }
+      }
+
+      if (state.graceTimer > 0) {
         root.visible = Math.floor(time * 14) % 2 === 0;
       } else {
         root.visible = true;
       }
     },
     dispose() {
+      motion?.dispose();
       scene.remove(root);
       for (const item of ownedDisposables) item.dispose();
       shadowGeo.dispose();

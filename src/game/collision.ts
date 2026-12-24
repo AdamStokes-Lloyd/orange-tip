@@ -1,4 +1,4 @@
-// Lightweight circle-vs-circle solid object collision detection and sliding
+// Lightweight circle and capsule solid object collision detection and sliding
 // resolution for the woodland-edge clearing. Designed so any future solid
 // obstacle (stones, mossy logs, tree roots, puddles) plugs straight in.
 
@@ -16,6 +16,8 @@ export interface WorldCollider {
   z: number;
   /** Solid physical radius that entities cannot pass through. */
   radius: number;
+  /** Unit direction and half length of the centre line for a rounded edge. */
+  axis?: { x: number; z: number; halfLength: number };
   /** Optional height metadata used by flight/camera clearance checks. */
   height: number;
 }
@@ -37,7 +39,7 @@ export interface CollisionResolution {
 
 /**
  * Resolves solid collisions between a moving circle `(x, z, bodyRadius)` and
- * all static `WorldCollider` circles plus the circular glade boundary.
+ * all static circles and capsules plus the circular glade boundary.
  * Uses multiple relaxation passes so corner contacts never tunnel or jitter.
  */
 export function resolveCircleCollisions(
@@ -58,8 +60,16 @@ export function resolveCircleCollisions(
   for (let pass = 0; pass < 3; pass++) {
     for (const c of colliders) {
       if (ignoreColliderId && c.id === ignoreColliderId) continue;
-      const dx = x - c.x;
-      const dz = z - c.z;
+      let dx = x - c.x;
+      let dz = z - c.z;
+      const axis = c.axis;
+      if (axis) {
+        // Slide along a continuous edge without catching between little circles.
+        const projection = dx * axis.x + dz * axis.z;
+        const t = Math.max(-axis.halfLength, Math.min(axis.halfLength, projection));
+        dx -= t * axis.x;
+        dz -= t * axis.z;
+      }
       const minSep = bodyRadius + c.radius;
       const distSq = dx * dx + dz * dz;
       if (distSq >= minSep * minSep) continue;
@@ -68,9 +78,9 @@ export function resolveCircleCollisions(
       let nx: number;
       let nz: number;
       if (dist < 1e-6) {
-        // Deterministic push direction if centres coincide exactly.
-        nx = 1;
-        nz = 0;
+        // On the centre line, push perpendicular to it.
+        nx = axis ? axis.z : 1;
+        nz = axis ? -axis.x : 0;
         dist = 0;
       } else {
         nx = dx / dist;

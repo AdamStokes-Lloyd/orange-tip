@@ -1,0 +1,158 @@
+# Woodland Edge — First Light
+
+## Under the oak
+
+[Oak shelter](under-the-oak/shelter.jpg) · [Entrance](under-the-oak/entrance.jpg) · [Midrib](under-the-oak/midrib.jpg) · [Garlic mustard](under-the-oak/mustard.jpg) · [Flowers](under-the-oak/blooms.jpg) · [Feeding](under-the-oak/feeding.jpg) · [Clearing](under-the-oak/clearing.jpg) · [Follow camera](under-the-oak/play.jpg)
+
+These are Three.js captures on High with seed `101` at 960 × 540. The last view uses the normal game camera with the HUD hidden. The others use review cameras. Open [Under the oak.blend](Under%20the%20oak.blend) in Blender 4.5 for the editable pair. The [construction script](shelter_and_mustard.py) generates and packs the vein patterns and exports each model at its own origin before arranging them side by side.
+
+Adam’s September photograph guided the curled entrance of the [oak leaf](../../public/models/oak-leaf.glb). The April close-up supplied the lobes, raised midrib and weathered edges. The leaf curls along its midrib until the stalk end and tip rest in the litter. The arch is sized for the final instar. The two grounded ends have rounded collision boundaries that rotate with the leaf. Crawl through either opening and hold Hide to take cover. The photographs remain outside the repository.
+
+For [garlic mustard](../../public/models/garlic-mustard.glb), the [RHS](https://www.rhs.org.uk/plants/41250/alliaria-petiolata/details) and [Minnesota Wildflowers](https://www.minnesotawildflowers.info/flower/garlic-mustard) informed the changing shape of the toothed leaves, white four-petalled flowers and slender upright fruit. Three additional pods near the ground let a hatchling feed. Only those lower pods disappear, one per bite. They share the cuckooflower’s `SiliqueArm` attachment convention.
+
+The oak contains 4,452 triangles. The mustard contains 8,276 with one pod template. The two GLBs total 579,932 bytes. For the opening view above, replacing the placeholders reduced draw calls from 164 to 111 and increased triangles from 183,044 to 239,590, including shadows. These are renderer counts for one frame. Actual frame rate depends on the device.
+
+## Woodland floor
+
+[Original ground](woodland-floor/before.jpg) · [Refined ground](woodland-floor/after.jpg) · [First approach](woodland-floor/path.jpg) · [Leaf litter](woodland-floor/litter.jpg) · [Rootlets](woodland-floor/roots.jpg)
+
+The first two captures use the same follow camera at 960 × 540 on High, with seed `101` and the HUD hidden. The others use closer review cameras. Compare [undisturbed moss](woodland-floor/moss.jpg) with [the caterpillar crossing it](woodland-floor/crossing.jpg) from the same angle.
+
+Adam’s May photograph informed the contrast between pale moss cushions and darker upright shoots. The September close-ups informed the curved needles and fine stalks. The spring woodland guided the pools of light and the broader leaves at the edge. Autumn and winter references supplied the folds and dark undersides of old litter. The originals stay outside the game and repository.
+
+[Blender’s floor script](floor.py) generates a seamless 1536 × 1536 [soil texture](../../public/models/woodland-floor.jpg) and a 512 × 512 [shared texture](../../public/models/floor-detail.png). The two moss types occupy the lower half and the two leaf silhouettes occupy the upper half. Run the floor command below to regenerate just these textures. The [Three.js ground cover](../../src/understory.ts) supplies the shape of each patch and places the rootlets at the fern crowns.
+
+The ground remains level for collision and foot placement. Six samples along the caterpillar’s trail press the cover down locally. The material restores it as the tail passes or the caterpillar climbs. The graphics settings adjust the viewing distance per layer. Groups outside the camera view are skipped with a margin for shadow casters. Small ground details provide no additional hiding bonus.
+
+## Original First Light study
+
+[See the clearing](first-light/clearing.jpg) · [Flower detail](first-light/bloom.jpg) · [Feeding](first-light/bite.jpg) · [Fern](first-light/shelter.jpg) · [Phone layout](first-light/play.jpg)
+
+The four close and angled views use review cameras in the Three.js scene. The phone layout shows the regular follow camera in a mobile Chromium viewport. Run the game with `?seed=101` to approach the same cuckooflower and fern. The Field Guide (**?**) contains the graphics settings.
+
+Open [First Light.blend](First%20Light.blend) in Blender 4.5. Switch to Material Preview to inspect the packed petal veins. The [plant script](first_light.py) samples flower surfaces and colour from [Silique](Silique.blend), which used Adam’s local photographs as references. The fern is a provisional woodland form. Its nine arches leave space around the solid crown for the final instar. A low side view of a local fern showing the base and a mature cuckooflower pod in profile would help refine both silhouettes.
+
+The [flower](../../public/models/cuckooflower.glb) stores one bowed pod template. Keep its name `SiliqueArm`, base at the origin and tip one unit along local +Z (+Y after export). The game places three copies down low so the hatchling can feed from the ground. That height and the pull towards the mouth are gameplay choices. Each bite takes 20 frames at 24 fps. The [fern](../../public/models/fern.glb) uses a single vertex-coloured mesh. Both exports carry a `firstLight` marker to preserve authored origins and scale.
+
+## Graphics settings and rebuilding
+
+| Field Guide setting | Pixel ratio cap | Shadow map | Base detail radius |
+| --- | --- | --- | --- |
+| Performance | 1 | Off | 6, without dew |
+| High (default) | 1.5 | 1024 | 9 |
+| Ultra | 2 | 2048 | 14 |
+
+To regenerate the plants, shelters and ground textures, run these commands in this directory. The scripts overwrite the scene, both GLBs, the JPEG and the PNG. Save any manual changes separately first.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P first_light.py
+blender -b --factory-startup --python-exit-code 1 -P shelter_and_mustard.py
+blender -b --factory-startup --python-exit-code 1 -P floor.py
+```
+
+# Stride · playable Orange-tip
+
+[Open the motion review](motion.html) locally. Select **Crawl**, **Feed**, **Hide** or **Idle**. Drag the slider to scrub and select ¼× to follow individual footfalls. The player uses Blender renders. The playable caterpillar uses [orange-tip.glb](../../public/models/orange-tip.glb).
+
+[Stride.blend](Stride.blend) opens on the 24-frame crawl. Press Space to play. Toggle overlays with Shift+Alt+Z to see the rig. Select OrangeTipRig and use the Dope Sheet’s Action Editor to choose a clip. The last frame of each loop repeats the first, so stop playback one frame early.
+
+| Action | Blender keys at 24 fps | In game |
+| --- | --- | --- |
+| Crawl | 1–25 | A wave runs from the claspers towards the head. One cycle advances 0.46 game units at scale 1. |
+| Feed | 1–21 | Each bite lasts 20 frames (0.83 seconds). The jaws close in time with the food event. |
+| Hide | 1–9 | The head retracts and the belly settles. Slow movement still plays the crawl. |
+| Idle | 1–49 | The front lifts and searches while the feet remain planted. |
+
+The game mesh uses the body and head colours from Silique. I thickened the silhouette for the follow camera, painted fine markings into a 768 × 256 texture and omitted individual hairs. The same mesh scales through all five instars. The gait and timing are artistic approximations. Each leg pair shares a control, so individual left and right feet cannot grip different surfaces independently.
+
+The rig has 14 axial controls, eight grip controls and two mandibles. [The animator](../../src/stride.ts) bends each segment along the path recorded by the head. Blender supplies the in-place action. The game layers it over a bite or tuck using the first Hide frame as the neutral pose. Preserve the clip names, matching Crawl and Hide channels, bone names, head origin and stride property when editing.
+
+The GLB contains 1,952 triangles, one material and a single skinned mesh. It uses one draw call for the animal plus the existing separate ground shadow. Set the caterpillar GLB to `null` in [the manifest](../../public/models/manifest.json) to use the procedural fallback.
+
+## Rebuild Stride
+
+Run in this directory with Blender 4.5 LTS. The first command reads Silique and **replaces** Stride.blend and the game GLB. Save manual edits under another name before rebuilding. Blender may warn that the mesh has no armature parent during export. The modifier points to the sole armature. Keeping the mesh at the glTF scene root avoids inheriting a second transform. The editable scene restores the parent.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P stride.py
+blender -b Stride.blend --python-exit-code 1 -P motion_frames.py -- frames
+```
+
+The second command renders optional review frames. Use FFmpeg to tile them into the four local sheets for motion.html. The sheets stay outside the game build.
+
+```sh
+ffmpeg -i frames/Crawl-%02d.png -vf tile=4x6 -frames:v 1 -q:v 2 Crawl.jpg
+ffmpeg -i frames/Feed-%02d.png -vf tile=4x5 -frames:v 1 -q:v 2 Feed.jpg
+ffmpeg -i frames/Hide-%02d.png -vf tile=3x3 -frames:v 1 -q:v 2 Hide.jpg
+ffmpeg -i frames/Idle-%02d.png -vf tile=4x4 -frames:v 1 -q:v 2 Idle.jpg
+```
+
+Run `npm test` and `npm run build` from the project root. The rig tests use Three.js with a substitute image decoder and canvas. Check the texture, frame pacing and tight turns in the game on a phone as part of visual review.
+
+# Silique · Orange-tip caterpillar
+
+[Open the caterpillar comparison](larva-review.html) in a browser. Pick **Head**, **Body** or **Meadow** and switch between **Earlier** and **Refined**. The camera stays put when you change models. Click or tap to enlarge a detail, drag to inspect it and tap again to reset.
+
+![Refined caterpillar reaching for a bud](At%20the%20bud.png)
+
+The [editable scene](Silique.blend) opens on the [full body](Silique.png). Camera 02 shows the [head and bud](At%20the%20bud.png), and camera 01 gives the [wider feeding view](Meadow%20feeding.png). The original Meadow light scene supplies the plant, backdrop and lighting. All renders use Cycles.
+
+In the head view, look for the small eyes, short antennae, folded neck, leg joints and hooked claws. Along the body, the folds change depth and spacing. The pale stripe runs beneath the breathing openings. Fine hairs and their sockets follow the folds. The abdominal prolegs curve round the pod, with a pair of claspers at the tail.
+
+This is an interpretation of a late-instar larva based on the references below. The distribution of hairs, colour and soft tissue shapes are artistic approximations. The study is posed for close-up review and has no animation rig. No game files depend on it.
+
+## Rebuild the refined study
+
+Use Blender 4.5 LTS from this directory. [larva.py](larva.py) loads geometry helpers from [orange_forms.py](orange_forms.py) and works on the Meadow light scene in memory. The first command recreates the two earlier camera views. The second replaces the larva and writes a separate scene and three PNGs. Back up any edits to those outputs first.
+
+```sh
+blender -b "Meadow light.blend" --python-exit-code 1 -P larva.py -- before face profile
+blender -b "Meadow light.blend" --python-exit-code 1 -P larva.py -- final face profile wide
+blender -b "Silique.blend" --python-exit-code 1 -P check_scene.py
+```
+
+The checks cover the grip of each of the ten abdominal feet, the head and collar joins, the mouth at the bud, the eyes and spiracles, plus the earlier egg and scene checks.
+
+---
+
+# Meadow light
+
+[Open the local review](review.html) in a browser, then choose Feeding, Flowers or Eggs. Tap a detail to magnify it, move across the image to inspect it and tap again to reset. First study shows the original composition for comparison. The viewer works offline when kept beside the four PNGs.
+
+![Orange-tip feeding study](Meadow%20light.png)
+
+## The Blender scene
+
+[Meadow light.blend](Meadow%20light.blend) is the editable Blender 4.5 LTS scene. It contains two separate cuckooflower shoots, a late-instar Orange-tip, three individual eggs and a meadow backdrop. All geometry and materials were made for this scene. No photographs or external textures are needed. These posed, high-detail meshes are for art review. They have no animation rig and are outside the game’s asset directory.
+
+| Camera | What to inspect |
+| --- | --- |
+| 01 · [Meadow light](Meadow%20light.png) | The larva grips the fruit, with its jaws against a pink-tipped bud. |
+| 02 · Head study | Inspect the mouthparts and body markings in Blender. |
+| 03 · [Cuckooflower](Cuckooflower.png) | Compare the green throat, white petal bases, fine forks in the veins, pollen and curled anthers. |
+| 04 · [Eggs under the flowers](Under%20the%20flowers.png) | Look beneath a separate flowering shoot. There are two eggs at the fork and one higher on a flower stalk. |
+
+Select any camera in the Photography collection, then use View → Cameras → Set Active Object as Camera. F12 renders the selected view.
+
+## Reference notes
+
+Adam’s seven photographs of local cuckooflowers informed the flowering stages, the range from white to lilac, the light through the petals, and the arrangement of eggs beneath the buds. The three eggs are a study of that particular observation. The [Woolhope Naturalists’ Field Club account](https://www.woolhopeclub.org.uk/system/files/documents/transaction/1886-1889-woolhope-club-transactions_3.pdf#page=127) informed the approximate 1.1 × 0.52 mm shell dimensions. The number of sculpted ridges is an artistic approximation.
+
+For the larva, the [Woodland Trust](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/orange-tip/) and [Onze Natuur](https://www.onzenatuur.be/soortenbank/oranjetipje) informed the lateral stripe and body profile. [Moorend Nature](https://www.moorendnature.com/photo_14511148.html) informed the rows of spots. [Kew](https://growwild.kew.org/plants/cuckoo-flower) and [UK Southwest](https://www.uksouthwest.net/wildflowers/brassicaceae/cardamine-pratensis.html) provided additional plant references.
+
+## Rebuilding
+
+The optional [construction script](study.py) uses Blender’s bundled Python. From this directory, run the following with the Blender executable on your path. Full builds replace the corresponding study files, so save hand edits under a new name first.
+
+```sh
+blender -b --factory-startup -P study.py -- proof
+blender -b --factory-startup -P study.py -- portrait meadow eggs bloom
+```
+
+The [scene checks](check_scene.py) verify attachment of all three eggs, egg lengths along their own axes, contact with the plant, camera count and external file dependencies. Run them without rendering.
+
+```sh
+blender -b "Meadow light.blend" --python-exit-code 1 -P check_scene.py
+```
+
+[First bite](First%20bite.blend) and [the original render](First%20bite.png) remain unchanged. The original script is in commit `d42ab7f`.

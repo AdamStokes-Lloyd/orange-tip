@@ -4,6 +4,8 @@
 
 import { Box3, Group, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { isStrideRig } from '../stride';
 
 export interface AssetManifestEntry {
   glb: string | null;
@@ -18,13 +20,53 @@ interface AssetManifest {
 
 export interface AssetManager {
   /** Preload any configured .glb models listed in manifest.json. */
-  loadManifest(): Promise<void>;
+  loadManifest(
+    onProgress?: (fraction: number) => void,
+    /** Called once every model has been asked for, so later downloads queue behind them. */
+    onRequested?: () => void,
+  ): Promise<void>;
   /**
-   * Returns a cloned, height-normalised Group if a custom .glb is loaded for `key`,
+   * Returns a cloned Group (authored scale for Stride, normalised otherwise) if a custom .glb is loaded for `key`,
    * or null so the caller uses its procedural low-poly fallback.
    */
   instantiate(key: string): Group | null;
   hasCustomModel(key: string): boolean;
+}
+
+/** Stop waiting once nothing at all has arrived for this long. */
+const STALL_MS = 15000;
+
+/**
+ * Watches a group of downloads that share one connection. Data for any of them
+ * keeps them all waiting, because a model with no data yet may only be queued
+ * behind the others. When everything goes quiet, the unfinished ones fail.
+ */
+function createStallGuard() {
+  const waiting = new Set<(error: Error) => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function alive() {
+    clearTimeout(timer);
+    if (waiting.size === 0) return;
+    timer = setTimeout(() => {
+      for (const fail of [...waiting]) {
+        fail(new Error('The download stopped responding'));
+      }
+    }, STALL_MS);
+  }
+
+  function watch<T>(download: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      waiting.add(reject);
+      alive();
+      download.then(resolve, reject).finally(() => {
+        waiting.delete(reject);
+        alive();
+      });
+    });
+  }
+
+  return { alive, watch };
 }
 
 export function createAssetManager(
@@ -33,40 +75,66 @@ export function createAssetManager(
   const loader = new GLTFLoader();
   const prototypes = new Map<string, Group>();
 
-  async function loadManifest(): Promise<void> {
+  async function loadManifest(
+    onProgress?: (fraction: number) => void,
+    onRequested?: () => void,
+  ): Promise<void> {
+    const guard = createStallGuard();
     let manifest: AssetManifest;
     try {
-      const response = await fetch(manifestUrl);
-      if (!response.ok) return;
-      manifest = (await response.json()) as AssetManifest;
+      const loaded = await guard.watch(
+        fetch(manifestUrl).then((response) =>
+          response.ok ? (response.json() as Promise<AssetManifest>) : null,
+        ),
+      );
+      if (!loaded) return;
+      manifest = loaded;
     } catch {
       // Running offline or manifest unavailable — procedural fallbacks handle everything.
       return;
     }
 
-    const entries = Object.entries(manifest.assets ?? {});
-    await Promise.all(
-      entries.map(async ([key, entry]) => {
-        if (!entry.glb) return;
-        try {
-          const gltf = await loader.loadAsync(entry.glb);
-          const normalised = normaliseModel(gltf.scene, entry);
-          prototypes.set(key, normalised);
-        } catch (error) {
-          console.warn(
-            `[AssetManager] Could not load "${entry.glb}" for "${key}"; using procedural fallback.`,
-            error,
-          );
-        }
-      }),
+    const entries = Object.entries(manifest.assets ?? {}).filter(
+      ([, entry]) => entry.glb,
     );
+    const done = entries.map(() => 0);
+    function report(index: number, fraction: number) {
+      done[index] = Math.max(done[index], fraction);
+      onProgress?.(done.reduce((sum, value) => sum + value, 0) / done.length);
+    }
+    const downloads = entries.map(async ([key, entry], index) => {
+      try {
+        const gltf = await guard.watch(
+          loader.loadAsync(entry.glb!, (event) => {
+            guard.alive();
+            // Compressed responses can report more bytes than their stated total.
+            if (event.lengthComputable) {
+              report(index, Math.min(0.95, event.loaded / event.total));
+            }
+          }),
+        );
+        gltf.scene.animations = gltf.animations;
+        const normalised = normaliseModel(gltf.scene, entry);
+        prototypes.set(key, normalised);
+      } catch (error) {
+        console.warn(
+          `[AssetManager] Could not load "${entry.glb}" for "${key}"; using procedural fallback.`,
+          error,
+        );
+      }
+      report(index, 1);
+    });
+    onRequested?.();
+    await Promise.all(downloads);
   }
 
   return {
     loadManifest,
     instantiate(key) {
       const proto = prototypes.get(key);
-      return proto ? proto.clone(true) : null;
+      if (!proto) return null;
+      // Bone references must point into the new instance, never the prototype.
+      return cloneSkeleton(proto) as Group;
     },
     hasCustomModel(key) {
       return prototypes.has(key);
@@ -75,9 +143,6 @@ export function createAssetManager(
 }
 
 function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
-  const wrapper = new Group();
-  wrapper.add(root);
-
   root.traverse((obj) => {
     if (obj instanceof Mesh) {
       obj.castShadow = true;
@@ -85,6 +150,12 @@ function normaliseModel(root: Group, entry: AssetManifestEntry): Group {
     }
   });
 
+  // First Light plants have an authored crown origin and unit-length pod
+  // arms. Bounding-box centring would shift their stems off their colliders.
+  if (isStrideRig(root) || root.children.some(child => child.userData.firstLight)) return root;
+
+  const wrapper = new Group();
+  wrapper.add(root);
   const box = new Box3().setFromObject(root);
   if (box.isEmpty()) return wrapper;
   const size = new Vector3();

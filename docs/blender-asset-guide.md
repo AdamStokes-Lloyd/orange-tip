@@ -1,6 +1,6 @@
 # Swapping in Your Own Blender Models
 
-Every 3D creature and plant in the game starts as a simple procedural low-poly mesh, sitting behind a drop-in glTF loader (`src/assets/assetManager.ts`). When you sculpt your own models in Blender, you can swap them in without changing any TypeScript code.
+The playable Orange-tip uses the [Stride rig](../art/orange-tip/README.md). It has a head anchor and authored scale for trail following. The asset loader preserves both for this rig. Other models use the normalisation steps below. Missing files fall back to procedural meshes.
 
 ## 1. Export settings in Blender
 

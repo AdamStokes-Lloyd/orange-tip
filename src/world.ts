@@ -5,20 +5,25 @@
 
 import {
   AmbientLight,
+  BackSide,
+  MeshBasicMaterial,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
+  Float32BufferAttribute,
   CylinderGeometry,
   DirectionalLight,
   DodecahedronGeometry,
-  FogExp2,
+  Fog,
   HemisphereLight,
   InstancedMesh,
-  Matrix4,
+  TextureLoader,
   Mesh,
   MeshLambertMaterial,
+  MeshPhongMaterial,
+  type Vector3,
+  type PerspectiveCamera,
   Object3D,
   PlaneGeometry,
   Points,
@@ -28,63 +33,173 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three';
+import { quality, type Quality } from './quality';
+import { addUnderstory, canopyLight } from './understory';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 
-/** How big one copy of the grass picture is, in world units. */
-const TILE_SIZE = 4;
+/** How big one copy of the leaf mould tile is, in world units. */
+const TILE_SIZE = 8.2;
 
-const HAZE = new Color(0xe4cba6);
+const BARE_GROUND = 0x5d6b3c;
+
+const HAZE = new Color(0xabc192);
+
+/** Resolves to null when a texture cannot be loaded, so play carries on without it. */
+export interface WorldTextures {
+  ground: Promise<Texture | null>;
+  floorDetail: Promise<Texture | null>;
+}
+
+/** Starts the floor downloads. Play can begin before they finish. */
+export function loadWorldTextures(): WorldTextures {
+  const loader = new TextureLoader();
+  const load = (url: string) =>
+    loader.loadAsync(url).catch((error: unknown) => {
+      console.warn(`[World] Could not load "${url}".`, error);
+      return null;
+    });
+  return {
+    ground: load('./models/woodland-floor.jpg'),
+    floorDetail: load('./models/floor-detail.png'),
+  };
+}
 
 export interface World {
   scene: Scene;
+  setQuality(level: Quality): void;
   /** Rebuilds layout-dependent grass exclusion & perimeter bushes on restart. */
   rebuildEnvironment(layout: WorldLayout): void;
   /** Gently drifts pollen motes each frame. */
-  update(dt: number, time: number): void;
+  update(
+    dt: number,
+    time: number,
+    focus?: { x: number; z: number },
+    trail?: readonly Vector3[],
+    camera?: PerspectiveCamera,
+  ): void;
   dispose(): void;
 }
 
-export function createWorld(initialLayout: WorldLayout): World {
+export function createWorld(
+  initialLayout: WorldLayout,
+  textures: WorldTextures,
+): World {
   const scene = new Scene();
   scene.background = HAZE;
-  scene.fog = new FogExp2(HAZE, 0.026);
+  scene.fog = new Fog(HAZE, 6.8, 26);
 
-  scene.add(new AmbientLight(0xfff3e6, 0.42));
-  scene.add(new HemisphereLight(0xffe9c6, 0x4b7931, 0.68));
+  scene.add(new AmbientLight(0xfffaed, 0.39));
+  scene.add(new HemisphereLight(0xd9eeff, 0x9ea982, 1.03));
 
-  const sun = new DirectionalLight(0xffc37d, 1.6);
-  sun.position.set(8, 12, 5);
-  scene.add(sun);
+  const sun = new DirectionalLight(0xffefd5, 2.24);
+  sun.position.set(-6, 9, -4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -6,
+    right: 6,
+    top: 6,
+    bottom: -6,
+    near: 0.5,
+    far: 24,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.012;
+  sun.shadow.bias = -0.00038;
+  sun.shadow.radius = 2;
+  scene.add(sun, sun.target);
 
-  const groundTexture = paintGrass(4207);
-  const groundGeo = new PlaneGeometry(120, 120);
-  const groundMat = new MeshLambertMaterial({ map: groundTexture });
+  // Large patches of canopy shade break up the repeat of the fine moss tile.
+  const groundGeo = new PlaneGeometry(54, 54, 96, 96);
+  const groundPositions = groundGeo.getAttribute('position');
+  const tones = new Float32Array(groundPositions.count * 3);
+  for (let i = 0; i < groundPositions.count; i++) {
+    const x = groundPositions.getX(i),
+      y = groundPositions.getY(i);
+    const f = canopyLight(x, -y);
+    tones.set([0.27 + 1.01 * f, 0.41 + 0.82 * f, 0.56 + 0.52 * f], 3 * i);
+  }
+  groundGeo.setAttribute('color', new Float32BufferAttribute(tones, 3));
+  // Plain moss green until the texture arrives. An unfinished map draws black.
+  const groundMat = new MeshPhongMaterial({
+    color: BARE_GROUND,
+    specular: 0x171c15,
+    shininess: 21,
+    vertexColors: true,
+  });
   const ground = new Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const treesVisual = buildWoodlandTrees(scene, initialLayout.gladeRadius);
   const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
 
-  let grassVisual = buildInstancedGrass(scene, initialLayout);
+  let radius = quality.high.detailRadius;
+  let disposed = false;
+  let groundTexture: Texture | null = null;
+  let atlas: Texture | null = null;
+  let grassVisual = addUnderstory(scene, initialLayout, atlas);
   let bushesVisual = buildPerimeterBushes(scene, initialLayout);
+
+  void textures.ground.then((texture) => {
+    if (!texture) return;
+    if (disposed) return texture.dispose();
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.repeat.set(54 / TILE_SIZE, 54 / TILE_SIZE);
+    texture.anisotropy = 4;
+    groundTexture = texture;
+    groundMat.map = texture;
+    groundMat.color.set(0xffffff);
+    groundMat.needsUpdate = true;
+  });
+  void textures.floorDetail.then((texture) => {
+    if (!texture) return;
+    if (disposed) return texture.dispose();
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 2;
+    atlas = texture;
+    grassVisual.setAtlas(texture);
+  });
 
   return {
     scene,
+    setQuality(level) {
+      const { shadowSize, detailRadius } = quality[level];
+      radius = detailRadius;
+      sun.castShadow = shadowSize > 0;
+      if (sun.shadow.mapSize.x !== shadowSize) {
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+        sun.shadow.mapSize.set(shadowSize, shadowSize);
+      }
+    },
     rebuildEnvironment(layout) {
       grassVisual.dispose();
       bushesVisual.dispose();
-      grassVisual = buildInstancedGrass(scene, layout);
+      grassVisual = addUnderstory(scene, layout, atlas);
       bushesVisual = buildPerimeterBushes(scene, layout);
     },
-    update(dt, time) {
+    update(dt, time, focus, trail, camera) {
+      if (focus) {
+        // Follow the player in small steps instead of allocating a glade-sized shadow.
+        const x = Math.round(focus.x * 4) / 4;
+        const z = Math.round(focus.z * 4) / 4;
+        sun.target.position.set(x, 0, z);
+        sun.position.set(x - 6, 9, z - 4);
+      }
+      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
       pollenVisual.update(dt, time);
     },
     dispose() {
-      scene.remove(ground);
+      disposed = true;
+      scene.remove(ground, sun, sun.target);
+      sun.shadow.dispose();
       groundGeo.dispose();
       groundMat.dispose();
-      groundTexture.dispose();
+      groundTexture?.dispose();
+      atlas?.dispose();
       grassVisual.dispose();
       bushesVisual.dispose();
       treesVisual.dispose();
@@ -93,89 +208,12 @@ export function createWorld(initialLayout: WorldLayout): World {
   };
 }
 
-function buildInstancedGrass(scene: Scene, layout: WorldLayout) {
-  const targetCount = 850;
-  const bladeGeo = new ConeGeometry(0.052, 0.4, 3);
-  bladeGeo.translate(0, 0.2, 0);
-  const bladeMat = new MeshLambertMaterial({
-    color: 0xffffff,
-    flatShading: true,
-  });
-
-  const dummy = new Object3D();
-  const colour = new Color();
-  const rand = mulberry32(layout.seed ^ 0x913);
-  const palette = [0x5e9c3b, 0x71b346, 0x4b8530, 0x89be52];
-
-  const matrices: Matrix4[] = [];
-  const colours: number[] = [];
-
-  for (let attempt = 0; attempt < targetCount * 3 && matrices.length < targetCount; attempt++) {
-    const angle = rand() * Math.PI * 2;
-    const r = Math.sqrt(rand()) * (layout.gladeRadius + 2.8);
-    const x = Math.cos(angle) * r;
-    const z = Math.sin(angle) * r;
-
-    // Exclude grass inside spawn patch (covers full L1 tail), shelters, plant rosettes, and stem.
-    if (Math.hypot(x, z) < 1.5) continue;
-    if (Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.95) {
-      continue;
-    }
-
-    let blocked = false;
-    for (const shelter of layout.shelters) {
-      if (Math.hypot(x - shelter.x, z - shelter.z) < shelter.coverRadius * 0.96) {
-        blocked = true;
-        break;
-      }
-    }
-    if (blocked) continue;
-
-    for (const plant of layout.plants) {
-      if (Math.hypot(x - plant.x, z - plant.z) < 0.65) {
-        blocked = true;
-        break;
-      }
-    }
-    if (blocked) continue;
-
-    dummy.position.set(x, 0, z);
-    dummy.rotation.set(
-      (rand() - 0.5) * 0.4,
-      rand() * Math.PI * 2,
-      (rand() - 0.5) * 0.4,
-    );
-    const scaleY = 0.6 + rand() * 0.85;
-    const scaleXZ = 0.72 + rand() * 0.6;
-    dummy.scale.set(scaleXZ, scaleY, scaleXZ);
-    dummy.updateMatrix();
-    matrices.push(dummy.matrix.clone());
-    colours.push(palette[Math.floor(rand() * palette.length)]);
-  }
-
-  const mesh = new InstancedMesh(bladeGeo, bladeMat, matrices.length);
-  for (let i = 0; i < matrices.length; i++) {
-    mesh.setMatrixAt(i, matrices[i]);
-    colour.setHex(colours[i]);
-    mesh.setColorAt(i, colour);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  scene.add(mesh);
-
-  return {
-    dispose() {
-      scene.remove(mesh);
-      mesh.dispose();
-      bladeGeo.dispose();
-      bladeMat.dispose();
-    },
-  };
-}
-
 function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
   const bushGeo = new DodecahedronGeometry(1.15, 0);
-  const bushMat = new MeshLambertMaterial({ color: 0x3b6e2c, flatShading: true });
+  const bushMat = new MeshLambertMaterial({
+    color: 0x2a572b,
+    flatShading: true,
+  });
   const bushes = new InstancedMesh(bushGeo, bushMat, layout.bushes.length);
   const dummy = new Object3D();
 
@@ -200,62 +238,128 @@ function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
   };
 }
 
+// Hand-painted layers of distant trunks and soft spring foliage. A single
+// cylinder beyond the level keeps the canopy out of the bird's flight path.
 function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   const rand = mulberry32(303);
-  const trunkGeo = new CylinderGeometry(0.32, 0.52, 10, 7);
-  trunkGeo.translate(0, 5, 0);
-  const trunkMat = new MeshLambertMaterial({ color: 0x6b4f39, flatShading: true });
-
-  const canopyGeo = new DodecahedronGeometry(2.5, 0);
-  const canopyMat = new MeshLambertMaterial({ color: 0x467a32, flatShading: true });
-
-  const treeCount = 28;
-  const trunks = new InstancedMesh(trunkGeo, trunkMat, treeCount);
-  const canopies = new InstancedMesh(canopyGeo, canopyMat, treeCount);
-  const dummy = new Object3D();
-
-  for (let i = 0; i < treeCount; i++) {
-    const angle = (i / treeCount) * Math.PI * 2 + (rand() - 0.5) * 0.16;
-    // Place trees safely beyond the glade so canopies never overhang the Robin's swoops.
-    const r = gladeRadius + 5.0 + rand() * 6.5;
-    const x = Math.cos(angle) * r;
-    const z = Math.sin(angle) * r;
-    const hScale = 0.85 + rand() * 0.6;
-
-    dummy.position.set(x, 0, z);
-    dummy.rotation.set(
-      (rand() - 0.5) * 0.08,
-      rand() * Math.PI * 2,
-      (rand() - 0.5) * 0.08,
-    );
-    dummy.scale.set(0.8 + rand() * 0.5, hScale, 0.8 + rand() * 0.5);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-
-    dummy.position.set(x, 8.2 * hScale, z);
-    dummy.scale.set(
-      1.1 + rand() * 0.55,
-      0.85 + rand() * 0.4,
-      1.1 + rand() * 0.55,
-    );
-    dummy.updateMatrix();
-    canopies.setMatrixAt(i, dummy.matrix);
+  const canvas = document.createElement('canvas');
+  const w = (canvas.width = 3072),
+    h = (canvas.height = 512);
+  const ctx = canvas.getContext('2d')!;
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#a5c9b6');
+  sky.addColorStop(0.56, '#fbf4c4');
+  sky.addColorStop(1, '#91ad73');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  function dab(x: number, y: number, r: number, paint: string) {
+    ctx.fillStyle = paint;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  scene.add(trunks);
-  scene.add(canopies);
-
+  for (let layer = 0; layer < 3; layer++) {
+    const ink = ['#9ea891', '#64796a', '#344e39'][layer];
+    for (let k = 0; k < 84 - layer * 25; k++) {
+      const x = rand() * w,
+        bend = (rand() - 0.5) * 150,
+        width = (2 + rand() * 14) * (layer + 1);
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = 0.66;
+      ctx.beginPath();
+      ctx.moveTo(x, h);
+      ctx.lineTo(x + bend * 0.23, 320);
+      ctx.lineTo(x + bend, 0);
+      ctx.lineTo(x + bend + width * 0.51, 0);
+      ctx.lineTo(x + bend * 0.23 + width * 0.82, 320);
+      ctx.lineTo(x + width, h);
+      ctx.fill();
+      for (let j = 0; j < 4; j++) {
+        ctx.beginPath();
+        const y = 130 + rand() * 221;
+        ctx.moveTo(x + bend * (1 - y / h) + width * 0.4, y);
+        ctx.quadraticCurveTo(
+          x + bend * 0.6,
+          y - 49,
+          x + bend + rand() * 245 - 119,
+          y - 145,
+        );
+        ctx.lineWidth = width * 0.23;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+      }
+    }
+    const palette = [
+      '#2b4736',
+      '#4e7739',
+      '#6d9635',
+      '#90ae42',
+      '#b2c350',
+      '#f4f2af',
+    ];
+    for (let j = 0; j < 255; j++) {
+      const x = rand() * w,
+        y = rand() ** 1.65 * 345;
+      const tone = Math.floor(rand() * 5);
+      for (let k = 0; k < 22; k++) {
+        ctx.globalAlpha = 0.28 + rand() * 0.42;
+        const px = (x + rand() * 140 - 70 + w) % w;
+        dab(
+          px,
+          y + rand() * 95 - 47,
+          rand() * 18 + 3,
+          palette[tone + (rand() < 0.15 ? 1 : 0)],
+        );
+      }
+    }
+    for (let k = 0; k < 1600; k++) {
+      ctx.globalAlpha = rand() * 0.42;
+      dab(
+        rand() * w,
+        h - rand() ** 1.8 * 113,
+        4 + rand() * 22,
+        palette[Math.floor(rand() * 4)],
+      );
+    }
+  }
+  ctx.globalAlpha = 1;
+  const haze = ctx.createLinearGradient(0, 215, 0, h);
+  haze.addColorStop(0, 'rgba(223,237,190,0)');
+  haze.addColorStop(0.74, 'rgba(208,226,164,0.26)');
+  haze.addColorStop(1, '#899e6c');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, w, h);
+  const soft = document.createElement('canvas');
+  soft.width = w;
+  soft.height = h;
+  const paint = soft.getContext('2d')!;
+  paint.filter = 'blur(4px)';
+  for (const dx of [-w, 0, w]) paint.drawImage(canvas, dx, 0);
+  const texture = new CanvasTexture(soft);
+  texture.colorSpace = SRGBColorSpace;
+  const geo = new CylinderGeometry(
+    gladeRadius + 9,
+    gladeRadius + 9,
+    25,
+    64,
+    1,
+    true,
+  );
+  const mat = new MeshBasicMaterial({
+    map: texture,
+    side: BackSide,
+    fog: false,
+    toneMapped: false,
+  });
+  const woods = new Mesh(geo, mat);
+  woods.position.y = 12.2;
+  scene.add(woods);
   return {
     dispose() {
-      scene.remove(trunks);
-      scene.remove(canopies);
-      trunks.dispose();
-      canopies.dispose();
-      trunkGeo.dispose();
-      trunkMat.dispose();
-      canopyGeo.dispose();
-      canopyMat.dispose();
+      scene.remove(woods);
+      texture.dispose();
+      geo.dispose();
+      mat.dispose();
     },
   };
 }
@@ -331,70 +435,4 @@ function createMoteTexture(): Texture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
-}
-
-function paintGrass(seed: number): Texture {
-  const rand = mulberry32(seed);
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not paint the ground');
-
-  ctx.fillStyle = '#6eae46';
-  ctx.fillRect(0, 0, size, size);
-
-  blotch(ctx, rand, size, '#8fc85a', 48, 14, 40, 0.2);
-  blotch(ctx, rand, size, '#4d8a32', 40, 12, 34, 0.22);
-  blotch(ctx, rand, size, '#c6b25c', 16, 8, 22, 0.14);
-  blotch(ctx, rand, size, '#6a5136', 22, 3, 10, 0.28);
-
-  ctx.globalAlpha = 0.4;
-  for (let i = 0; i < 90; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#e4eeb8' : '#5c4630';
-    const x = rand() * size;
-    const y = rand() * size;
-    ctx.fillRect(x, y, 2, 2);
-    if (x < 3) ctx.fillRect(x + size, y, 2, 2);
-    if (y < 3) ctx.fillRect(x, y + size, 2, 2);
-  }
-  ctx.globalAlpha = 1;
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(120 / TILE_SIZE, 120 / TILE_SIZE);
-  texture.anisotropy = 8;
-  return texture;
-}
-
-function blotch(
-  ctx: CanvasRenderingContext2D,
-  rand: () => number,
-  size: number,
-  colour: string,
-  count: number,
-  minRadius: number,
-  maxRadius: number,
-  alpha: number,
-) {
-  ctx.fillStyle = colour;
-  ctx.globalAlpha = alpha;
-  for (let i = 0; i < count; i++) {
-    const x = rand() * size;
-    const y = rand() * size;
-    const rx = minRadius + rand() * (maxRadius - minRadius);
-    const ry = rx * (0.55 + rand() * 0.4);
-    const rotation = rand() * Math.PI;
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
-        ctx.beginPath();
-        ctx.ellipse(x + ox, y + oy, rx, ry, rotation, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
 }
