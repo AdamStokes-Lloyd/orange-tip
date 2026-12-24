@@ -438,6 +438,16 @@ async function boot() {
     audio.setHum(level, side * 0.8);
   }
 
+  function syncBirds() {
+    const right = follow.camera.matrixWorld.elements;
+    audio.setBirds(
+      seasons
+        ? { season: seasons.look.season, light: seasons.look.light, yearPassing: true }
+        : { season: 'spring', light: 1, yearPassing: false },
+      { x: right[0], z: right[2] },
+    );
+  }
+
   function tickCrawl(dt: number) {
     const reading = input.read();
     input.toWorldWish(follow.camera, worldWish);
@@ -610,6 +620,7 @@ async function boot() {
       else if (seasons) tickSeasons(seasons, dt);
       else tickCrawl(dt);
     }
+    syncBirds();
 
     world.update(
       guideOpen ? 0 : dt,

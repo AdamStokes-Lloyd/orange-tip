@@ -1,7 +1,9 @@
-// Lightweight procedural nature soundscape built with the Web Audio API.
-// Zero external audio files are needed, and everything unlocks cleanly on the
-// player's first tap or keypress (as required by mobile browsers).
+// Nature soundscape built with the Web Audio API. Everything but the birds is
+// made here in code, and it all unlocks cleanly on the player's first tap or
+// keypress (as required by mobile browsers).
 
+import { createBirdsong, type Birdsong } from './birdsong';
+import type { BirdMoment } from './game/birds';
 import type { SeasonName } from './game/seasons';
 
 export interface NatureAudio {
@@ -16,6 +18,8 @@ export interface NatureAudio {
   playPredatorDodged(): void;
   /** Wing hum, from silent (0) to right beside the ear (1), heard from the left (-1) or right (1). */
   setHum(level: number, side: number): void;
+  /** The birds in the wood. Call every frame, with the direction to the right of the screen. */
+  setBirds(moment: BirdMoment, right: { x: number; z: number }): void;
   playHit(): void;
   playPupationComplete(): void;
   /** A few notes and a breath of weather as each season arrives. */
@@ -35,6 +39,7 @@ export function createNatureAudio(): NatureAudio {
   let masterGain: GainNode | null = null;
   let muted = false;
   let ambienceStarted = false;
+  let birdsong: Birdsong | null = null;
   let hum: { set(level: number, side: number): void } | null = null;
 
   function ensureContext(): AudioContext | null {
@@ -56,6 +61,7 @@ export function createNatureAudio(): NatureAudio {
     if (!ambienceStarted && ctx && masterGain) {
       ambienceStarted = true;
       startWoodlandBreeze(ctx, masterGain);
+      birdsong = createBirdsong(ctx, masterGain);
     }
     return ctx;
   }
@@ -265,11 +271,15 @@ export function createNatureAudio(): NatureAudio {
     },
     setHum(level, side) {
       if (!ctx || !masterGain) return;
+      birdsong?.hush(level);
       if (!hum) {
         if (level === 0) return;
         hum = startHum(ctx, masterGain);
       }
       hum.set(level, side);
+    },
+    setBirds(moment, right) {
+      if (!muted && ctx?.state === 'running') birdsong?.update(moment, right);
     },
     playPredatorDodged() {
       tone(520, 660, 0.15, 'triangle', 0.09, 0);
@@ -299,12 +309,6 @@ export function createNatureAudio(): NatureAudio {
       }
       if (season === 'spring') {
         slow([392, 440, 493.88, 587.33, 783.99], 0.4, 0.07);
-        // Two short calls from a bird somewhere off in the wood.
-        for (const at of [0.7, 1.9]) {
-          tone(2300, 3100, 0.09, 'sine', 0.035, at);
-          tone(3000, 2400, 0.11, 'sine', 0.035, at + 0.13);
-          tone(2500, 3300, 0.08, 'sine', 0.03, at + 0.29);
-        }
       }
     },
     playGustNear(side) {

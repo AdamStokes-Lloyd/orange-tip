@@ -94,7 +94,15 @@ Build the drops and dew where the player can actually see them, on stems, petals
 
 Adam's note, 24 December 2026: the game probably needs more sound. That could be a gentle melodic soundtrack, more sound effects such as quiet background birdsong, or both.
 
-Today `src/audio.ts` makes everything in code: a steady breeze, the wasp's hum, and short effects. There is no birdsong and no music. If recordings are used, check that each licence allows use in a game that might one day be sold. Any birdsong or music must leave the wasp's hum easy to hear, because it is the player's warning.
+**Birdsong** came first. Seven woodland birds, all real UK recordings free for any use ([where they came from](../public/sounds/birds/README.md)). `src/game/birds.ts` decides who sings and when, and `src/birdsong.ts` plays them.
+
+- Spring has all six day birds. Summer thins to wren and chiffchaff, and only the robin sings through autumn and winter. A tawny owl calls on the first two nights of the year in the chrysalis.
+- Each bird keeps one perch, so its song stays in one place as the camera turns.
+- They fall silent as the wasp comes near and start again once it has gone. That keeps the hum clear, and the hush is a warning too.
+- Later levels can have their own birds: curlew or skylark for upland, nightjar for a night level.
+- The mix has been measured but not yet judged by ear.
+
+**Music** is still to do. The breeze, hum and effects are made in code in `src/audio.ts`. A few soft notes at big moments may suit the calm better than a constant loop. Any recording must allow use in a game that might one day be sold, and nothing may cover the wasp's hum.
 
 ## Night-flying moths
 

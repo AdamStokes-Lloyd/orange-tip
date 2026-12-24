@@ -1,0 +1,128 @@
+// Which bird sings next, how far off, and after how long a wait. Pure rules,
+// like the rest of src/game: the sound itself is in src/birdsong.ts.
+
+import type { SeasonName } from './seasons';
+
+export type Bird =
+  | 'blackbird'
+  | 'robin'
+  | 'chiffchaff'
+  | 'wren'
+  | 'song-thrush'
+  | 'blue-tit'
+  | 'tawny-owl';
+
+/** How many recordings there are of each. */
+export const PHRASES: Readonly<Record<Bird, number>> = {
+  blackbird: 3,
+  robin: 3,
+  chiffchaff: 2,
+  wren: 2,
+  'song-thrush': 2,
+  'blue-tit': 2,
+  'tawny-owl': 2,
+};
+
+/** Who is singing in each season by day. Most fall quiet after midsummer; the robin sings on all winter. */
+const SINGERS: Readonly<Record<SeasonName, readonly Bird[]>> = {
+  spring: ['blackbird', 'robin', 'chiffchaff', 'wren', 'song-thrush', 'blue-tit'],
+  summer: ['wren', 'chiffchaff'],
+  autumn: ['robin'],
+  winter: ['robin'],
+};
+
+/** Seconds of quiet between one song and the next. */
+const WAIT = { least: 2, most: 7 };
+/** The year in the chrysalis takes under half a minute, so its birds wait less. */
+const WAIT_IN_THE_YEAR = { least: 1, most: 2 };
+const DUSK = 0.4;
+
+export interface BirdMoment {
+  season: SeasonName;
+  /** 0 in the night, 1 in full daylight. */
+  light: number;
+  /** True while the year is passing over the chrysalis. */
+  yearPassing: boolean;
+}
+
+export interface BirdCall {
+  bird: Bird;
+  /** Which recording, from 1. */
+  phrase: number;
+  /** 0 close by, 1 far off in the wood. */
+  distance: number;
+  /** Where its perch is, in radians round the clearing. */
+  bearing: number;
+}
+
+export interface BirdRules {
+  /** Call every frame. `seconds` says how long a recording is, or 0 while it is not ready. */
+  next(
+    now: number,
+    moment: BirdMoment,
+    seconds: (bird: Bird, phrase: number) => number,
+  ): BirdCall | null;
+}
+
+export function createBirdRules(random: () => number = Math.random): BirdRules {
+  let quietUntil = 0;
+  let last: Bird | null = null;
+  let season: SeasonName | null = null;
+  let owlDue = false;
+  const lastPhrase = new Map<Bird, number>();
+  /** Each bird keeps to its own perch, as a singing male does. */
+  const perches = new Map<Bird, { bearing: number; distance: number }>();
+
+  const between = (least: number, most: number) => least + random() * (most - least);
+
+  return {
+    next(now, moment, seconds) {
+      const wait = moment.yearPassing ? WAIT_IN_THE_YEAR : WAIT;
+      if (season !== moment.season) {
+        // The birds of last season do not hold up the first of this one.
+        season = moment.season;
+        quietUntil = Math.min(quietUntil, now + between(0.5, 1.5));
+      }
+
+      const night = moment.light < DUSK;
+      if (!night) owlDue = true;
+      // One owl a night, as it gets dark. The last night, before spring, is left to the dawn birds.
+      if (night && moment.season === 'winter') owlDue = false;
+      const owl = night && owlDue;
+      if (night && !owl) return null;
+      if (!owl && now < quietUntil) return null;
+
+      const ready = (owl ? (['tawny-owl'] as const) : SINGERS[moment.season]).filter(
+        (bird) => phrasesReady(bird, seconds).length > 0,
+      );
+      if (ready.length === 0) return null;
+      const fresh = ready.filter((bird) => bird !== last);
+      const bird = pick(fresh.length > 0 ? fresh : ready, random);
+
+      const phrases = phrasesReady(bird, seconds);
+      const unheard = phrases.filter((phrase) => phrase !== lastPhrase.get(bird));
+      const phrase = pick(unheard.length > 0 ? unheard : phrases, random);
+
+      let perch = perches.get(bird);
+      if (!perch) {
+        perch = { bearing: random() * Math.PI * 2, distance: between(0.15, 1) };
+        perches.set(bird, perch);
+      }
+      if (owl) owlDue = false;
+      last = bird;
+      lastPhrase.set(bird, phrase);
+      quietUntil = now + seconds(bird, phrase) + between(wait.least, wait.most);
+      return { bird, phrase, ...perch };
+    },
+  };
+}
+
+function phrasesReady(bird: Bird, seconds: (bird: Bird, phrase: number) => number): number[] {
+  return Array.from({ length: PHRASES[bird] }, (_, i) => i + 1).filter(
+    (phrase) => seconds(bird, phrase) > 0,
+  );
+}
+
+function pick<T>(from: readonly T[], random: () => number): T {
+  return from[Math.min(from.length - 1, Math.floor(random() * from.length))];
+}
