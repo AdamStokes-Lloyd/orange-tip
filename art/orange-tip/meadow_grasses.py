@@ -67,7 +67,7 @@ def spikelet(geo, base, tip, width, colour):
     k = len(geo.v)
     geo.pt(base,colour*.46)
     geo.pt(belly-u*width,colour*.62)
-    geo.pt(belly+v*width*.88,colour*1.53)
+    geo.pt(belly+v*width*.88,colour*min(1.53, 1/max(colour)))
     geo.pt(belly+u*width,colour*.72)
     geo.pt(tip,lerp(colour,rgb('ffebae'),.57))
     geo.f.extend([(k,k+1,k+2),(k,k+2,k+3),(k+1,k+4,k+2),(k+2,k+4,k+3)])

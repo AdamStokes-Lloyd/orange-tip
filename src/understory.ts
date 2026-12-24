@@ -38,9 +38,10 @@ export function canopyLight(x: number, z: number) {
 // The ground stays walkable. Press the small vegetation beneath the curved
 // body, including when turning. Compare to the trail in 3D so the grass
 // springs back as the larva climbs. Shadow and colour passes share this code.
-const press = (drop: boolean) => `
+const press = (drop: boolean, stalk: boolean) => `
   #include <begin_vertex>
-  vec3 sampleAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+  // Keep a stalk and all its spikelets on the same side of the trail.
+  vec3 sampleAt = ${stalk ? 'instanceMatrix[3].xyz' : '(instanceMatrix * vec4(position, 1.0)).xyz'};
   sampleAt.y = 0.0;
   vec3 delta = sampleAt - back[0];
   float nearest = dot(delta,delta);
@@ -59,15 +60,15 @@ const press = (drop: boolean) => `
 const breeze = `
   vec3 p = (instanceMatrix * vec4(transformed, 1.)).xyz;
   vec2 lane = grassEye.xz - grassTarget.xz;
-  float along = clamp(dot(p.xz - grassTarget.xz, lane) / max(dot(lane, lane), .001), 0., 1.);
-  float gap = length(p.xz - grassTarget.xz - along * lane);
+  float along = clamp(dot(sampleAt.xz - grassTarget.xz, lane) / max(dot(lane, lane), .001), 0., 1.);
+  float gap = length(sampleAt.xz - grassTarget.xz - along * lane);
   float clearView = mix(1., smoothstep(.04, .76, gap), .84 * smoothstep(.02, .38, along));
   float h = max(0., p.y);
-  float lift = mix(1., clearView, smoothstep(.24, .72, h)) * (1. - .82 * grassCold);
+  float height = (min(h, .19) + max(0., h - .19) * clearView) * (1. - .82 * grassCold);
   float gust = sin(grassTime * 1.46 + dot(p.xz, vec2(.83, .46)));
   float ripple = sin(grassTime * 2.24 - dot(p.xz, vec2(.4, 1.72)));
-  vec3 offset = vec3(.058 * gust, 0., .027 * ripple) * h * h * lift;
-  offset.y = h * (lift - 1.);
+  vec3 offset = vec3(.058 * gust, 0., .027 * ripple) * height * height;
+  offset.y = height - h;
   // The instance axes include non-uniform scale. Project back to local space.
   mat3 axes = mat3(instanceMatrix);
   transformed += (offset * axes) / vec3(dot(axes[0], axes[0]), dot(axes[1], axes[1]), dot(axes[2], axes[2]));
@@ -85,6 +86,7 @@ export function addUnderstory(
     side: DoubleSide,
   });
   const grasses = material.clone();
+  const stalks = material.clone();
   const meadow = assets?.instantiate('habitat.meadow');
   function model(name: string): BufferGeometry | undefined {
     const obj = meadow?.getObjectByName(name);
@@ -124,9 +126,14 @@ export function addUnderstory(
     shadow,
     dewMaterial,
     grasses,
+    stalks,
     grassShadow,
   ]) {
-    const moves = mat === grasses || mat === grassShadow || mat === dewMaterial;
+    const moves =
+      mat === stalks ||
+      mat === grasses ||
+      mat === grassShadow ||
+      mat === dewMaterial;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.back = { value: back };
       // A drop has its origin on the blade, unlike the other meshes.
@@ -137,7 +144,8 @@ export function addUnderstory(
           grassTarget,
           grassCold: seasonUniforms.uCold,
         });
-      const deform = press(mat === dewMaterial) + (moves ? breeze : '');
+      const deform =
+        press(mat === dewMaterial, mat === stalks) + (moves ? breeze : '');
       shader.vertexShader =
         'uniform vec3 back[6];\n' +
         (moves
@@ -146,10 +154,17 @@ export function addUnderstory(
         shader.vertexShader.replace('#include <begin_vertex>', deform);
     };
     mat.customProgramCacheKey = () =>
-      mat === dewMaterial ? 'dew' : moves ? 'grass' : 'ground-cover';
+      mat === stalks
+        ? 'stalk'
+        : mat === dewMaterial
+          ? 'dew'
+          : moves
+            ? 'grass'
+            : 'ground-cover';
   }
   followSeasons(material);
   followSeasons(grasses);
+  followSeasons(stalks);
   followSeasons(cutouts);
   // Reject whole tufts behind or well outside the camera, allowing for
   // displaced tips, shadows and small camera moves between compactions.
@@ -233,7 +248,7 @@ export function addUnderstory(
     }
     const mesh = new InstancedMesh(
       geo,
-      tall ? grasses : uv.length ? cutouts : material,
+      seedHead ? stalks : tall ? grasses : uv.length ? cutouts : material,
       count,
     );
     coords.length = colours.length = indices.length = uv.length = 0;
@@ -385,7 +400,11 @@ export function addUnderstory(
         const limit = distance * (0.66 + ((source * 61) % 101) * 0.0044);
         if (dx * dx + dz * dz > limit * limit) continue;
         if (lastFov > 0) {
-          bounds.center.set(x - dx, seedHead || kind === 'spring' ? 1 : 0.23, z - dz);
+          bounds.center.set(
+            x - dx,
+            seedHead || kind === 'spring' ? 1 : 0.23,
+            z - dz,
+          );
           if (!frustum.intersectsSphere(bounds)) continue;
         }
         for (let k = 0; k < 16; k++)
@@ -740,6 +759,7 @@ export function addUnderstory(
       }
       material.dispose();
       grasses.dispose();
+      stalks.dispose();
       grassShadow.dispose();
       cutouts.dispose();
       shadow.dispose();
