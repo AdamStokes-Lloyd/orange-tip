@@ -10,8 +10,8 @@ import {
 } from './seasons';
 
 const DT = 1 / 60;
-function* year(calm = false): Generator<[number, SeasonLook]> {
-  for (let t = 0; t <= SEASONS_LENGTH + DT; t += DT) yield [t, seasonsAt(t, calm)];
+function* year(): Generator<[number, SeasonLook]> {
+  for (let t = 0; t <= SEASONS_LENGTH + DT; t += DT) yield [t, seasonsAt(t)];
 }
 
 describe('the year in the chrysalis', () => {
@@ -26,40 +26,40 @@ describe('the year in the chrysalis', () => {
 
   it('joins on to play without a jump at either end', () => {
     const green = { light: 1, autumn: 0, cold: 0, snowfall: 0, snow: 0, growth: 1 };
-    for (const calm of [false, true]) {
-      const before = seasonsAt(0, calm);
-      const after = seasonsAt(SEASONS_LENGTH, calm);
-      expect(before).toMatchObject({ ...green, brown: 0, emerging: 0 });
-      expect(after).toMatchObject({ ...green, brown: 1, emerging: 1 });
-      expect(before.hour).toBeCloseTo(PLAY_HOUR, 6);
-      expect(after.hour).toBeCloseTo(PLAY_HOUR, 6);
-    }
+    const before = seasonsAt(0);
+    const after = seasonsAt(SEASONS_LENGTH);
+    expect(before).toMatchObject({ ...green, brown: 0, emerging: 0 });
+    expect(after).toMatchObject({ ...green, brown: 1, emerging: 1 });
+    expect(before.hour).toBeCloseTo(PLAY_HOUR, 6);
+    expect(after.hour).toBeCloseTo(PLAY_HOUR, 6);
   });
 
-  it('changes smoothly, and never flickers fast enough to be uncomfortable', () => {
-    for (const calm of [false, true]) {
-      let last: SeasonLook | null = null;
-      const nights: number[] = [];
-      for (const [t, look] of year(calm)) {
-        for (const key of ['light', 'autumn', 'cold', 'snow', 'growth', 'brown'] as const) {
-          expect(look[key]).toBeGreaterThanOrEqual(0);
-          expect(look[key]).toBeLessThanOrEqual(1);
-          if (last) expect(Math.abs(look[key] - last[key])).toBeLessThan(0.2);
-        }
-        if (last && look.hour < last.hour) nights.push(t);
-        last = look;
+  it('has one slow night for each change of season, and nothing like flashing', () => {
+    let last: SeasonLook | null = null;
+    const sunJumps: number[] = [];
+    for (const [t, look] of year()) {
+      for (const key of ['light', 'autumn', 'cold', 'snow', 'growth', 'brown'] as const) {
+        expect(look[key]).toBeGreaterThanOrEqual(0);
+        expect(look[key]).toBeLessThanOrEqual(1);
+        // Full day to full dark takes well over a second at its very fastest.
+        if (last) expect(Math.abs(look[key] - last[key]) / DT).toBeLessThan(1.4);
       }
-      expect(nights).toHaveLength(calm ? 3 : 13);
-      // Flashing becomes a risk at three a second. Stay near one.
-      nights.slice(1).forEach((t, i) => expect(t - nights[i]).toBeGreaterThan(0.9));
+      if (last && look.hour < last.hour) {
+        sunJumps.push(t);
+        // The sun goes back to the east only while nobody can see it.
+        expect(last.light + look.light).toBe(0);
+      }
+      last = look;
     }
+    const changes = [SEASON_STARTS.autumn, SEASON_STARTS.winter, SEASON_STARTS.spring];
+    expect(sunJumps).toHaveLength(changes.length);
+    changes.forEach((t, i) => expect(sunJumps[i]).toBeCloseTo(t, 1));
   });
 
-  it('swaps in the new plants only while they are gone and snow lies', () => {
+  it('swaps in the new plants in the dark, while the old ones are gone', () => {
     const look = seasonsAt(REGROW_AT);
     expect(look.growth).toBe(0);
-    expect(look.snow).toBeGreaterThan(0.95);
-    expect(look.season).toBe('winter');
+    expect(look.light).toBe(0);
   });
 
   it('brings her out only once the snow has gone and it is day for good', () => {

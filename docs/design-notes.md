@@ -40,9 +40,9 @@ See `src/followCamera.ts` and `src/stemMarker.ts`.
 
 Adam's idea, built December 2026. It joins the two halves of the level, with no card or button in between: the caterpillar spins its silk and becomes a chrysalis, the seasons go by, and the butterfly climbs out into the flight.
 
-- **Days, then seasons.** The sun crosses the sky thirteen times, so shadows sweep and nights fall, while summer turns to falling leaves, then snow, then spring. It takes about 24 seconds. **Skip** (or Escape) goes straight to the flight.
-- **Comfortable to watch.** Days never pass faster than about one a second, well under the rate at which flashing can harm. Anyone whose device asks for reduced motion gets three slow days instead.
-- **The plants really are next year's.** They die back under the snow. While they are gone, the eaten ones are swapped for fresh ones, which then grow.
+- **One night for each change of season.** Dusk falls on summer and dawn breaks on autumn, then the same into winter and into spring. It takes about 24 seconds. **Skip** (or Escape) goes straight to the flight.
+- **Slow nights.** The first version raced through thirteen days. Adam found that it looked like a strobe, and suggested fewer, more gradual nights even if they are more of a metaphor. Each fade now takes more than a second. That is gentle enough that people who ask for reduced motion no longer need a version of their own.
+- **The plants really are next year's.** They die back in late autumn. In the dark of the second night the eaten ones are swapped for fresh ones, which grow in spring.
 - **No cuts.** The days stop at the hour the game is always played at. The camera passes in front of the chrysalis and finishes exactly on the flight's first view.
 - **True to the species.** The silk girdle, the change from green to brown and the ten-month wait are all real.
 - **Nothing extra during play.** One set of numbers tints the whole scene (`src/seasonShade.ts`). They are zero in play. The butterfly is made ready during the winter, a piece at a time, so she appears without a pause.

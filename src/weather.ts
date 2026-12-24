@@ -15,6 +15,7 @@ import {
   type Scene,
   Shape,
   ShapeGeometry,
+  type Vector3,
 } from 'three';
 import { SEASON_STARTS, ramp, type SeasonLook } from './game/seasons';
 import { mulberry32 } from './game/worldLayout';
@@ -28,7 +29,7 @@ const FLAKE_TOP = 7;
 const LEAF_COLOURS = [0xe88a26, 0xc7562a, 0xf0bb3c, 0xb0481f, 0xdd9a35];
 
 export interface Weather {
-  update(time: number, look: Readonly<SeasonLook>): void;
+  update(time: number, look: Readonly<SeasonLook>, eye: Readonly<Vector3>): void;
   dispose(): void;
 }
 
@@ -92,7 +93,7 @@ export function createWeather(
 
   const dummy = new Object3D();
   return {
-    update(time, look) {
+    update(time, look, eye) {
       // Buried by the snow, and gone by the time it melts.
       const lying = 1 - ramp(look.snow, 0.7, 1);
       leaves.visible = time > SEASON_STARTS.autumn - 1 && time < SEASON_STARTS.winter + 4 && lying > 0;
@@ -111,7 +112,9 @@ export function createWeather(
             leaf.turn + landed * 1.3,
             leaf.tilt * 0.4 + Math.cos(falling * 2.1 + leaf.turn) * 0.7 * loose,
           );
-          dummy.scale.setScalar(falling > 0 ? leaf.size * lying : 0);
+          // Shrink any that pass close to the lens, where one could fill the screen.
+          const clear = ramp(dummy.position.distanceTo(eye), 1, 2.4);
+          dummy.scale.setScalar(falling > 0 ? leaf.size * lying * clear : 0);
           dummy.updateMatrix();
           leaves.setMatrixAt(i, dummy.matrix);
         });

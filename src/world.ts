@@ -224,9 +224,11 @@ export function createWorld(
       ambient.intensity = AMBIENT_LEVEL * (0.5 + 0.5 * light);
       skylight.intensity = SKY_LEVEL * (0.36 + 0.64 * light);
       air.copy(HAZE).lerp(HAZE_AUTUMN, autumn * 0.8).lerp(HAZE_WINTER, cold);
-      air.lerp(HAZE_NIGHT, (1 - light) * 0.8);
+      // The sky warms as the sun goes down, before it darkens.
+      const glow = light * (1 - light) * 4;
+      air.lerp(SUN_LOW, glow * 0.35).lerp(HAZE_NIGHT, (1 - light) * 0.85);
       haze.color.copy(air);
-      treesVisual.setLight(light);
+      treesVisual.setLight(light, glow);
       pollenVisual.setAmount(1 - cold);
     },
     update(dt, time, focus, trail, camera) {
@@ -409,8 +411,12 @@ function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   woods.position.y = 12.2;
   scene.add(woods);
   return {
-    setLight(light: number) {
-      mat.color.setRGB(0.2 + 0.8 * light, 0.25 + 0.75 * light, 0.38 + 0.62 * light);
+    setLight(light: number, glow: number) {
+      mat.color.setRGB(
+        0.13 + 0.87 * light + 0.16 * glow,
+        0.17 + 0.83 * light,
+        0.3 + 0.7 * light - 0.12 * glow,
+      );
     },
     dispose() {
       scene.remove(woods);
