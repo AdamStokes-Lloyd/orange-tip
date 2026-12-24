@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { PerspectiveCamera, Scene, Vector3 } from 'three';
+import { PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { createCaterpillarVisual } from './caterpillar';
 import { addUnderstory } from './understory';
 import { quality } from './quality';
 import { createFloraVisuals } from './flora';
+import { createFlightSimulation } from './game/flight';
 import { createWorldLayout } from './game/worldLayout';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { MUNCH_DURATION } from './game/simulation';
@@ -202,6 +203,33 @@ it('retains the procedural caterpillar when the model is unavailable', () => {
   expect(visual.getSideReach()).toBeGreaterThan(0);
   visual.dispose();
   expect(scene.children).toHaveLength(0);
+});
+
+it('places shared buttercup blooms under the adult without adding edible pods', () => {
+  const flight = createFlightSimulation(
+    ORANGE_TIP_SPECIES,
+    WOODLAND_EDGE_HABITAT,
+    101,
+  );
+  const scene = new Scene();
+  const flora = createFloraVisuals(scene, flight.layout, assets);
+  scene.updateMatrixWorld(true);
+  const cups = flight.flowers.filter((p) => p.kind === 'buttercup');
+  expect(cups.length).toBeGreaterThan(1);
+  const stems = scene.getObjectsByProperty('name', 'MeadowButtercup');
+  expect(stems).toHaveLength(cups.length);
+  const petals = scene.getObjectByName('ButtercupPetals');
+  expect(petals.material.map).toBeTruthy();
+  for (const [i, stem] of stems.entries()) {
+    const { x, top, z } = cups[i];
+    const root = stem.parent;
+    expect(root.getObjectByName('SiliqueArm')).toBeUndefined();
+    expect(root.getObjectByName('ButtercupPetals').geometry).toBe(petals.geometry);
+    const ray = new Raycaster(new Vector3(x, top + 1, z), new Vector3(0, -1, 0));
+    const [hit] = ray.intersectObject(stem);
+    expect(Math.abs(hit.point.y - top)).toBeLessThan(0.04);
+  }
+  flora.dispose();
 });
 
 it.each([
