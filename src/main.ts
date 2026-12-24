@@ -3,6 +3,8 @@
 
 import {
   ACESFilmicToneMapping,
+  Mesh,
+  type Object3D,
   PCFShadowMap,
   SRGBColorSpace,
   WebGLRenderer,
@@ -15,11 +17,13 @@ import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { createFloraVisuals, type FloraVisuals } from './flora';
 import { createFlightStage, type FlightStage } from './flightStage';
 import { createFollowCamera } from './followCamera';
+import { REGROW_AT, ramp, type SeasonName } from './game/seasons';
 import type { FlightEvent } from './game/flight';
 import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
+import { createSeasonsStage, type SeasonsStage } from './seasonsStage';
 import { placeStemMarker } from './stemMarker';
 import { createWaspVisual, humLevel } from './wasp';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
@@ -69,8 +73,13 @@ async function boot() {
   const follow = createFollowCamera();
   /** The winged half of the game, while it is being played. */
   let flight: FlightStage | null = null;
+  /** The months in the chrysalis, while they go by. */
+  let seasons: SeasonsStage | null = null;
+  /** Next spring's butterfly, waiting in the chrysalis until the seasons are over. */
+  let nextFlight: FlightStage | null = null;
+  let seasonHeard: SeasonName | null = null;
   const input = createInput(canvas, () => {
-    if (!flight) follow.toggleOverhead();
+    if (!flight && !seasons) follow.toggleOverhead();
   });
   const audio = createNatureAudio();
 
@@ -98,14 +107,27 @@ async function boot() {
   }
 
   function endFlight() {
+    endSeasons();
     flight?.dispose();
     flight = null;
     wasp.setVisible(true);
   }
 
-  function startFlight() {
-    flight?.dispose();
-    flight = createFlightStage(
+  function endSeasons() {
+    toWarm.length = 0;
+    seasons?.dispose();
+    seasons = null;
+    nextFlight?.dispose();
+    nextFlight = null;
+    seasonHeard = null;
+    world.setSeason(null);
+    hud.showSeason(null);
+  }
+
+  /** Next year's clearing, with every plant regrown and the butterfly to fly in it. */
+  function growNextYear(emerging: boolean): FlightStage {
+    const before = new Set(world.scene.children);
+    const stage = createFlightStage(
       world.scene,
       follow.camera,
       assets,
@@ -113,14 +135,65 @@ async function boot() {
       sim.habitat,
       // The same clearing she grew up in, a year on.
       sim.layout.seed,
+      emerging,
     );
-    flora.dispose();
-    flora = createFloraVisuals(world.scene, flight.sim.layout, assets);
+    toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
+    const lastYear = flora;
+    flora = createFloraVisuals(world.scene, stage.sim.layout, assets);
+    // While last year's plants still hold the shaders that both of them use.
+    renderer.compile(world.scene.children.at(-1)!, follow.camera, world.scene);
+    lastYear.dispose();
+    return stage;
+  }
+
+  /**
+   * Readies things that are in the scene but not on show yet, so their first
+   * appearance does not hold up a frame. One a frame, as several together would.
+   */
+  const toWarm: Object3D[] = [];
+  function warmNext() {
+    const next = toWarm.shift();
+    if (!next) return;
+    renderer.compile(next, follow.camera, world.scene);
+    next.traverse((object) => {
+      const map = object instanceof Mesh ? object.material.map : null;
+      if (map) renderer.initTexture(map);
+    });
+  }
+
+  function startSeasons() {
+    const before = new Set(world.scene.children);
+    seasons = createSeasonsStage(
+      world.scene,
+      follow.camera,
+      sim.pupationStem,
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
+    toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
+    audio.setHum(0, 0);
+    input.clearActiveInputs();
+    syncInputOverlayState();
+  }
+
+  /** Goes to the air: straight there, or from wherever the seasons have got to. */
+  function startFlight() {
+    const waiting = nextFlight ?? (seasons ? growNextYear(true) : null);
+    nextFlight = null;
+    endSeasons();
+    flight?.dispose();
+    flight = waiting ?? growNextYear(false);
+    if (waiting) {
+      const view = waiting.emerge(0, elapsed, 1);
+      follow.camera.position.copy(view.eye);
+      follow.camera.lookAt(view.look);
+    }
+    flora.setSeason({ growth: 1, brown: 1, hatched: 1, stir: 0 });
     caterpillar.update(0, elapsed, sim.caterpillar, 1);
     wasp.setVisible(false);
     audio.setHum(0, 0);
     input.clearActiveInputs();
     syncInputOverlayState();
+    hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
   }
 
   const hud = createHud({
@@ -165,7 +238,9 @@ async function boot() {
       audio.unlock();
       guideOpen = false;
       startFlight();
-      hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
+    },
+    onSkipSeasons() {
+      if (seasons) startFlight();
     },
     onWing(side) {
       input.pressWing(side);
@@ -213,6 +288,10 @@ async function boot() {
   follow.snap(caterpillar, sim.layout.gladeRadius);
   syncInputOverlayState();
   hud.sync(sim);
+
+  // The silk and the chrysalis are hidden until the end of the crawl. Get them
+  // ready now, while the loading screen is still up.
+  renderer.compile(world.scene, follow.camera);
 
   let last = performance.now();
   let elapsed = 0;
@@ -274,6 +353,7 @@ async function boot() {
           break;
         case 'pupation_complete':
           audio.playPupationComplete();
+          startSeasons();
           break;
         case 'open_hide_hint':
           hud.showToast(
@@ -422,6 +502,46 @@ async function boot() {
     hud.sync(sim);
   }
 
+  function tickSeasons(stage: SeasonsStage, dt: number) {
+    warmNext();
+    stage.advance(dt);
+    const { look } = stage;
+    // Swap the eaten plants for next year's while the ground is bare.
+    if (!nextFlight && stage.time >= REGROW_AT) nextFlight = growNextYear(true);
+
+    // The wasp of last summer flies on until the first night falls.
+    sim.step(dt, { wishX: 0, wishZ: 0, hideHeld: false });
+    wasp.update(sim.predator, elapsed);
+    if (look.light < 0.1) wasp.setVisible(false);
+
+    world.setSeason(look);
+    flora.setSeason({
+      growth: look.growth,
+      brown: look.brown,
+      hatched: ramp(look.emerging, 0.1, 0.24),
+      stir: ramp(look.emerging, 0, 0.05) * (1 - ramp(look.emerging, 0.12, 0.3)),
+    });
+    flora.update(
+      elapsed,
+      nextFlight ? nextFlight.sim.layout.plants : sim.plants,
+      false,
+      1,
+      null,
+      0,
+    );
+    stage.moveCamera(nextFlight?.emerge(dt, elapsed, look.emerging) ?? null);
+
+    if (seasonHeard !== look.season) {
+      seasonHeard = look.season;
+      audio.playSeason(look.season);
+    }
+    hud.showSeason({
+      title: look.season[0].toUpperCase() + look.season.slice(1),
+      note: look.emerging > 0.12 ? sim.species.emergenceNote : sim.species.seasonNotes[look.season],
+    });
+    if (stage.finished) startFlight();
+  }
+
   function tickFlight(stage: FlightStage, dt: number) {
     const reading = input.read();
     // Swinging the view has no use in the air yet. Drop it, or it all arrives at once later.
@@ -457,7 +577,7 @@ async function boot() {
           )
         : null,
     );
-    hud.syncFlight(rules);
+    hud.syncFlight(rules, sim.phase === 'complete' ? sim.stats : null);
   }
 
   let drawn = false;
@@ -482,6 +602,7 @@ async function boot() {
     if (!guideOpen) {
       elapsed += dt;
       if (flight) tickFlight(flight, dt);
+      else if (seasons) tickSeasons(seasons, dt);
       else tickCrawl(dt);
     }
 

@@ -10,6 +10,7 @@ import {
   CanvasTexture,
   CircleGeometry,
   ConeGeometry,
+  Curve,
   CylinderGeometry,
   DodecahedronGeometry,
   DoubleSide,
@@ -23,6 +24,7 @@ import {
   RingGeometry,
   SphereGeometry,
   SRGBColorSpace,
+  TubeGeometry,
   Vector3,
   type Scene,
 } from 'three';
@@ -34,7 +36,12 @@ import {
   writeHostFruitWorldTip,
   type BitePoint,
 } from './floraBite';
-import { isChrysalisVisible, PUPATION_CLIMB_END } from './game/simulation';
+import {
+  isChrysalisVisible,
+  PUPATION_CHRYSALIS,
+  PUPATION_CLIMB_END,
+} from './game/simulation';
+import { followSeasons } from './seasonShade';
 import type {
   PlantInstance,
   PupationStem,
@@ -42,7 +49,20 @@ import type {
   WorldLayout,
 } from './game/worldLayout';
 
+/** What the year has done to the plants and the chrysalis. */
+export interface FloraSeason {
+  /** 0 died right back, 1 full height. */
+  growth: number;
+  /** 0 a green new chrysalis, 1 a brown one. */
+  brown: number;
+  /** 0 closed, 1 an empty papery case. */
+  hatched: number;
+  /** How hard the case is shaking. */
+  stir: number;
+}
+
 export interface FloraVisuals {
+  setSeason(season: Readonly<FloraSeason>): void;
   update(
     time: number,
     plants: readonly PlantInstance[],
@@ -73,6 +93,8 @@ interface PlantVisualEntry {
   activeStem: number;
   swayPhase: number;
   lastBites: number;
+  /** Full size once grown. Smaller after bites on plants with no pods to remove. */
+  size: number;
 }
 
 export function createFloraVisuals(
@@ -231,6 +253,7 @@ export function createFloraVisuals(
       activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
       lastBites: plant.bitesRemaining,
+      size: 1,
     });
   }
 
@@ -313,6 +336,7 @@ export function createFloraVisuals(
         }`,
       );
     };
+    followSeasons(obj.material);
   });
 
   const tip = new Vector3();
@@ -344,11 +368,29 @@ export function createFloraVisuals(
       } else {
         const ratio =
           state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
-        entry.root.scale.setScalar(0.45 + ratio * 0.55);
+        entry.size = 0.45 + ratio * 0.55;
+        entry.root.scale.setScalar(entry.size);
       }
     }
   }
+  let restless = 0;
   return {
+    setSeason(season) {
+      plantEntries.forEach((entry, i) => {
+        // Not all on the same day: each has its own head start.
+        const early = ((i * 37) % 10) / 10;
+        const grown = Math.max(0, Math.min(1, season.growth * 1.4 - 0.4 * early));
+        entry.root.visible = grown > 0.02;
+        const width = entry.size * (0.35 + 0.65 * grown);
+        entry.root.scale.set(width, entry.size * Math.max(0.01, grown), width);
+      });
+      // Ferns sink as they brown. The fallen oak leaves stay as they are.
+      for (const item of shelterSwayGroups) {
+        item.canopy.scale.y = 0.6 + 0.4 * season.growth;
+      }
+      stemVisual.age(season.brown, season.hatched);
+      restless = season.stir;
+    },
     update(
       time,
       plants,
@@ -431,14 +473,19 @@ export function createFloraVisuals(
         stemVisual.beaconGlow.position.y = 1.9 + Math.sin(time * 2.6) * 0.14;
       }
 
+      stemVisual.spin(
+        (pupationProgress - PUPATION_CLIMB_END) /
+          (PUPATION_CHRYSALIS - PUPATION_CLIMB_END),
+      );
       if (isChrysalisVisible(pupationProgress)) {
         stemVisual.chrysalis.visible = true;
-        const span = Math.max(0.001, 1 - PUPATION_CLIMB_END);
         const reveal = Math.min(
           1,
-          (pupationProgress - PUPATION_CLIMB_END) / span,
+          (pupationProgress - PUPATION_CHRYSALIS) / (1 - PUPATION_CHRYSALIS),
         );
-        stemVisual.chrysalis.scale.setScalar(0.2 + reveal * 0.8);
+        stemVisual.form(reveal);
+        stemVisual.chrysalis.rotation.z =
+          CHRYSALIS_LEAN + Math.sin(time * 31) * 0.07 * restless;
       } else {
         stemVisual.chrysalis.visible = false;
       }
@@ -827,6 +874,11 @@ function oakBlade() {
   return geo;
 }
 
+/** Head up and slightly away from the bark, held by the girdle. */
+const CHRYSALIS_LEAN = -0.26;
+/** How far its middle stands from the middle of the stem. */
+const CHRYSALIS_OUT = 0.23;
+
 function buildPupationStem(
   stem: PupationStem,
   woodyMat: MeshLambertMaterial,
@@ -884,54 +936,97 @@ function buildPupationStem(
   // Orange-tip chrysalis resting tangentially against the outside of the bark
   // (no wood embedding) with a pale silk girdle.
   const chrysalis = new Group();
-  chrysalis.position.set(0.23, 1.05, 0.04);
-  chrysalis.rotation.z = -0.26;
+  chrysalis.position.set(CHRYSALIS_OUT, 1.05, 0.04);
+  chrysalis.rotation.z = CHRYSALIS_LEAN;
   chrysalis.visible = false;
 
   const customChrysalis = assets.instantiate('chrysalis.orange_tip');
-  let chrysalisGeoA: ConeGeometry | null = null;
-  let chrysalisGeoB: ConeGeometry | null = null;
-  let chrysalisMat: MeshLambertMaterial | null = null;
-  let silkGeo: RingGeometry | null = null;
-  let silkMat: MeshBasicMaterial | null = null;
+  const owned: { dispose(): void }[] = [];
+  let lid: Mesh | null = null;
 
   if (customChrysalis) {
     chrysalis.add(customChrysalis);
   } else {
-    chrysalisMat = new MeshLambertMaterial({
+    const chrysalisMat = new MeshLambertMaterial({
       color: 0x86ab5e,
       emissive: 0x2e4520,
       emissiveIntensity: 0.25,
       flatShading: true,
     });
-    chrysalisGeoA = new ConeGeometry(0.13, 0.56, 6);
-    const upperSpire = new Mesh(chrysalisGeoA, chrysalisMat);
-    upperSpire.position.y = 0.26;
-    chrysalis.add(upperSpire);
+    const upperGeo = new ConeGeometry(0.13, 0.56, 6);
+    // Hinged at its base, so the case can open when she climbs out.
+    upperGeo.translate(0, 0.28, 0);
+    lid = new Mesh(upperGeo, chrysalisMat);
+    lid.position.y = -0.02;
+    chrysalis.add(lid);
 
-    chrysalisGeoB = new ConeGeometry(0.13, 0.34, 6);
-    const lowerTail = new Mesh(chrysalisGeoB, chrysalisMat);
+    const lowerGeo = new ConeGeometry(0.13, 0.34, 6);
+    const lowerTail = new Mesh(lowerGeo, chrysalisMat);
     lowerTail.rotation.x = Math.PI;
     lowerTail.position.y = -0.17;
     chrysalis.add(lowerTail);
-
-    silkGeo = new RingGeometry(0.125, 0.15, 12);
-    silkMat = new MeshBasicMaterial({
-      color: 0xfff8e6,
-      side: DoubleSide,
-    });
-    const girdle = new Mesh(silkGeo, silkMat);
-    girdle.rotation.x = Math.PI / 2;
-    girdle.position.y = 0.04;
-    chrysalis.add(girdle);
+    owned.push(upperGeo, lowerGeo, chrysalisMat);
   }
+  // Its own copies, so ageing one chrysalis never stains the loaded model.
+  const skins: { material: MeshLambertMaterial; base: Color; glow: Color; glowLevel: number }[] = [];
+  chrysalis.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return;
+    obj.castShadow = true;
+    const material = obj.material.clone();
+    obj.material = material;
+    owned.push(material);
+    skins.push({
+      material,
+      base: material.color.clone(),
+      glow: material.emissive.clone(),
+      glowLevel: material.emissiveIntensity,
+    });
+  });
   root.add(chrysalis);
+
+  // The silk: a few turns round the stem and the body, drawn on as it is spun.
+  const silkGeo = new TubeGeometry(new SilkLoop(), 132, 0.0065, 4);
+  const silkMat = new MeshBasicMaterial({ color: 0xfffaf0 });
+  const silk = new Mesh(silkGeo, silkMat);
+  silk.visible = false;
+  root.add(silk);
+  const silkLength = silkGeo.index!.count;
+  owned.push(silkGeo, silkMat);
 
   return {
     root,
     beaconRing,
     beaconGlow,
     chrysalis,
+    /**
+     * From the soft shape under the shed skin (0) to the finished thorn (1). It
+     * starts out as big as the caterpillar, and where it was, so nothing jumps.
+     */
+    form(progress: number) {
+      const soft = (1 - progress) ** 2;
+      chrysalis.scale.set(1 + 0.9 * soft, 1 + 0.4 * soft, 1 + 0.9 * soft);
+      chrysalis.position.x = CHRYSALIS_OUT + 0.16 * soft;
+      silk.scale.x = 1 + 0.5 * soft;
+      // Fresh out of the old skin it is pale and damp.
+      if (soft > 0) for (const skin of skins) skin.material.emissiveIntensity = skin.glowLevel + 1.6 * soft;
+    },
+    spin(progress: number) {
+      silk.visible = progress > 0;
+      // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
+      silk.scale.x = 1.5;
+      // Whole rings of the tube, so the end of the thread is never ragged.
+      silkGeo.setDrawRange(0, Math.floor((silkLength / 24) * Math.min(1, progress)) * 24);
+    },
+    age(brown: number, hatched: number) {
+      for (const { material, base, glow, glowLevel } of skins) {
+        material.color.copy(base).multiply(ageTint.copy(FRESH).lerp(BROWNED, brown));
+        // An empty case is dry and pale, and lets the light through.
+        material.color.lerp(EMPTY, hatched * 0.75);
+        material.emissive.copy(glow).lerp(EMPTY, hatched);
+        material.emissiveIntensity = glowLevel * (1 - 0.6 * brown) * (1 - hatched) + 0.22 * hatched;
+      }
+      if (lid) lid.rotation.z = -0.5 * hatched;
+    },
     dispose() {
       mainGeo.dispose();
       twigGeo.dispose();
@@ -940,13 +1035,30 @@ function buildPupationStem(
       ringMat.dispose();
       glowGeo.dispose();
       glowMat.dispose();
-      chrysalisGeoA?.dispose();
-      chrysalisGeoB?.dispose();
-      chrysalisMat?.dispose();
-      silkGeo?.dispose();
-      silkMat?.dispose();
+      for (const item of owned) item.dispose();
     },
   };
+}
+
+const FRESH = new Color(0xffffff);
+const BROWNED = new Color(1.12, 0.66, 0.6);
+const EMPTY = new Color(0xd6c6a0);
+const ageTint = new Color();
+
+/** Three turns round the stem and the body beside it, just below the middle. */
+class SilkLoop extends Curve<Vector3> {
+  constructor() {
+    super();
+  }
+
+  getPoint(t: number, target = new Vector3()): Vector3 {
+    const angle = t * Math.PI * 6 + 2.4;
+    return target.set(
+      0.11 + Math.cos(angle) * 0.285,
+      1.09 + 0.05 * Math.sin(t * 9) + Math.cos(angle) * 0.05,
+      0.03 + Math.sin(angle) * 0.215,
+    );
+  }
 }
 
 function createDappledShadeMaterial(): MeshBasicMaterial {

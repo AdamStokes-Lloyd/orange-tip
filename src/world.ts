@@ -22,7 +22,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   MeshPhongMaterial,
-  type Vector3,
+  Vector3,
   type PerspectiveCamera,
   Object3D,
   PlaneGeometry,
@@ -33,7 +33,9 @@ import {
   SRGBColorSpace,
   type Texture,
 } from 'three';
+import { PLAY_HOUR, type SeasonLook } from './game/seasons';
 import { quality, type Quality } from './quality';
+import { followSeasons, seasonUniforms } from './seasonShade';
 import { addUnderstory, canopyLight } from './understory';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 
@@ -45,6 +47,22 @@ const BARE_GROUND = 0x5d6b3c;
 const HAZE = new Color(0xabc192);
 const HAZE_NEAR = 6.8;
 const HAZE_FAR = 26;
+const HAZE_AUTUMN = new Color(0xdcb06a);
+const HAZE_WINTER = new Color(0xc3cfda);
+const HAZE_NIGHT = new Color(0x27344b);
+
+const SUN = new Color(0xffefd5);
+const SUN_LOW = new Color(0xffa862);
+const SUN_WINTER = new Color(0xe6eeff);
+const SUN_LEVEL = 2.24;
+const AMBIENT_LEVEL = 0.39;
+const SKY_LEVEL = 1.03;
+/** Where the sun stands in play: off to one side by the first number, and up by the second. */
+const SUN_ACROSS = Math.hypot(6, 4);
+const SUN_UP = 9;
+const SUN_DISTANCE = Math.hypot(SUN_ACROSS, SUN_UP);
+/** How far the sun leans from overhead at dawn and dusk, set so that play is at PLAY_HOUR. */
+const SUN_LEAN = Math.atan2(SUN_ACROSS, SUN_UP) / (1 - 2 * PLAY_HOUR);
 
 /** Resolves to null when a texture cannot be loaded, so play carries on without it. */
 export interface WorldTextures {
@@ -71,6 +89,8 @@ export interface World {
   setQuality(level: Quality): void;
   /** Rebuilds layout-dependent grass exclusion & perimeter bushes on restart. */
   rebuildEnvironment(layout: WorldLayout): void;
+  /** Lights and colours the clearing for a moment of the year, or for play with null. */
+  setSeason(look: Readonly<SeasonLook> | null): void;
   /** Gently drifts pollen motes each frame. */
   update(
     dt: number,
@@ -87,15 +107,18 @@ export function createWorld(
   textures: WorldTextures,
 ): World {
   const scene = new Scene();
-  scene.background = HAZE;
+  const air = HAZE.clone();
+  scene.background = air;
   const haze = new Fog(HAZE, HAZE_NEAR, HAZE_FAR);
   scene.fog = haze;
 
-  scene.add(new AmbientLight(0xfffaed, 0.39));
-  scene.add(new HemisphereLight(0xd9eeff, 0x9ea982, 1.03));
+  const ambient = new AmbientLight(0xfffaed, AMBIENT_LEVEL);
+  const skylight = new HemisphereLight(0xd9eeff, 0x9ea982, SKY_LEVEL);
+  scene.add(ambient, skylight);
 
-  const sun = new DirectionalLight(0xffefd5, 2.24);
-  sun.position.set(-6, 9, -4);
+  const sun = new DirectionalLight(SUN, SUN_LEVEL);
+  const sunOffset = new Vector3(-6, SUN_UP, -4);
+  sun.position.copy(sunOffset);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {
@@ -130,6 +153,7 @@ export function createWorld(
     shininess: 21,
     vertexColors: true,
   });
+  followSeasons(groundMat);
   const ground = new Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -184,13 +208,34 @@ export function createWorld(
       grassVisual = addUnderstory(scene, layout, atlas);
       bushesVisual = buildPerimeterBushes(scene, layout);
     },
+    setSeason(look) {
+      const light = look?.light ?? 1;
+      const autumn = look?.autumn ?? 0;
+      const cold = look?.cold ?? 0;
+      seasonUniforms.uAutumn.value = autumn;
+      seasonUniforms.uCold.value = cold;
+      seasonUniforms.uSnow.value = look?.snow ?? 0;
+      // Dawn to dusk: the same path across the sky each day, so the shadows sweep.
+      const lean = SUN_LEAN * (1 - 2 * (look?.hour ?? PLAY_HOUR));
+      const across = (-Math.sin(lean) * SUN_DISTANCE) / SUN_ACROSS;
+      sunOffset.set(6 * across, Math.cos(lean) * SUN_DISTANCE, 4 * across);
+      sun.color.copy(SUN).lerp(SUN_WINTER, cold).lerp(SUN_LOW, (1 - light) * 0.8);
+      sun.intensity = SUN_LEVEL * light * (1 - 0.35 * cold);
+      ambient.intensity = AMBIENT_LEVEL * (0.5 + 0.5 * light);
+      skylight.intensity = SKY_LEVEL * (0.36 + 0.64 * light);
+      air.copy(HAZE).lerp(HAZE_AUTUMN, autumn * 0.8).lerp(HAZE_WINTER, cold);
+      air.lerp(HAZE_NIGHT, (1 - light) * 0.8);
+      haze.color.copy(air);
+      treesVisual.setLight(light);
+      pollenVisual.setAmount(1 - cold);
+    },
     update(dt, time, focus, trail, camera) {
       if (focus) {
         // Follow the player in small steps instead of allocating a glade-sized shadow.
         const x = Math.round(focus.x * 4) / 4;
         const z = Math.round(focus.z * 4) / 4;
         sun.target.position.set(x, 0, z);
-        sun.position.set(x - 6, 9, z - 4);
+        sun.position.set(x + sunOffset.x, sunOffset.y, z + sunOffset.z);
       }
       // Push the haze back as the camera rises, so the view from above is clear.
       const rise = Math.max(0, (camera?.position.y ?? 0) - 3);
@@ -221,6 +266,7 @@ function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
     color: 0x2a572b,
     flatShading: true,
   });
+  followSeasons(bushMat);
   const bushes = new InstancedMesh(bushGeo, bushMat, layout.bushes.length);
   const dummy = new Object3D();
 
@@ -358,10 +404,14 @@ function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
     fog: false,
     toneMapped: false,
   });
+  followSeasons(mat, true);
   const woods = new Mesh(geo, mat);
   woods.position.y = 12.2;
   scene.add(woods);
   return {
+    setLight(light: number) {
+      mat.color.setRGB(0.2 + 0.8 * light, 0.25 + 0.75 * light, 0.38 + 0.62 * light);
+    },
     dispose() {
       scene.remove(woods);
       texture.dispose();
@@ -403,6 +453,10 @@ function buildPollenMotes(scene: Scene, gladeRadius: number) {
   scene.add(points);
 
   return {
+    setAmount(amount: number) {
+      mat.opacity = 0.65 * amount;
+      points.visible = amount > 0;
+    },
     update(dt: number, time: number) {
       const attr = geo.getAttribute('position') as BufferAttribute;
       for (let i = 0; i < count; i++) {

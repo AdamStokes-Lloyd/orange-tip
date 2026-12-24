@@ -2,6 +2,8 @@
 // Zero external audio files are needed, and everything unlocks cleanly on the
 // player's first tap or keypress (as required by mobile browsers).
 
+import type { SeasonName } from './game/seasons';
+
 export interface NatureAudio {
   unlock(): void;
   setMuted(muted: boolean): void;
@@ -16,6 +18,8 @@ export interface NatureAudio {
   setHum(level: number, side: number): void;
   playHit(): void;
   playPupationComplete(): void;
+  /** A few notes and a breath of weather as each season arrives. */
+  playSeason(season: SeasonName): void;
   /** A breath of wind on its way from the left (-1) or right (1). */
   playGustNear(side: number): void;
   /** A current caught, rising with each one in a row. */
@@ -279,6 +283,29 @@ export function createNatureAudio(): NatureAudio {
       notes.forEach((n, idx) => {
         tone(n, n, 0.55, 'sine', 0.13, idx * 0.11);
       });
+    },
+    playSeason(season) {
+      const slow = (notes: number[], gap: number, volume: number) =>
+        notes.forEach((n, i) => tone(n, n, 1.6, 'sine', volume, 0.15 + i * gap));
+      if (season === 'summer') slow([392, 493.88, 587.33], 0.5, 0.07);
+      if (season === 'autumn') {
+        // Dry leaves, and a phrase that falls with them.
+        breath(900, 1700, 2.6, 0.07, -0.4);
+        slow([587.33, 493.88, 440, 392], 0.55, 0.07);
+      }
+      if (season === 'winter') {
+        breath(240, 520, 4.6, 0.12, 0.4);
+        slow([1174.66, 987.77, 1318.51], 1.1, 0.03);
+      }
+      if (season === 'spring') {
+        slow([392, 440, 493.88, 587.33, 783.99], 0.4, 0.07);
+        // Two short calls from a bird somewhere off in the wood.
+        for (const at of [0.7, 1.9]) {
+          tone(2300, 3100, 0.09, 'sine', 0.035, at);
+          tone(3000, 2400, 0.11, 'sine', 0.035, at + 0.13);
+          tone(2500, 3300, 0.08, 'sine', 0.03, at + 0.29);
+        }
+      }
     },
     playGustNear(side) {
       breath(300, 620, 1.7, 0.09, side * 0.7);

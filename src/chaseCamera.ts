@@ -7,12 +7,19 @@ import type { ButterflyState, FlightPhase } from './game/flight';
 const BACK = 5;
 const GLIDE_BACK = 6.3;
 const REST_BACK = 3.5;
+const REST_RISE = 1.15;
+const REST_DROP = 0.1;
 const TURN_CATCH_UP = 2.8;
 const CATCH_UP = 6.5;
 const END_ORBIT = 0.3;
 
 export interface ChaseCamera {
   snap(butterfly: Readonly<ButterflyState>): void;
+  /**
+   * Gets ready to carry on from the resting view without moving the camera, and
+   * says where that view is, so that another camera can finish its move there.
+   */
+  ready(butterfly: Readonly<ButterflyState>): { eye: Vector3; look: Vector3 };
   update(dt: number, phase: FlightPhase, butterfly: Readonly<ButterflyState>): void;
 }
 
@@ -58,6 +65,18 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
       look.copy(lookGoal);
       camera.lookAt(look);
     },
+    ready(butterfly) {
+      yaw = butterfly.yaw;
+      roll = 0;
+      settled = 1;
+      back = REST_BACK;
+      rise = REST_RISE;
+      ahead = 0;
+      drop = REST_DROP;
+      place(butterfly);
+      look.copy(lookGoal);
+      return { eye, look: lookGoal };
+    },
     update(dt, phase, butterfly) {
       const resting = butterfly.mode !== 'flying' || phase === 'waiting';
       const ended = phase === 'laid' || phase === 'exhausted';
@@ -71,9 +90,9 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
       const goal = resting ? REST_BACK : butterfly.glide > 0 ? GLIDE_BACK : BACK;
       settled += ((resting ? 1 : 0) - settled) * settle;
       back += (goal - back) * settle;
-      rise += ((resting ? 1.15 : 1.8) - rise) * settle;
+      rise += ((resting ? REST_RISE : 1.8) - rise) * settle;
       ahead += ((resting ? 0 : 2.2) - ahead) * settle;
-      drop += ((resting ? 0.1 : 0.5) - drop) * settle;
+      drop += ((resting ? REST_DROP : 0.5) - drop) * settle;
       place(butterfly);
       const follow = 1 - Math.exp(-CATCH_UP * dt);
       camera.position.lerp(eye, follow);

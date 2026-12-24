@@ -530,6 +530,83 @@ body {
   animation: pulse-warn 0.7s ease-in-out infinite alternate;
 }
 
+/* The year going by. Plain words over the scene, with nothing boxed in. */
+.season {
+  position: fixed;
+  inset: 0;
+}
+
+/* Keeps the words clear of bright snow. */
+.season::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 42%;
+  background: linear-gradient(transparent, rgba(18, 26, 20, 0.62));
+}
+
+.season-text {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 74px);
+  width: min(86vw, 460px);
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fffdf2;
+  text-shadow: 0 1px 3px rgba(18, 26, 14, 0.85), 0 2px 18px rgba(18, 26, 14, 0.7);
+}
+
+.season-text h2 {
+  margin: 0 0 6px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.season-text p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.season-text.arriving {
+  animation: season-arrive 1s ease-out both;
+}
+
+@keyframes season-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.skip-seasons-btn {
+  pointer-events: auto;
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  min-width: 76px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 253, 242, 0.55);
+  border-radius: 999px;
+  background: rgba(30, 40, 24, 0.45);
+  color: #fffdf2;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-height: 520px) {
+  .season-text {
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .season-text h2 {
+    font-size: 27px;
+    margin-bottom: 2px;
+  }
+}
+
 /* Points at the pupation stem from the edge of the screen. */
 .stem-marker {
   position: fixed;
@@ -749,6 +826,9 @@ body {
 }
 .swatch-wasp {
   background: repeating-linear-gradient(0deg, #f2c21b 0 3px, #1d1a16 3px 6px);
+}
+.swatch-chrysalis {
+  background: linear-gradient(135deg, #86ab5e 45%, #8f6b3f 55%);
 }
 .swatch-male {
   background: linear-gradient(135deg, #ff921c 0 48%, #fdfcf6 48%);

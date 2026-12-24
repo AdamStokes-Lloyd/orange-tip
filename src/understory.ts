@@ -20,6 +20,7 @@ import {
   Vector3,
 } from 'three';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
+import { followSeasons } from './seasonShade';
 
 // Sample the same broad pools of light on the soil and everything rooted in it.
 export function canopyLight(x: number, z: number) {
@@ -95,6 +96,8 @@ export function addUnderstory(
     mat.customProgramCacheKey = () =>
       mat === dewMaterial ? 'dew' : 'ground-cover';
   }
+  followSeasons(material);
+  followSeasons(cutouts);
   // Reject whole tufts behind or well outside the camera, allowing for
   // displaced tips, shadows and small camera moves between compactions.
   const frustum = new Frustum();

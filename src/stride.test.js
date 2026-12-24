@@ -178,7 +178,7 @@ it('bends on a turn, feeds, tucks, climbs and restarts without a stale pose', ()
   for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
     expect(Number.isFinite(mesh.getVertexPosition(i, p).length())).toBe(true);
   }
-  tick(0.4);
+  tick(0.7);
   expect(visual.groundTrail.every((point) => point.y > 1)).toBe(true);
   expect(scene.children[0].visible).toBe(false);
   visual.resetTrail(0, 0, 1);
@@ -476,7 +476,7 @@ it('reselects detail on camera turns, and updates the grass under the feet betwe
   expect(moss.count).toBeGreaterThan(0);
   expect(moss.count).toBeLessThan(all);
   const first = moss.instanceMatrix.array.slice(0, moss.count * 16);
-  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>' };
+  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '' };
   moss.material.onBeforeCompile(shader);
   trail[0].x = 0.16;
   floor.focus(0.16, 0, radius, trail, camera);

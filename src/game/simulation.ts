@@ -128,19 +128,23 @@ const HIDE_BRAKE_EASE = 24.0;
 export const MUNCH_DURATION = 20 / 24; // One Feed cycle at the Blender scene frame rate.
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
-const PUPATION_DURATION = 3.6;
-/**
- * Pupation progress when the larva finishes the climb and the chrysalis takes over.
- * The larva mesh hides below this value; the chrysalis mesh shows at and above it,
- * so the two never share a frame.
- */
-export const PUPATION_CLIMB_END = 0.38;
+const PUPATION_DURATION = 6.2;
 /**
  * Pupation progress spent walking along the ground to the foot of the stem.
  * The vertical climb only starts after this, so the body does not rise while
  * it is still closing the gap to the bark.
  */
-export const PUPATION_GROUND_APPROACH = 0.14;
+export const PUPATION_GROUND_APPROACH = 0.1;
+/** Pupation progress when the climb ends and the larva starts to spin its girdle. */
+export const PUPATION_CLIMB_END = 0.28;
+/**
+ * Pupation progress when the girdle is spun and the chrysalis takes over.
+ * The larva mesh shows below this value and the chrysalis mesh at and above it,
+ * so the two never share a frame.
+ */
+export const PUPATION_CHRYSALIS = 0.66;
+/** A caterpillar draws itself in, short and stout, before it sheds its last skin. */
+const PUPATION_SHRINK = 0.62;
 /** Silk-girdle side of the stem. Matches the chrysalis anchor in flora.ts. */
 const PUPATION_GIRDLE_X = 0.23;
 const PUPATION_GIRDLE_Z = 0.04;
@@ -148,12 +152,12 @@ const PUPATION_GIRDLE_HEIGHT = 0.95;
 
 /** True while the caterpillar mesh should be on screen. */
 export function isLarvaVisible(pupationProgress: number): boolean {
-  return pupationProgress < PUPATION_CLIMB_END;
+  return pupationProgress < PUPATION_CHRYSALIS;
 }
 
 /** True once the chrysalis mesh should be on screen. */
 export function isChrysalisVisible(pupationProgress: number): boolean {
-  return pupationProgress >= PUPATION_CLIMB_END;
+  return pupationProgress >= PUPATION_CHRYSALIS;
 }
 const SHELTER_FRINGE_GRACE = 0.22;
 const GRACE_DURATION = 2.4;
@@ -239,13 +243,28 @@ export function createGameSimulation(
         caterpillar.z = stemZ + Math.sin(curAngle) * curDist;
         caterpillar.y = 0;
       } else {
-        caterpillar.x = stemX + Math.cos(pupationGoalAngle) * pupationGoalDist;
-        caterpillar.z = stemZ + Math.sin(pupationGoalAngle) * pupationGoalDist;
         const climbSpan = PUPATION_CLIMB_END - PUPATION_GROUND_APPROACH;
         const climbT = smoothstep(
           Math.min(1, (progress - PUPATION_GROUND_APPROACH) / climbSpan),
         );
         caterpillar.y = climbT * PUPATION_GIRDLE_HEIGHT;
+        const drawnIn = smoothstep(
+          Math.max(
+            0,
+            Math.min(
+              1,
+              (progress - PUPATION_CLIMB_END) / (PUPATION_CHRYSALIS - PUPATION_CLIMB_END),
+            ),
+          ),
+        );
+        // Creep up as the body shortens, so its middle stays inside the silk.
+        caterpillar.y += drawnIn * 0.4;
+        const grown = species.instarScales[caterpillar.instar - 1];
+        caterpillar.bodyScale = grown * (1 - PUPATION_SHRINK * drawnIn);
+        // The thinner body closes on the bark as it goes.
+        const closer = pupationGoalDist - 0.24 * drawnIn;
+        caterpillar.x = stemX + Math.cos(pupationGoalAngle) * closer;
+        caterpillar.z = stemZ + Math.sin(pupationGoalAngle) * closer;
       }
       // A little crawl wave while the scripted climb is underway. Position is
       // set above; this speed is only for the inchworm visual.

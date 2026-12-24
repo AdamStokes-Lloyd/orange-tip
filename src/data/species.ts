@@ -3,6 +3,8 @@
 // future levels (Small Heath, Cinnabar moth, Brimstone, or the parasitic wasp)
 // without rewriting the simulation engine.
 
+import type { SeasonName } from '../game/seasons';
+
 export type PlantKind = 'cuckooflower' | 'garlic_mustard' | 'buttercup';
 export type ShelterKind = 'fern' | 'oak_leaf';
 
@@ -102,7 +104,9 @@ export interface SpeciesConfig {
   distractorPlants: readonly PlantSpecies[];
   predator: PredatorSpecies;
   instarNotes: readonly [string, string, string, string, string];
-  pupationFact: string;
+  /** Shown one after another while the chrysalis waits for spring. */
+  seasonNotes: Record<SeasonName, string>;
+  emergenceNote: string;
   adult: AdultStage;
 }
 
@@ -206,8 +210,13 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
     '4th Instar — nearly full size! Duck under ferns or fallen oak leaves to hide.',
     '5th Instar — final moult! Finish feeding, then climb the sturdy pupation stem.',
   ],
-  pupationFact:
-    'An Orange-tip chrysalis looks like a slender green-brown thorn tied to a stem by a fine silk girdle. It rests quietly through winter before emerging next spring.',
+  seasonNotes: {
+    summer: 'A fine silk girdle holds the chrysalis to its stem.',
+    autumn: 'It has turned brown, and passes for a thorn.',
+    winter: 'Nothing stirs. It waits out the cold.',
+    spring: 'After ten months, the wait is over.',
+  },
+  emergenceNote: 'She climbs out, and spreads her soft wings to dry.',
   adult: {
     femaleModelKey: 'butterfly.orange_tip_female',
     maleModelKey: 'butterfly.orange_tip_male',
@@ -215,7 +224,7 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
     glideSpeed: 6.2,
     turnSpeed: 2.1,
     cruiseHeight: 2.75,
-    flapCost: 3.8,
+    flapCost: 4.8,
     nectarPerFlower: 45,
     eggsToLay: 3,
     eggCost: 12,
