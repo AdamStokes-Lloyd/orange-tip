@@ -246,7 +246,7 @@ function buildPerimeterBushes(scene: Scene, layout: WorldLayout) {
 }
 
 // Hand-painted layers of distant trunks and soft spring foliage. A single
-// cylinder beyond the level keeps the canopy out of the bird's flight path.
+// cylinder beyond the level keeps the canopy away from the plants.
 function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   const rand = mulberry32(303);
   const canvas = document.createElement('canvas');

@@ -10,8 +10,10 @@ export interface NatureAudio {
   playMunch(): void;
   playWrongPlant(): void;
   playInstarUp(): void;
-  playBirdWarning(): void;
-  playBirdDodged(): void;
+  playPredatorWarning(): void;
+  playPredatorDodged(): void;
+  /** Wing hum, from silent (0) to right beside the ear (1), heard from the left (-1) or right (1). */
+  setHum(level: number, side: number): void;
   playHit(): void;
   playPupationComplete(): void;
 }
@@ -21,6 +23,7 @@ export function createNatureAudio(): NatureAudio {
   let masterGain: GainNode | null = null;
   let muted = false;
   let ambienceStarted = false;
+  let hum: { set(level: number, side: number): void } | null = null;
 
   function ensureContext(): AudioContext | null {
     if (muted) return null;
@@ -73,6 +76,49 @@ export function createNatureAudio(): NatureAudio {
     filter.connect(gain);
     gain.connect(destination);
     noise.start();
+  }
+
+  // A wasp's wings beat about 150 to 180 times a second. Phone speakers barely
+  // carry that, so two rough waves add the overtones that make it a buzz.
+  function startHum(audio: AudioContext, destination: AudioNode) {
+    const waves = [1, 1.027].map((detune) => {
+      const wave = audio.createOscillator();
+      wave.type = 'sawtooth';
+      wave.frequency.value = 152 * detune;
+      wave.start();
+      return { wave, detune };
+    });
+    const body = audio.createBiquadFilter();
+    body.type = 'bandpass';
+    body.frequency.value = 720;
+    body.Q.value = 0.6;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    const pan = audio.createStereoPanner?.() ?? null;
+    for (const { wave } of waves) wave.connect(body);
+    body.connect(gain);
+    if (pan) {
+      gain.connect(pan);
+      pan.connect(destination);
+    } else {
+      gain.connect(destination);
+    }
+    let lastLevel = 0;
+    let lastSide = 0;
+    return {
+      set(level: number, side: number) {
+        if (level === lastLevel && Math.abs(side - lastSide) < 0.02) return;
+        if (level !== 0 && Math.abs(level - lastLevel) < 0.01 && Math.abs(side - lastSide) < 0.02) return;
+        lastLevel = level;
+        lastSide = side;
+        const now = audio.currentTime;
+        gain.gain.setTargetAtTime(level * level * 0.2, now, 0.09);
+        pan?.pan.setTargetAtTime(side, now, 0.09);
+        for (const { wave, detune } of waves) {
+          wave.frequency.setTargetAtTime((152 + 28 * level) * detune, now, 0.12);
+        }
+      },
+    };
   }
 
   function tone(
@@ -166,12 +212,20 @@ export function createNatureAudio(): NatureAudio {
       tone(554.37, 554.37, 0.2, 'sine', 0.12, 0.09);
       tone(659.25, 659.25, 0.28, 'sine', 0.13, 0.18);
     },
-    playBirdWarning() {
-      // Crisp robin-like descending alert call ("tic-tic-chirp").
-      tone(2900, 1950, 0.09, 'sine', 0.16, 0);
-      tone(2750, 1750, 0.11, 'sine', 0.16, 0.13);
+    playPredatorWarning() {
+      // Two rising notes above the hum, so the moment it notices you stands out.
+      tone(420, 560, 0.12, 'triangle', 0.15, 0);
+      tone(560, 760, 0.16, 'triangle', 0.15, 0.13);
     },
-    playBirdDodged() {
+    setHum(level, side) {
+      if (!ctx || !masterGain) return;
+      if (!hum) {
+        if (level === 0) return;
+        hum = startHum(ctx, masterGain);
+      }
+      hum.set(level, side);
+    },
+    playPredatorDodged() {
       tone(520, 660, 0.15, 'triangle', 0.09, 0);
     },
     playHit() {

@@ -1,6 +1,6 @@
 # What should hunt the Orange-tip caterpillar?
 
-Research notes for choosing a predator, December 2026. The social wasp was chosen from these notes. It is not built yet.
+Research notes for choosing a predator, December 2026. The social wasp was chosen from these notes and now hunts in the game, with a stand-in model.
 
 **Labels:** **[F]** documented fact, **[I]** reasonable inference, **[U]** unknown.
 
@@ -46,7 +46,7 @@ Large caterpillars often survive. **[F]** Courtney lost 7.3% in the last two ins
 | **Whitethroat** | **[F]** [Forages in low vegetation][WW], snatching insects | **[I]** Yes | **[F]** ["Tacc, tacc" call][RW] from cover. **[I]** Shaking stems | **[I]** Camouflage, stillness |
 | **Blue or great tit** | **[F]** Acrobatic; [picks caterpillars off leaves][SB]. Great tits [use the ground more][SG]. | **[U]** Mainly tree feeders | **[I]** Calls, a bouncing stem | **[I]** Camouflage |
 | **Chiffchaff** | **[F]** Flits [between tree branches][WC] | **[I]** Poor fit | **[I]** Movement above | **[I]** Camouflage |
-| **Robin (now)** | **[F]** [Drops from a low perch, or hops][AR] over leaf litter | **[I]** Mainly ground prey | **[I]** Perched shape, hopping | **[I]** Staying up on the plant |
+| **Robin (replaced)** | **[F]** [Drops from a low perch, or hops][AR] over leaf litter | **[I]** Mainly ground prey | **[I]** Perched shape, hopping | **[I]** Staying up on the plant |
 | **Harvestman** | **[F]** A main predator of *young* Small White larvae [in an English crop][D67] | **[U]** For Orange-tip | **[I]** Touch only | **[U]** |
 | ***Phryxe* fly** | **[F]** Lays eggs directly on the host ([Courtney][C]); described as a [quick jump][TA] | **[F]** Yes | **[I]** Brief buzz | **[U]** |
 
@@ -75,7 +75,9 @@ Tone: let the wasp drift off, keep butchering out of view, and set the clearing 
 
 **[I]** It works through nearby stems, calls "tacc", pauses, then hops in and pecks. Stillness on a pod or thick cover makes it move on. The Field Guide should say "likely predator", not "recorded predator".
 
-### Changes to the current states
+### Changes made to the robin's states
+
+Built in `src/game/wasp.ts` as `patrol`, `warning`, `strike` and `leave`. The table is the original plan.
 
 | State | Reuse | Change |
 |---|---|---|
@@ -84,10 +86,7 @@ Tone: let the wasp drift off, keep butchering out of view, and set the clearing 
 | `swoop` | One strike check, vitality, grace period | Replace the long dive with a short dart and brief landing. Reduce the 1.38 strike radius. |
 | `recover` | Whole state | Slow, uninterested drift away. |
 
-Also needed:
-
-- A pod-resting rule. Hide currently gives full safety only inside ferns or oak leaves; in the open it only delays detection slightly.
-- New model, sound, Field Guide text, 3rd-instar note, tests and neutral `bird_*` event names.
+Also built: a pod-resting rule, a hum, Field Guide text, tests and neutral `predator_*` event names. Still needed: the finished model.
 
 The 2.65-second warning can stay as a fairness choice; it is not a measured figure.
 

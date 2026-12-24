@@ -11,7 +11,7 @@ An open-source 3D UK naturalist game where you play through the life cycle of an
 Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clearing:
 
 - **Forage for real UK host plants:** crawl up to pale lilac **Cuckooflower** (*Cardamine pratensis*) and white **Garlic Mustard** (*Alliaria petiolata*) to munch blooms and seedpods and grow across five instars (**L1 → L5**). Bright yellow **Meadow Buttercups** are non-host distractors.
-- **Dodge a patrolling European Robin:** watch the grass for the bird's sweeping shadow and listen for its warning chirp. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it flies past.
+- **Escape a hunting wasp:** it searches the flowers one by one and is drawn to nibbled plants. Listen for its hum. Duck beneath arching **woodland ferns** or **fallen oak leaves** and hold **Hide** until it leaves. Holding Hide beside a host plant's pods makes you harder to notice.
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
@@ -49,7 +49,8 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `docs/astra-3d/README.md` — Astra’s modelling plan for the first woodland scene.
 - `src/data/species.ts` — UK species and habitat data (structured so Small Heath, Cinnabar moth, Brimstone, and the *Cotesia glomerata* parasitic wasp can be added cleanly).
 - `src/game/worldLayout.ts` — seeded woodland-edge glade generator.
-- `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, Robin AI, pupation) with unit tests in `src/game/simulation.test.ts`.
+- `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, pupation) with unit tests in `src/game/simulation.test.ts`.
+- `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.
-- `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/bird.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.
+- `src/world.ts`, `src/flora.ts`, `src/caterpillar.ts`, `src/wasp.ts`, `src/followCamera.ts` — Three.js macro-scale woodland scene and procedural models.
 - `src/input.ts`, `src/hud.ts`, `src/audio.ts`, `src/main.ts` — mobile thumbstick/keyboard controls, Field Guide HUD, procedural Web Audio nature soundscape, and main loop.

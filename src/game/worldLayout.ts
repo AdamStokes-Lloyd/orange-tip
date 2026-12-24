@@ -1,7 +1,7 @@
 // Generates the layout of a woodland-edge clearing: host plants, non-host
 // wildflowers, broadleaf shelters, perimeter bushes, a sturdy pupation stem,
 // and solid WorldColliders. Guarantees every host plant and the pupation stem
-// has a reachable shelter nearby so dodging the Robin is always fair.
+// has a reachable shelter nearby so escaping the wasp is always fair.
 
 import {
   findPlantSpecies,

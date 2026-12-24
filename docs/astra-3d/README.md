@@ -2,7 +2,7 @@
 
 **For review · Spring Woodland Edge · Based on [V1 at 91c8c1a](https://github.com/AdamStokes-Lloyd/orange-tip/tree/91c8c1ac658081e94cfa977d7739901bd44ed7ff)**
 
-> A pale line on a green seedpod starts to move. The caterpillar takes a bite, the pod springs back, and a robin’s shadow crosses the grass. From ground level, the nearest fern feels enormous.
+> A pale line on a green seedpod starts to move. The caterpillar takes a bite, the pod springs back, and a wasp’s hum drifts between the flowers. From ground level, the nearest fern feels enormous.
 
 That’s the first scene I’d make. It lets us judge the character, plant, movement, light and sense of scale in a few seconds of play. The visual reference is Adam’s macro photography. The test is whether the moment still works at thumb’s length on a phone.
 
@@ -30,7 +30,7 @@ Prototype the interaction with simple shapes first. Give the starter plant a low
 | --- | --- | --- |
 | Level with the pod | A tapered blue-green body, pale lateral stripe, fine speckling, articulated head, small jointed legs and fleshy gripping prolegs. Model the pod alongside it. | The larva echoes the pod’s shape. A narrow edge of light reveals the animal when it moves. |
 | Behind the player | A continuous flexible body with a travelling contraction. A lilac four-petalled flower above the food. Fern fronds arch over a readable patch of shade. | From the normal camera, a new player can point to food and cover before opening the guide. The stripe stays continuous through a tight turn. |
-| Under the fern | Warm light through thin leaf edges, cool green reflected light below, soft contact shade beneath the feet. | The body settles into cover. The robin’s warning remains visible. No frond cuts through the largest larva or blocks the camera. |
+| Under the fern | Warm light through thin leaf edges, cool green reflected light below, soft contact shade beneath the feet. | The body settles into cover. The wasp’s warning remains visible. No frond cuts through the largest larva or blocks the camera. |
 
 Use Adam’s selected side, overhead and backlit photographs when available. Match proportions and colour in neutral light before adding the woodland lighting. Check the larval markings against the [Woodland Trust](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/orange-tip/) and the [seedpod camouflage reference](https://www.yorkshirebutterflies.org.uk/yorkshire-species/orange-tip). Keep private originals and location metadata out of the public repository. Record authorship, permissions and licence for each published asset.
 
@@ -57,12 +57,12 @@ All eight slots in the [manifest](../../public/models/manifest.json) are current
 | The [loader](../../src/assets/assetManager.ts) centres the mesh, stores the scene only and uses a generic clone. | Keep [animation clips](https://threejs.org/docs/pages/GLTFLoader.html) with the model. Use [skeleton-aware cloning](https://threejs.org/docs/pages/module-SkeletonUtils) for rigs. Preserve named anchors for mouth, stem base and feet. Test two independent copies, pause, restart and a missing file. |
 | A custom [caterpillar](../../src/caterpillar.ts) turns as one piece and reports zero sideways tail reach. | Drive a chain of bones from the existing head trail. Retain tail-based camera pullback, growth, hiding and the climb. Test both smallest and largest stages turning around a stalk. The simulation resolves one body circle, so also inspect the tail for clipping. |
 | Custom [host plants](../../src/flora.ts) shrink as a whole when eaten. | Give each plant three removable food groups and a bite point per group. On each confirmed bite remove just that portion. Check approaches from several directions and an interrupted bite. |
-| Custom [robin](../../src/bird.ts) wings lose the procedural flap. | Bind named wing joints to the existing flight phase. Keep banking, the warning ring and the shadow tied to the simulation. Check the lowest pass against the fern canopy. |
+| The [wasp](../../src/wasp.ts) that replaced the robin is a low-poly stand-in. | Model it to the [wasp brief](../blender-asset-guide.md#the-wasp). `WingLeft` and `WingRight` beat automatically. Check the hover, the landing and the view from above. |
 
 ## Order of work
 
 1. **Prove the first bite.** Use lightweight test meshes, then finish the three subjects above. Review them on the phone before committing to a library of assets.
-2. **Complete the playable life stage.** Refine the five growth stages using references. Add garlic mustard, meadow buttercup, the curled oak shelter, robin, woody stem and thorn-shaped chrysalis. Make the silk girdle catch the light during the final orbit. Check the transition frame by frame for a floating or doubled insect.
+2. **Complete the playable life stage.** Refine the five growth stages using references. Add garlic mustard, meadow buttercup, the curled oak shelter, wasp, woody stem and thorn-shaped chrysalis. Make the silk girdle catch the light during the final orbit. Check the transition frame by frame for a floating or doubled insect.
 3. **Make the adult reveal.** Build separate upper and lower wing patterns, hinged forewings and hindwings, antennae, legs and a curling proboscis. Show the mottled underside when perched. Use the grey-black-tipped **female** for egg laying and the orange-tipped **male** for a passing encounter, following [The Wildlife Trusts’ identification guide](https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/butterflies/orange-tip). Add an egg at the host plant to close the cycle. Adult play needs new game logic and asset slots.
 4. **Expand by habitat.** Start with the Small Heath’s fine grasses or the Cinnabar’s ragwort. Give each level a recognisable plant silhouette, light and movement before adding incidental wildlife.
 

@@ -1,5 +1,5 @@
 // Pure game simulation for the caterpillar stage — no Three.js or DOM imports,
-// so physics, object collisions, stealth, Robin flight, and pupation are all
+// so physics, object collisions, stealth, the hunting wasp, and pupation are all
 // deterministically verifiable with automated tests.
 
 import {
@@ -13,6 +13,7 @@ import {
   type CollisionContact,
   type WorldCollider,
 } from './collision';
+import { createWasp, type PredatorSimState } from './wasp';
 import {
   createWorldLayout,
   OAK_OPENING_HALF_WIDTH,
@@ -29,8 +30,6 @@ export type GamePhase =
   | 'pupating'
   | 'complete'
   | 'caught';
-
-export type BirdState = 'patrol' | 'telegraph' | 'swoop' | 'recover';
 
 export interface SimInput {
   /** Desired world-space X direction (-1..1). */
@@ -61,6 +60,8 @@ export interface CaterpillarState {
   inShelter: boolean;
   /** True when camouflaged safely beneath foliage. */
   isHidden: boolean;
+  /** True when still and close to a host plant's pods, which makes it harder to notice. */
+  isBlending: boolean;
   /** Continuous seconds spent hidden under shelter (prevents 1-frame tap parries). */
   hiddenDuration: number;
   isMunching: boolean;
@@ -74,31 +75,11 @@ export interface CaterpillarState {
   toxicity: number;
 }
 
-export interface BirdSimState {
-  state: BirdState;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-  /** Wing bank angle in radians during turns/orbiting. */
-  roll: number;
-  wingPhase: number;
-  shadowX: number;
-  shadowZ: number;
-  targetX: number;
-  targetZ: number;
-  /** 0..1 countdown progress during the warning telegraph. */
-  telegraphProgress: number;
-  /** Seconds remaining in patrol before the bird can spot again. */
-  cooldownTimer: number;
-}
-
 export interface RunStats {
   hostBitesTaken: number;
   plantsFinished: number;
   wrongPlantsTouched: number;
-  swoopsDodged: number;
+  strikesDodged: number;
   hitsTaken: number;
   elapsedSeconds: number;
 }
@@ -110,9 +91,9 @@ export type GameEvent =
   | { type: 'instar_up'; instar: number; note: string }
   | { type: 'open_hide_hint' }
   | { type: 'collision'; contact: CollisionContact }
-  | { type: 'bird_spotting' }
-  | { type: 'bird_swoop' }
-  | { type: 'bird_dodged' }
+  | { type: 'predator_warning' }
+  | { type: 'predator_strike' }
+  | { type: 'predator_dodged' }
   | { type: 'player_hit'; vitalityRemaining: number }
   | { type: 'pupation_ready' }
   | { type: 'pupating_started' }
@@ -125,7 +106,7 @@ export interface GameSimulation {
   readonly layout: WorldLayout;
   readonly phase: GamePhase;
   readonly caterpillar: Readonly<CaterpillarState>;
-  readonly bird: Readonly<BirdSimState>;
+  readonly predator: Readonly<PredatorSimState>;
   readonly plants: readonly PlantInstance[];
   readonly shelters: readonly ShelterInstance[];
   readonly pupationStem: Readonly<PupationStem>;
@@ -174,12 +155,11 @@ export function isLarvaVisible(pupationProgress: number): boolean {
 export function isChrysalisVisible(pupationProgress: number): boolean {
   return pupationProgress >= PUPATION_CLIMB_END;
 }
-const HIDE_BREAK_SIGHT_TIME = 0.3;
-const MIN_HIDDEN_TIME_TO_DODGE = 0.2;
 const SHELTER_FRINGE_GRACE = 0.22;
 const GRACE_DURATION = 2.4;
-const RECOVER_DURATION = 1.65;
 const GLADE_MARGIN = 0.55;
+/** Below this speed a hiding caterpillar counts as still. */
+const STILL_SPEED = 0.08;
 
 export function createGameSimulation(
   species: SpeciesConfig,
@@ -202,25 +182,8 @@ export function createGameSimulation(
   let pupationGoalAngle = 0;
   let pupationGoalDist = 0.5;
 
-  // Internal bird flight state
-  let patrolTime = 0;
-  let patrolPrecessionAngle = 0;
-  let birdStateTimer = 0;
-  let telegraphAccum = 0;
-  let hiddenDuringTelegraphTimer = 0;
-  let telegraphAngle = 0;
-  let telegraphOrbitDir = 1;
-  let telegraphRadius = 2.6;
-  let swoopStartX = 0;
-  let swoopStartY = species.predator.patrolAltitude;
-  let swoopStartZ = 0;
-  let swoopEndX = 0;
-  let swoopEndZ = 0;
-  let swoopTroughY = 0.55;
-  let swoopStrikeChecked = false;
-
   const caterpillar: CaterpillarState = createInitialCaterpillar(species);
-  const bird: BirdSimState = createInitialBird(species, habitat);
+  const wasp = createWasp(species.predator, layout);
   const stats: RunStats = createInitialStats();
 
   function resetState(newSeed: number, nextPhase: GamePhase) {
@@ -234,18 +197,9 @@ export function createGameSimulation(
     prevContactIds = new Set<string>();
 
     Object.assign(caterpillar, createInitialCaterpillar(species));
-    Object.assign(bird, createInitialBird(species, habitat));
+    wasp.reset(layout);
     Object.assign(stats, createInitialStats());
 
-    patrolTime = 0;
-    patrolPrecessionAngle = 0;
-    birdStateTimer = 0;
-    telegraphAccum = 0;
-    hiddenDuringTelegraphTimer = 0;
-    telegraphAngle = 0;
-    telegraphOrbitDir = 1;
-    telegraphRadius = 2.6;
-    swoopStrikeChecked = false;
   }
 
   function step(rawDt: number, input: SimInput): GameEvent[] {
@@ -254,7 +208,7 @@ export function createGameSimulation(
 
     if (phase === 'title' || phase === 'complete' || phase === 'caught') {
       activeContacts = [];
-      advancePassiveBird(dt);
+      wasp.fly(dt);
       return events;
     }
 
@@ -264,6 +218,7 @@ export function createGameSimulation(
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
       caterpillar.isHidden = false;
+      caterpillar.isBlending = false;
       caterpillar.hiddenDuration = 0;
       activeContacts = [];
 
@@ -297,7 +252,7 @@ export function createGameSimulation(
       caterpillar.speed = progress < PUPATION_CLIMB_END ? 0.55 : 0;
       faceStem();
 
-      advancePassiveBird(dt);
+      wasp.fly(dt);
       if (pupationTimer >= PUPATION_DURATION) {
         pupationTimer = PUPATION_DURATION;
         phase = 'complete';
@@ -321,10 +276,11 @@ export function createGameSimulation(
     updateCaterpillarMovement(dt, input, events);
     updateShelterState(dt, input.hideHeld, events);
     updateFeeding(dt, events);
+    updateBlending();
     updatePupationCheck(events);
 
     if (phase === 'playing' || phase === 'ready_to_pupate') {
-      updateBird(dt, events);
+      updatePredator(dt, events);
     }
 
     return events;
@@ -431,12 +387,26 @@ export function createGameSimulation(
     if (
       hideHeld &&
       !insideCover &&
-      bird.state === 'telegraph' &&
+      wasp.state.state === 'warning' &&
       openHideHintTimer <= 0
     ) {
       openHideHintTimer = OPEN_HIDE_HINT_COOLDOWN;
       events.push({ type: 'open_hide_hint' });
     }
+  }
+
+  // Real larvae rest along a stem or pod, where they are very hard to see.
+  function updateBlending() {
+    caterpillar.isBlending =
+      caterpillar.isHiding &&
+      !caterpillar.inShelter &&
+      caterpillar.speed < STILL_SPEED &&
+      layout.plants.some(
+        (plant) =>
+          plant.isHost &&
+          plant.bitesRemaining > 0 &&
+          Math.hypot(caterpillar.x - plant.x, caterpillar.z - plant.z) <= plant.radius,
+      );
   }
 
   function clearBite() {
@@ -613,342 +583,38 @@ export function createGameSimulation(
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
       caterpillar.isHidden = false;
+      caterpillar.isBlending = false;
       caterpillar.hiddenDuration = 0;
-      if (bird.state !== 'patrol') {
-        bird.state = 'recover';
-        birdStateTimer = 0;
-      }
-      bird.telegraphProgress = 0;
+      wasp.giveUp();
       events.push({ type: 'pupating_started' });
     }
   }
 
-  function getPatrolPosition(t: number, precession: number) {
-    const orbitRadius = layout.gladeRadius * 0.78;
-    // Precessing figure-eight sweeps across all quadrants and the outer rim,
-    // eliminating any permanent blind zones.
-    const lx = Math.sin(t) * orbitRadius;
-    const lz = Math.sin(t * 2) * orbitRadius * 0.62;
-    const cosP = Math.cos(precession);
-    const sinP = Math.sin(precession);
-    return {
-      x: lx * cosP - lz * sinP,
-      z: lx * sinP + lz * cosP,
-      y: species.predator.patrolAltitude + Math.sin(t * 2.7) * 0.3,
-    };
-  }
-
-  function advancePassiveBird(dt: number) {
-    if (bird.state === 'patrol') {
-      advancePatrol(dt);
-    } else {
-      advanceRecover(dt);
-    }
-  }
-
-  function advancePatrol(dt: number) {
-    const pred = species.predator;
-    patrolTime += dt * pred.patrolSpeed;
-    patrolPrecessionAngle += dt * pred.patrolPrecession;
-
-    const prevX = bird.x;
-    const prevZ = bird.z;
-    const prevYaw = bird.yaw;
-    const pos = getPatrolPosition(patrolTime, patrolPrecessionAngle);
-
-    // Smooth blend prevents any position pop on the very first patrol frame.
-    const blend = 1 - Math.exp(-6 * dt);
-    bird.x += (pos.x - bird.x) * blend;
-    bird.y += (pos.y - bird.y) * blend;
-    bird.z += (pos.z - bird.z) * blend;
-    bird.shadowX = bird.x;
-    bird.shadowZ = bird.z;
-
-    const dx = bird.x - prevX;
-    const dz = bird.z - prevZ;
-    if (Math.hypot(dx, dz) > 1e-5) {
-      const nextYaw = Math.atan2(dx, -dz);
-      const yawDelta = Math.atan2(
-        Math.sin(nextYaw - prevYaw),
-        Math.cos(nextYaw - prevYaw),
-      );
-      bird.yaw = nextYaw;
-      const yawRate = dt > 1e-4 ? yawDelta / dt : 0;
-      const targetRoll = Math.max(-0.6, Math.min(0.6, -yawRate * 0.35));
-      bird.roll += (targetRoll - bird.roll) * (1 - Math.exp(-8 * dt));
-    }
-    bird.pitch *= 1 - Math.exp(-6 * dt);
-    bird.wingPhase += dt * 9.5;
-  }
-
-  function updateBird(dt: number, events: GameEvent[]) {
-    const pred = species.predator;
-
-    if (bird.state === 'patrol') {
-      if (bird.cooldownTimer > 0) {
-        bird.cooldownTimer = Math.max(0, bird.cooldownTimer - dt);
-      }
-
-      const prevX = bird.x;
-      const prevZ = bird.z;
-      advancePatrol(dt);
-
-      if (bird.cooldownTimer > 0 || caterpillar.graceTimer > 0) return;
-      if (caterpillar.isHidden) return;
-
-      let effectiveSpotRadius = pred.spotRadius;
-      if (caterpillar.inShelter) effectiveSpotRadius *= 0.55;
-      else if (caterpillar.isHiding) effectiveSpotRadius *= 0.72;
-
-      const dist = Math.hypot(
-        bird.shadowX - caterpillar.x,
-        bird.shadowZ - caterpillar.z,
-      );
-      if (dist <= effectiveSpotRadius) {
-        bird.state = 'telegraph';
-        birdStateTimer = 0;
-        telegraphAccum = 0;
-        hiddenDuringTelegraphTimer = 0;
-        bird.telegraphProgress = 0;
-        bird.targetX = caterpillar.x;
-        bird.targetZ = caterpillar.z;
-
-        const rx = bird.x - bird.targetX;
-        const rz = bird.z - bird.targetZ;
-        telegraphAngle = Math.atan2(rz, rx);
-        telegraphRadius = Math.max(2.6, Math.hypot(rx, rz));
-        // Choose clockwise or counter-clockwise orbit matching patrol velocity so yaw never snaps.
-        const vx = bird.x - prevX;
-        const vz = bird.z - prevZ;
-        const cross = rx * vz - rz * vx;
-        telegraphOrbitDir = cross >= 0 ? 1 : -1;
-        events.push({ type: 'bird_spotting' });
-      }
-      return;
-    }
-
-    if (bird.state === 'telegraph') {
-      birdStateTimer += dt;
-      // Freezing completely still in open grass slightly delays the bird's lock-on.
-      const freezeSlow =
-        caterpillar.isHiding && !caterpillar.inShelter && caterpillar.speed < 0.08
-          ? 0.8
-          : 1;
-      telegraphAccum += dt * freezeSlow;
-      bird.telegraphProgress = Math.min(1, telegraphAccum / pred.telegraphDuration);
-      bird.wingPhase += dt * 12.5;
-
-      const radiusEase = 1 - Math.exp(-3.2 * dt);
-      telegraphRadius += (2.6 - telegraphRadius) * radiusEase;
-      telegraphAngle += telegraphOrbitDir * 1.9 * dt;
-
-      const prevX = bird.x;
-      const prevZ = bird.z;
-      const goalX = bird.targetX + Math.cos(telegraphAngle) * telegraphRadius;
-      const goalZ = bird.targetZ + Math.sin(telegraphAngle) * telegraphRadius;
-      const goalY = pred.patrolAltitude - bird.telegraphProgress * 1.05;
-
-      const posEase = 1 - Math.exp(-7 * dt);
-      bird.x += (goalX - bird.x) * posEase;
-      bird.z += (goalZ - bird.z) * posEase;
-      bird.y += (goalY - bird.y) * posEase;
-      // Keep the bird shadow continuously beneath the bird (no sudden shadow jumps).
-      bird.shadowX = bird.x;
-      bird.shadowZ = bird.z;
-
-      const dx = bird.x - prevX;
-      const dz = bird.z - prevZ;
-      if (Math.hypot(dx, dz) > 1e-5) {
-        bird.yaw = Math.atan2(dx, -dz);
-      }
-      bird.pitch += (-0.18 - bird.pitch) * posEase;
-      // Negative roll drops the inner right wing on a clockwise (+1) orbit.
-      const targetRoll = -telegraphOrbitDir * 0.58;
-      bird.roll += (targetRoll - bird.roll) * posEase;
-
-      if (caterpillar.isHidden) {
-        hiddenDuringTelegraphTimer += dt;
-        if (hiddenDuringTelegraphTimer >= HIDE_BREAK_SIGHT_TIME) {
-          bird.state = 'recover';
-          birdStateTimer = 0;
-          bird.telegraphProgress = 0;
-          bird.cooldownTimer = pred.cooldown;
-          stats.swoopsDodged += 1;
-          events.push({ type: 'bird_dodged' });
-          return;
-        }
+  function updatePredator(dt: number, events: GameEvent[]) {
+    wasp.hunt(dt, caterpillar, (outcome) => {
+      if (outcome === 'noticed') {
+        events.push({ type: 'predator_warning' });
+      } else if (outcome === 'struck') {
+        events.push({ type: 'predator_strike' });
+      } else if (outcome === 'dodged') {
+        stats.strikesDodged += 1;
+        events.push({ type: 'predator_dodged' });
       } else {
-        hiddenDuringTelegraphTimer = 0;
-        // Tight tracking with slight velocity lead closes the passive straight-walk exploit.
-        const leadX = caterpillar.x + Math.sin(caterpillar.yaw) * caterpillar.speed * 0.22;
-        const leadZ = caterpillar.z - Math.cos(caterpillar.yaw) * caterpillar.speed * 0.22;
-        const trackEase = 1 - Math.exp(-5.4 * dt);
-        bird.targetX += (leadX - bird.targetX) * trackEase;
-        bird.targetZ += (leadZ - bird.targetZ) * trackEase;
-      }
-
-      if (telegraphAccum >= pred.telegraphDuration) {
-        bird.state = 'swoop';
-        birdStateTimer = 0;
-        swoopStrikeChecked = false;
-        swoopStartX = bird.x;
-        swoopStartY = bird.y;
-        swoopStartZ = bird.z;
-
-        // If target lies beneath a shelter canopy, skim cleanly over the foliage roof.
-        const overShelter = layout.shelters.some(
-          (s) =>
-            Math.hypot(bird.targetX - s.x, bird.targetZ - s.z) <=
-            s.coverRadius + 0.3,
-        );
-        swoopTroughY = overShelter ? 1.48 : 0.55;
-
-        const dirX = bird.targetX - swoopStartX;
-        const dirZ = bird.targetZ - swoopStartZ;
-        const len = Math.max(0.01, Math.hypot(dirX, dirZ));
-        swoopEndX = bird.targetX + (dirX / len) * 4.8;
-        swoopEndZ = bird.targetZ + (dirZ / len) * 4.8;
-        events.push({ type: 'bird_swoop' });
-      }
-      return;
-    }
-
-    if (bird.state === 'swoop') {
-      birdStateTimer += dt;
-      const rawT = Math.min(1, birdStateTimer / pred.swoopDuration);
-
-      // Gentle mid-dive tracking during the first 30% of the swoop if still exposed.
-      if (rawT < 0.3 && !caterpillar.isHidden) {
-        const diveTrack = 1 - Math.exp(-3.2 * dt);
-        bird.targetX += (caterpillar.x - bird.targetX) * diveTrack;
-        bird.targetZ += (caterpillar.z - bird.targetZ) * diveTrack;
-        const enteredShelter = layout.shelters.some(
-          (s) =>
-            Math.hypot(bird.targetX - s.x, bird.targetZ - s.z) <=
-            s.coverRadius + 0.3,
-        );
-        if (enteredShelter) swoopTroughY = 1.48;
-      }
-
-      // Energy-consistent smoothstep timing: accelerates downhill (fastest at trough t=0.5),
-      // then naturally decelerates as the Robin climbs back up!
-      const s = rawT * rawT * (3 - 2 * rawT);
-      const diveHeightProfile = Math.cos(Math.PI * s) * 0.5 + 0.5;
-      // Smoothly joins swoopStartY -> swoopTroughY -> patrolAltitude.
-      const baseAlt =
-        s <= 0.5
-          ? swoopStartY + (swoopTroughY - swoopStartY) * Math.sin(s * Math.PI)
-          : pred.patrolAltitude +
-            (swoopTroughY - pred.patrolAltitude) * Math.sin(s * Math.PI);
-
-      const prevX = bird.x;
-      const prevY = bird.y;
-      const prevZ = bird.z;
-
-      // Pass through (targetX, targetZ) cleanly at s = 0.5.
-      const ctrlX = 2 * bird.targetX - 0.5 * (swoopStartX + swoopEndX);
-      const ctrlZ = 2 * bird.targetZ - 0.5 * (swoopStartZ + swoopEndZ);
-      const inv = 1 - s;
-      bird.x = inv * inv * swoopStartX + 2 * inv * s * ctrlX + s * s * swoopEndX;
-      bird.z = inv * inv * swoopStartZ + 2 * inv * s * ctrlZ + s * s * swoopEndZ;
-      bird.y = Math.max(swoopTroughY, baseAlt + diveHeightProfile * 0.05);
-      bird.shadowX = bird.x;
-      bird.shadowZ = bird.z;
-      bird.wingPhase += dt * (rawT < 0.55 ? 3.5 : 13.5);
-
-      const dx = bird.x - prevX;
-      const dy = bird.y - prevY;
-      const dz = bird.z - prevZ;
-      const horiz = Math.hypot(dx, dz);
-      if (horiz > 1e-5) {
-        bird.yaw = Math.atan2(dx, -dz);
-        const targetPitch = Math.max(-0.85, Math.min(0.75, Math.atan2(dy, horiz)));
-        bird.pitch += (targetPitch - bird.pitch) * (1 - Math.exp(-14 * dt));
-      }
-      bird.roll *= 1 - Math.exp(-10 * dt);
-
-      // Check impact cleanly at the trough of the dive.
-      if (!swoopStrikeChecked && rawT >= 0.5) {
-        swoopStrikeChecked = true;
-        const strikeDist = Math.hypot(
-          caterpillar.x - bird.targetX,
-          caterpillar.z - bird.targetZ,
-        );
-        const safelyHidden =
-          caterpillar.isHidden &&
-          caterpillar.hiddenDuration >= MIN_HIDDEN_TIME_TO_DODGE;
-
-        if (
-          !safelyHidden &&
-          caterpillar.graceTimer <= 0 &&
-          strikeDist <= pred.strikeRadius
-        ) {
-          caterpillar.vitality = Math.max(0, caterpillar.vitality - 1);
-          caterpillar.graceTimer = GRACE_DURATION;
-          stats.hitsTaken += 1;
-          events.push({
-            type: 'player_hit',
-            vitalityRemaining: caterpillar.vitality,
-          });
-          if (caterpillar.vitality <= 0) {
-            phase = 'caught';
-            // Nothing counts this down once play stops, and the larva blinks while it runs.
-            caterpillar.graceTimer = 0;
-            bird.state = 'recover';
-            birdStateTimer = 0;
-            bird.telegraphProgress = 0;
-            events.push({ type: 'game_over' });
-          }
-        } else {
-          stats.swoopsDodged += 1;
-          events.push({ type: 'bird_dodged' });
+        caterpillar.vitality = Math.max(0, caterpillar.vitality - 1);
+        caterpillar.graceTimer = GRACE_DURATION;
+        stats.hitsTaken += 1;
+        events.push({
+          type: 'player_hit',
+          vitalityRemaining: caterpillar.vitality,
+        });
+        if (caterpillar.vitality <= 0) {
+          phase = 'caught';
+          // Nothing counts this down once play stops, and the larva blinks while it runs.
+          caterpillar.graceTimer = 0;
+          events.push({ type: 'game_over' });
         }
       }
-
-      if (rawT >= 1) {
-        bird.state = 'recover';
-        birdStateTimer = 0;
-        bird.telegraphProgress = 0;
-        bird.cooldownTimer = pred.cooldown;
-      }
-      return;
-    }
-
-    advanceRecover(dt);
-  }
-
-  function advanceRecover(dt: number) {
-    const pred = species.predator;
-    birdStateTimer += dt;
-    // Keep advancing patrol gently so recovery smoothly rejoins a forward moving point.
-    patrolTime += dt * pred.patrolSpeed * 0.5;
-    patrolPrecessionAngle += dt * pred.patrolPrecession * 0.5;
-
-    const t = Math.min(1, birdStateTimer / RECOVER_DURATION);
-    const goal = getPatrolPosition(patrolTime, patrolPrecessionAngle);
-
-    const ease = 1 - Math.exp(-3.0 * dt);
-    const prevX = bird.x;
-    const prevZ = bird.z;
-    bird.x += (goal.x - bird.x) * ease;
-    bird.y += (goal.y - bird.y) * ease;
-    bird.z += (goal.z - bird.z) * ease;
-    bird.shadowX = bird.x;
-    bird.shadowZ = bird.z;
-    bird.wingPhase += dt * 11;
-    bird.pitch *= 1 - ease;
-    bird.roll *= 1 - ease;
-
-    const dx = bird.x - prevX;
-    const dz = bird.z - prevZ;
-    if (Math.hypot(dx, dz) > 1e-5) {
-      bird.yaw = Math.atan2(dx, -dz);
-    }
-
-    if (t >= 1) {
-      bird.state = 'patrol';
-      birdStateTimer = 0;
-    }
+    });
   }
 
   return {
@@ -961,7 +627,7 @@ export function createGameSimulation(
       return phase;
     },
     caterpillar,
-    bird,
+    predator: wasp.state,
     get plants() {
       return layout.plants;
     },
@@ -1013,6 +679,7 @@ function createInitialCaterpillar(species: SpeciesConfig): CaterpillarState {
     isHiding: false,
     inShelter: false,
     isHidden: false,
+    isBlending: false,
     hiddenDuration: 0,
     isMunching: false,
     munchProgress: 0,
@@ -1024,34 +691,12 @@ function createInitialCaterpillar(species: SpeciesConfig): CaterpillarState {
   };
 }
 
-function createInitialBird(
-  species: SpeciesConfig,
-  habitat: HabitatConfig,
-): BirdSimState {
-  return {
-    state: 'patrol',
-    x: habitat.gladeRadius * 0.55,
-    y: species.predator.patrolAltitude,
-    z: -habitat.gladeRadius * 0.4,
-    yaw: 0,
-    pitch: 0,
-    roll: 0,
-    wingPhase: 0,
-    shadowX: habitat.gladeRadius * 0.55,
-    shadowZ: -habitat.gladeRadius * 0.4,
-    targetX: 0,
-    targetZ: 0,
-    telegraphProgress: 0,
-    cooldownTimer: 2.6,
-  };
-}
-
 function createInitialStats(): RunStats {
   return {
     hostBitesTaken: 0,
     plantsFinished: 0,
     wrongPlantsTouched: 0,
-    swoopsDodged: 0,
+    strikesDodged: 0,
     hitsTaken: 0,
     elapsedSeconds: 0,
   };

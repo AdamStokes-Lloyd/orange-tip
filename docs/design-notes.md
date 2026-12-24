@@ -83,9 +83,9 @@ Whichever way it goes, Version 1 should remain a fair, readable first clearing. 
 
 ## Keep the brain separate from the body
 
-`src/game/simulation.ts` is the brain. It holds movement, eating, growth, shelter, the Robin, and pupation. It does not import Three.js or touch the page.
+`src/game/simulation.ts` is the brain. It holds movement, eating, growth, shelter, and pupation. The predator has its own file beside it, `src/game/wasp.ts`: it reports what happened, and the simulation decides what that costs. Neither may import Three.js or touch the page.
 
-The body is the rendering: `src/caterpillar.ts`, `src/flora.ts`, `src/bird.ts`, `src/world.ts`, and the HUD. They read the simulation and draw it. They do not decide whether a bite landed or whether the Robin hit.
+The body is the rendering: `src/caterpillar.ts`, `src/flora.ts`, `src/wasp.ts`, `src/world.ts`, and the HUD. They read the simulation and draw it. They do not decide whether a bite landed or whether the wasp hit.
 
 Keep that split. New species and levels should arrive as data plus, where needed, a new mesh. The automated tests in `src/game/simulation.test.ts` can then play whole runs quickly, with no graphics card and no browser. If a rule changes, add or update a test there.
 
@@ -107,12 +107,21 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 **Loading never leaves an empty page.** `index.html` holds a loading screen that stays until the first frame is drawn. If nothing at all arrives for 15 seconds, the unfinished models fall back to the built-in ones. A slow connection that keeps moving is left alone, including models still waiting their turn. The ground stays plain green until its texture arrives.
 
+**The wasp hunts like a wasp.** It replaced the robin in December 2026, following [the predator research](predator-research.md).
+
+- It flies at flower height from plant to plant, pausing to search each one. It favours nibbled plants, because real wasps learn to.
+- The warning is a closing, side-to-side hover with a rising hum, 2.65 seconds long. That length is a fairness choice carried over from the robin.
+- Cover plus Hide ends a hunt. Holding still beside a host plant's pods roughly halves the chance of being noticed, and does nothing once the hunt has begun.
+- Its pressure was tuned against the robin over 400 simulated games: about 2.0 hunts a minute against 2.3, and 1.0 hits against 1.1 for a player who never hides. Players who linger are hunted less than before. Compare again after changing anything in `COMMON_WASP`.
+- When it wins, it drifts off. Nothing gruesome is shown.
+
 ## Watchlist
 
 Things to look at again as the clearing and the art grow. None of these are bugs to fix before the next art pass.
 
-- **Predator behaviour before modelling.** The robin and its swoop remain provisional. Check UK field records for the choice of predator, habitat, season and evidence of feeding on larvae. Match the approach, warning and escape opportunity to the animal’s observed foraging behaviour. Revisit the Field Guide and cues together before committing to a model. **Decided, December 2026:** a social wasp replaces the robin, following [the predator research](predator-research.md). It is not built yet, so the game still has the robin.
+- **The wasp needs its real model and a listen.** Adam will model it in the next Astra run, to [the brief](blender-asset-guide.md#the-wasp). The hum is generated in code and has not been judged by ear on a phone.
+- **Spring or early summer.** Wasp workers appear in late May or June, near the end of the Orange-tip larva's season. The clearing still calls itself spring.
 - **Pupation deserves a better sequence.** Adam's playtest, December 2026: the climb and change into a chrysalis should become a more beautiful animated scene. Plan it with the chrysalis model, which is still a placeholder. Keep the trunk-first climb and the clean hand-over described above.
-- **Finding the stem.** In the same playtest, on a phone, the stem was found in about 1 of the 4 runs that reached the final instar. The view from above and its marker are the answer to that. Ask again after the next playtest.
+- **Finding the stem.** In the same playtest, on a phone, the stem was found in about 1 of the 4 runs that reached the final instar. The view from above and its marker are the answer to that. In his first run with it, Adam found the stem.
 - **Placeholder plants.** The buttercups and bushes look plainest from above. Adam will replace the buttercups in the next Astra modelling run.
 - **Phone performance.** The live First Light build felt very smooth on Adam's phone. The view from above draws more at once and has not been tried on a phone yet. First Light adds local shadows on High and Ultra. Compare frame pacing during movement under a fern, biting a pod and dodging a threat on a real phone. Check first load on mobile data separately. Performance drops the shadow pass and dew, draws less distant detail and caps the pixel ratio at 1. Food and cover stay in place on all three settings.

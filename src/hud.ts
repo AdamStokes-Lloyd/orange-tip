@@ -2,11 +2,13 @@
 // reference drawer, and Pupation Field Journal summary.
 
 import type { Quality } from './quality';
+import type { PredatorSpecies } from './data/species';
 import type { StemMarker } from './stemMarker';
 import type { GameSimulation } from './game/simulation';
 
 export interface HudCallbacks {
   quality: Quality;
+  predator: PredatorSpecies;
   onQualityChange(level: Quality): void;
   onStart(): void;
   onRestart(): void;
@@ -25,6 +27,7 @@ export interface HudController {
 }
 
 export function createHud(callbacks: HudCallbacks): HudController {
+  const { predator } = callbacks;
   const root = document.createElement('div');
   root.id = 'hud-root';
   root.innerHTML = `
@@ -70,8 +73,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <p class="card-body">
           Crawl through a sunlit spring clearing. Eat <strong>Cuckooflower</strong> (pale lilac)
           and <strong>Garlic Mustard</strong> (white clusters) to grow through five instars,
-          duck under ferns or fallen oak leaves when a <strong>Robin’s shadow</strong> sweeps
-          overhead, and climb the sturdy stem to pupate.
+          duck under ferns or fallen oak leaves when a hunting <strong>${predator.shortName}</strong> hums
+          close, and climb the sturdy stem to pupate.
         </p>
         <div class="controls-hint">
           <span><strong>Phone:</strong> Left thumb to crawl · Right button to hide</span>
@@ -125,7 +128,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
             <span class="swatch swatch-fern"></span>
             <div>
               <strong>Ferns &amp; Fallen Oak Leaves</strong><br />
-              Shelter cover — crawl into the dappled shade and hold <strong>Hide</strong> (or <strong>Space</strong>) when the Robin spots you.
+              Shelter cover — crawl into the dappled shade and hold <strong>Hide</strong> (or <strong>Space</strong>) when the ${predator.shortName} closes in.
+            </div>
+          </li>
+          <li>
+            <span class="swatch swatch-wasp"></span>
+            <div>
+              <strong>${predator.commonName}</strong> <em>(${predator.scientificName})</em><br />
+              ${predator.fieldNote} Holding <strong>Hide</strong> beside a host plant’s pods makes you harder to notice, but only cover will shake it off.
             </div>
           </li>
         </ul>
@@ -272,10 +282,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
     endEyebrow.textContent = won
       ? 'Field Journal · Pupation Complete'
       : 'Field Journal · Close Call';
-    endTitle.textContent = won ? 'Chrysalis Formed' : 'Spotted by the Robin';
+    endTitle.textContent = won ? 'Chrysalis Formed' : `Caught by a ${predator.shortName}`;
     endFact.textContent = won
       ? sim.species.pupationFact
-      : 'Woodland birds have sharp eyes for caterpillars in open grass. Next time, dart beneath a fern or fallen oak leaf and hold Hide as soon as the amber shadow appears.';
+      : predator.caughtNote;
     restartBtn.textContent = won ? 'Play Again' : 'Try Again';
 
     const mins = Math.floor(sim.stats.elapsedSeconds / 60);
@@ -285,7 +295,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     endStats.innerHTML = `
       <div><dt>Instar reached</dt><dd>L${sim.caterpillar.instar} / 5</dd></div>
       <div><dt>Host bites eaten</dt><dd>${sim.stats.hostBitesTaken}</dd></div>
-      <div><dt>Robin swoops dodged</dt><dd>${sim.stats.swoopsDodged}</dd></div>
+      <div><dt>Strikes dodged</dt><dd>${sim.stats.strikesDodged}</dd></div>
       <div><dt>Time in clearing</dt><dd>${timeLabel}</dd></div>
     `;
     endOverlay.classList.remove('hidden');
@@ -308,7 +318,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       }
     },
     sync(sim) {
-      const { phase, caterpillar, bird } = sim;
+      const { phase, caterpillar, predator: hunter } = sim;
       const inPlay = phase === 'playing' || phase === 'ready_to_pupate';
 
       titleOverlay.classList.toggle('hidden', phase !== 'title');
@@ -352,27 +362,29 @@ export function createHud(callbacks: HudCallbacks): HudController {
       hideBtn.classList.toggle('is-hidden', caterpillar.isHidden);
       hideBtn.classList.toggle(
         'danger',
-        bird.state === 'telegraph' && !caterpillar.isHidden,
+        hunter.state === 'warning' && !caterpillar.isHidden,
       );
 
       if (caterpillar.isHidden) {
         hideBtnSub.textContent = 'Hidden in cover';
       } else if (caterpillar.inShelter) {
         hideBtnSub.textContent = 'Under cover · hold!';
+      } else if (caterpillar.isBlending) {
+        hideBtnSub.textContent = 'Blending in';
       } else {
         hideBtnSub.textContent = 'Hold to freeze';
       }
 
       // Context-sensitive status pill above bottom edge.
-      if (bird.state === 'telegraph' || bird.state === 'swoop') {
+      if (hunter.state === 'warning' || hunter.state === 'strike') {
         statusPill.classList.remove('hidden');
         if (caterpillar.isHidden) {
-          statusPill.textContent = 'Camouflaged — stay still until the Robin passes';
+          statusPill.textContent = `Hidden — stay still until the ${predator.shortName} leaves`;
           statusPill.className = 'status-pill safe';
         } else {
           statusPill.textContent = caterpillar.inShelter
-            ? 'Robin overhead — hold Hide now!'
-            : 'Robin spotted you! Get under cover!';
+            ? 'Under cover — hold Hide now!'
+            : `A ${predator.shortName} is closing in! Get under cover!`;
           statusPill.className = 'status-pill danger';
         }
       } else if (phase === 'ready_to_pupate') {
@@ -384,6 +396,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
         statusPill.textContent = caterpillar.isHidden
           ? 'Hidden under foliage'
           : 'Under shelter foliage';
+        statusPill.className = 'status-pill safe';
+      } else if (caterpillar.isBlending) {
+        statusPill.classList.remove('hidden');
+        statusPill.textContent = 'Still beside the pods: harder to notice';
         statusPill.className = 'status-pill safe';
       } else {
         statusPill.classList.add('hidden');

@@ -14,7 +14,16 @@ The playable Orange-tip uses the [Stride rig](../art/orange-tip/README.md). It h
    - **Data → Mesh:** Apply Modifiers checked; keep triangle count light for phones:
      - Plants & shelters: ~300–1,200 triangles
      - Caterpillar / Chrysalis: ~800–2,000 triangles
-     - Robin: ~600–1,800 triangles
+     - Wasp: ~800–2,000 triangles
+
+### The wasp
+
+The game draws a simple stand-in until `"predator.common_wasp"` in the manifest has a `"glb"`. The model needs:
+
+- **Facing and origin.** Head towards **-Z**, wings level, flying pose with the legs hanging. The game places the middle of the body on the flight path, so keep `yOffset` at about minus half of the total height.
+- **Two wing objects named `WingLeft` and `WingRight`** (left and right as the wasp sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rocks them about their own Z axis to make the blur. Leave them out and the wasp still flies, but its wings stay still.
+- **Size.** The stand-in is about 1.2 units long, a little under half of a full-grown caterpillar. `targetHeight` sets the scale from the model's height, wings and legs included.
+- **View from above.** Players often see it from overhead, so the yellow and black bands on the back matter most.
 
 ## 2. Drop the `.glb` into `public/models/`
 
