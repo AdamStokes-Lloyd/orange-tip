@@ -877,7 +877,8 @@ body {
   font-size: 14px;
   margin: 0 0 16px;
 }
-.quality-setting select {
+.quality-setting select,
+.quality-setting button {
   color: var(--ink);
   border-radius: 9px;
   border: 1px solid #526b4755;
@@ -886,6 +887,19 @@ body {
   font: inherit;
   touch-action: manipulation;
   pointer-events: auto;
+}
+
+.quality-setting button {
+  min-width: 96px;
+  cursor: pointer;
+}
+.home-screen-note {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(63, 122, 68, 0.09);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 @media (max-width: 510px) {

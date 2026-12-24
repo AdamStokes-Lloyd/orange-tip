@@ -2,6 +2,7 @@
 // reference drawer, and Pupation Field Journal summary.
 
 import type { Quality } from './quality';
+import type { FullscreenControl } from './fullscreen';
 import type { PredatorSpecies } from './data/species';
 import type { StemMarker } from './stemMarker';
 import type { FlightSimulation } from './game/flight';
@@ -10,6 +11,7 @@ import type { GameSimulation, RunStats } from './game/simulation';
 
 export interface HudCallbacks {
   quality: Quality;
+  fullscreen: FullscreenControl;
   predator: PredatorSpecies;
   onQualityChange(level: Quality): void;
   onStart(): void;
@@ -32,11 +34,13 @@ export interface HudController {
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
+  /** Call when full screen has been entered or left. */
+  syncFullscreen(): void;
   dispose(): void;
 }
 
 export function createHud(callbacks: HudCallbacks): HudController {
-  const { predator } = callbacks;
+  const { predator, fullscreen } = callbacks;
   const root = document.createElement('div');
   root.id = 'hud-root';
   root.innerHTML = `
@@ -128,6 +132,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
             <option value="ultra">Ultra</option>
           </select>
         </label>
+        <div id="fullscreen-setting" class="quality-setting hidden">
+          <span>Full screen</span>
+          <button id="fullscreen-btn" type="button"></button>
+        </div>
+        <p id="home-screen-note" class="home-screen-note hidden">
+          <strong>Playing on an iPhone?</strong> To hide the address bar, open the Share menu, tap
+          <strong>Add to Home Screen</strong>, then start the game from its new icon.
+        </p>
         <ul class="guide-list">
           <li>
             <span class="swatch swatch-lilac"></span>
@@ -212,6 +224,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const graphics = root.querySelector<HTMLSelectElement>('#graphics')!;
   graphics.value = callbacks.quality;
   graphics.addEventListener('change', () => callbacks.onQualityChange(graphics.value as Quality));
+  const fullscreenBtn = root.querySelector<HTMLButtonElement>('#fullscreen-btn')!;
+  fullscreenBtn.addEventListener('click', () => fullscreen.toggle());
+  root
+    .querySelector('#fullscreen-setting')!
+    .classList.toggle('hidden', fullscreen.kind !== 'button');
+  root
+    .querySelector('#home-screen-note')!
+    .classList.toggle('hidden', fullscreen.kind !== 'home-screen');
+  const syncFullscreen = () => {
+    fullscreenBtn.textContent = fullscreen.isOn() ? 'Turn off' : 'Turn on';
+  };
+  syncFullscreen();
   const topBar = root.querySelector<HTMLElement>('#top-bar')!;
   const instarBadge = root.querySelector<HTMLElement>('#instar-badge')!;
   const goalLabel = root.querySelector<HTMLElement>('#goal-label')!;
@@ -449,6 +473,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   return {
     showToast,
+    syncFullscreen,
     setView(nextOverhead, marker) {
       if (nextOverhead !== overhead) {
         overhead = nextOverhead;

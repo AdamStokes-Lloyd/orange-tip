@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="wood" cx=".5" cy=".36" r=".8">
+      <stop offset="0" stop-color="#b9d27c"/><stop offset=".55" stop-color="#5f9150"/><stop offset="1" stop-color="#28512f"/>
+    </radialGradient>
+    <linearGradient id="tip" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffb13d"/><stop offset="1" stop-color="#f47f12"/>
+    </linearGradient>
+    <clipPath id="fore"><path id="f" d="M262 262C268 196 318 128 394 118C420 115 428 132 422 158C408 220 344 270 262 274Z"/></clipPath>
+    <g id="side">
+      <path d="M260 264C318 262 384 288 380 338C376 388 318 398 286 356C268 332 260 300 260 264Z" fill="#f4f5e6"/>
+      <g fill="#a9bd7c" opacity=".55"><circle cx="318" cy="306" r="11"/><circle cx="346" cy="330" r="9"/><circle cx="312" cy="342" r="10"/><circle cx="340" cy="360" r="7"/><circle cx="290" cy="318" r="7"/></g>
+      <use href="#f" fill="#fffef6"/>
+      <g clip-path="url(#fore)">
+        <path d="M318 90C322 160 350 210 420 250L470 90Z" fill="url(#tip)"/>
+        <path d="M376 90C398 132 408 160 412 220L470 200V90Z" fill="#33352f"/>
+      </g>
+      <circle cx="330" cy="196" r="7" fill="#33352f"/>
+      <path d="M260 196C266 168 282 150 298 142" fill="none" stroke="#2c3029" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="300" cy="141" r="6" fill="#2c3029"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" fill="url(#wood)"/>
+  <g transform="translate(0 4)">
+    <use href="#side"/><use href="#side" transform="matrix(-1 0 0 1 512 0)"/>
+    <path d="M256 190C270 190 272 212 270 236C274 280 268 330 256 352C244 330 238 280 242 236C240 212 242 190 256 190Z" fill="#3b4038"/>
+  </g>
+</svg>

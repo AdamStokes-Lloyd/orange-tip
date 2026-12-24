@@ -285,6 +285,26 @@ export function createWorld(
   };
 }
 
+/** Blurs by shrinking and growing again, because Safari on iPhones has no canvas blur. */
+function soften(source: HTMLCanvasElement, target: CanvasRenderingContext2D) {
+  const { width: w, height: h } = source;
+  // The two ends meet behind the player, so each borrows a strip of the other.
+  const pad = 64;
+  const across = w + 2 * pad;
+  let from: HTMLCanvasElement | null = null;
+  for (const scale of [1, 1 / 2, 1 / 4, 1 / 8, 1 / 4, 1 / 2, 1]) {
+    const step = document.createElement('canvas');
+    step.width = across * scale;
+    step.height = h * scale;
+    const paint = step.getContext('2d')!;
+    paint.imageSmoothingQuality = 'high';
+    if (from) paint.drawImage(from, 0, 0, step.width, step.height);
+    else for (const dx of [-w, 0, w]) paint.drawImage(source, pad + dx, 0);
+    from = step;
+  }
+  target.drawImage(from!, -pad, 0);
+}
+
 // Hand-painted layers of distant trunks and soft spring foliage. A single
 // cylinder beyond the level keeps the canopy away from the plants.
 function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
@@ -395,9 +415,7 @@ function buildWoodlandTrees(scene: Scene, gladeRadius: number) {
   const soft = document.createElement('canvas');
   soft.width = w;
   soft.height = h;
-  const paint = soft.getContext('2d')!;
-  paint.filter = 'blur(4px)';
-  for (const dx of [-w, 0, w]) paint.drawImage(canvas, dx, 0);
+  soften(canvas, soft.getContext('2d')!);
   const texture = new CanvasTexture(soft);
   texture.colorSpace = SRGBColorSpace;
   const geo = new CylinderGeometry(
