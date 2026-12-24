@@ -51,6 +51,35 @@ export interface PredatorSpecies {
   caughtNote: string;
 }
 
+/** The winged half of the life cycle. The player flies the egg-laying female. */
+export interface AdultStage {
+  femaleModelKey: string;
+  maleModelKey: string;
+  /** World units per second with the stick fully pushed. */
+  cruiseSpeed: number;
+  /** Speed while a caught current carries her. */
+  glideSpeed: number;
+  /** Radians per second at full turn. */
+  turnSpeed: number;
+  cruiseHeight: number;
+  /** Energy (out of 100) used per second of flapping flight. */
+  flapCost: number;
+  /** Energy one flower can give. */
+  nectarPerFlower: number;
+  /** Eggs to lay, each on its own plant. */
+  eggsToLay: number;
+  /** Energy each egg takes. */
+  eggCost: number;
+  /** Males fluttering around the clearing. They are company, not a threat. */
+  maleCount: number;
+  /** Shown the first time a male comes close. */
+  maleNote: string;
+  /** Shown on landing where another female has already laid. */
+  takenNotes: readonly string[];
+  layingFact: string;
+  exhaustedNote: string;
+}
+
 export interface SpeciesConfig {
   id: string;
   commonName: string;
@@ -74,6 +103,7 @@ export interface SpeciesConfig {
   predator: PredatorSpecies;
   instarNotes: readonly [string, string, string, string, string];
   pupationFact: string;
+  adult: AdultStage;
 }
 
 export interface HabitatConfig {
@@ -178,6 +208,30 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
   ],
   pupationFact:
     'An Orange-tip chrysalis looks like a slender green-brown thorn tied to a stem by a fine silk girdle. It rests quietly through winter before emerging next spring.',
+  adult: {
+    femaleModelKey: 'butterfly.orange_tip_female',
+    maleModelKey: 'butterfly.orange_tip_male',
+    cruiseSpeed: 3.4,
+    glideSpeed: 6.2,
+    turnSpeed: 2.1,
+    cruiseHeight: 2.75,
+    flapCost: 3.2,
+    nectarPerFlower: 45,
+    eggsToLay: 3,
+    eggCost: 12,
+    maleCount: 3,
+    maleNote:
+      'A male! Only males have the bright orange wing tips. You are a female, so yours are grey-black.',
+    takenNotes: [
+      'An orange egg! Another female was here first. Each flower head can feed only one caterpillar.',
+      'Taken. She left a scent that warns you not to lay here too.',
+      'Another orange egg. Look for a host plant without one.',
+    ],
+    layingFact:
+      'Female Orange-tips lay one egg on each flower head, because the caterpillars will eat each other. The pale egg turns bright orange within days, and a tiny caterpillar hatches in a week or two.',
+    exhaustedNote:
+      'Flying takes a lot of energy. Next time, let go of the stick above a cuckooflower or garlic mustard to land and drink, and catch the currents to rest your wings.',
+  },
 };
 
 export const WOODLAND_EDGE_HABITAT: HabitatConfig = {

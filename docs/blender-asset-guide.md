@@ -25,6 +25,16 @@ The game draws a simple stand-in until `"predator.common_wasp"` in the manifest 
 - **Size.** The stand-in is about 1.2 units long, a little under half of a full-grown caterpillar. `targetHeight` sets the scale from the model's height, wings and legs included.
 - **View from above.** Players often see it from overhead, so the yellow and black bands on the back matter most.
 
+### The butterflies
+
+Two models, `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. The game draws painted stand-ins until they arrive.
+
+- **The player is the female.** Her wing tips are grey-black, with no orange. Only the male has orange tips. Both have the mottled green underside, which shows when the wings close on a flower.
+- **Facing and origin.** Head towards **-Z**, wings spread flat, body level, middle of the body at the origin of the flight path.
+- **Two wing objects named `WingLeft` and `WingRight`** (left and right as she sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rotates them about their own Z axis to beat, glide and close.
+- **Size.** The stand-ins are about 2 units across. `targetHeight` scales from the model's height with its wings flat, so adjust it until the span matches.
+- **View from behind and above.** That is how players see her nearly all the time.
+
 ## 2. Drop the `.glb` into `public/models/`
 
 Save the exported file inside `public/models/`, for example:

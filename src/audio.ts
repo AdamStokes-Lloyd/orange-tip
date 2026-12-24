@@ -16,6 +16,14 @@ export interface NatureAudio {
   setHum(level: number, side: number): void;
   playHit(): void;
   playPupationComplete(): void;
+  /** A breath of wind on its way from the left (-1) or right (1). */
+  playGustNear(side: number): void;
+  /** A current caught, rising with each one in a row. */
+  playCatch(chain: number, clean: boolean): void;
+  playFlutter(): void;
+  playSip(): void;
+  playEggLaid(): void;
+  playWeary(): void;
 }
 
 export function createNatureAudio(): NatureAudio {
@@ -112,7 +120,9 @@ export function createNatureAudio(): NatureAudio {
         lastLevel = level;
         lastSide = side;
         const now = audio.currentTime;
-        gain.gain.setTargetAtTime(level * level * 0.2, now, 0.09);
+        // Rounder and a little quieter right beside the ear, where it used to grate.
+        gain.gain.setTargetAtTime(level * level * (0.2 - 0.07 * level), now, 0.09);
+        body.frequency.setTargetAtTime(720 - 260 * level * level, now, 0.12);
         pan?.pan.setTargetAtTime(side, now, 0.09);
         for (const { wave, detune } of waves) {
           wave.frequency.setTargetAtTime((152 + 28 * level) * detune, now, 0.12);
@@ -178,6 +188,38 @@ export function createNatureAudio(): NatureAudio {
     src.start(now);
   }
 
+  function breath(from: number, to: number, duration: number, volume: number, side = 0) {
+    const audio = ensureContext();
+    if (!audio || !masterGain) return;
+    const now = audio.currentTime;
+    const length = Math.floor(audio.sampleRate * duration);
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const src = audio.createBufferSource();
+    src.buffer = buffer;
+    const filter = audio.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(from, now);
+    filter.frequency.exponentialRampToValueAtTime(to, now + duration * 0.7);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + duration * 0.4);
+    gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    const pan = audio.createStereoPanner?.() ?? null;
+    if (pan) {
+      pan.pan.value = side;
+      gain.connect(pan);
+      pan.connect(masterGain);
+    } else {
+      gain.connect(masterGain);
+    }
+    src.start(now);
+  }
+
   return {
     unlock() {
       ensureContext();
@@ -237,6 +279,31 @@ export function createNatureAudio(): NatureAudio {
       notes.forEach((n, idx) => {
         tone(n, n, 0.55, 'sine', 0.13, idx * 0.11);
       });
+    },
+    playGustNear(side) {
+      breath(300, 620, 1.7, 0.09, side * 0.7);
+    },
+    playCatch(chain, clean) {
+      breath(420, 1300, 0.7, 0.16);
+      // Climbs a five-note scale, so a run of catches makes its own small tune.
+      const scale = [392, 440, 493.88, 587.33, 659.25, 783.99, 880];
+      const note = scale[Math.min(chain - 1, scale.length - 1)];
+      tone(note, note, 0.34, 'sine', 0.12, 0);
+      if (clean) tone(note * 1.5, note * 1.5, 0.42, 'sine', 0.08, 0.08);
+    },
+    playFlutter() {
+      noiseBurst(0.07, 700, 0.1);
+      noiseBurst(0.05, 520, 0.07);
+    },
+    playSip() {
+      tone(520, 700, 0.12, 'sine', 0.06);
+    },
+    playEggLaid() {
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((n, idx) => tone(n, n, 0.45, 'sine', 0.11, idx * 0.1));
+    },
+    playWeary() {
+      tone(392, 294, 0.5, 'triangle', 0.1);
     },
   };
 }

@@ -1,0 +1,311 @@
+// Draws an adult Orange-tip: a painted placeholder until the modelled ones
+// arrive. Only the male has orange wing tips. Both have the mottled green
+// underside that hides them on a flower head.
+
+import {
+  BackSide,
+  CanvasTexture,
+  CapsuleGeometry,
+  CylinderGeometry,
+  FrontSide,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  type Object3D,
+  type Scene,
+  Shape,
+  ShapeGeometry,
+  SphereGeometry,
+  SRGBColorSpace,
+} from 'three';
+import type { AssetManager } from './assets/assetManager';
+
+export type Sex = 'female' | 'male';
+
+export interface ButterflyPose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  turnRate: number;
+  /** -1 banked left, 1 banked right. */
+  bank: number;
+  /** 0 beating, 1 held open on a current. */
+  soar: number;
+  /** 0 in the air, 1 resting with wings closed. */
+  rest: number;
+}
+
+export interface ButterflyVisual {
+  readonly root: Group;
+  /** One strong downstroke: -1 for the left wing, 1 for the right. */
+  beat(side: number): void;
+  update(dt: number, time: number, pose: Readonly<ButterflyPose>): void;
+  dispose(): void;
+}
+
+/** Slower than life, where about ten beats a second would only flicker. */
+const BEATS_PER_SECOND = 5.2;
+const RAISED = 1.2;
+const LOWERED = -0.45;
+
+export function createButterflyVisual(
+  scene: Scene,
+  assets: AssetManager,
+  modelKey: string,
+  sex: Sex,
+  startPhase = 0,
+): ButterflyVisual {
+  const root = new Group();
+  root.rotation.order = 'YXZ';
+  scene.add(root);
+  const placeholder = assets.hasCustomModel(modelKey) ? null : buildPlaceholder(sex);
+  root.add(placeholder?.body ?? assets.instantiate(modelKey)!);
+
+  // As with the wasp, a modelled butterfly only needs these two names to fly.
+  const wings = [
+    { part: root.getObjectByName('WingLeft'), side: -1 },
+    { part: root.getObjectByName('WingRight'), side: 1 },
+  ].flatMap(({ part, side }) =>
+    part ? [{ part, side, rest: (part as Object3D).rotation.z, dip: 0 }] : [],
+  );
+  let phase = startPhase;
+  let roll = 0;
+  let soar = 0;
+  let rest = 0;
+
+  return {
+    root,
+    beat(side) {
+      for (const wing of wings) if (wing.side === side) wing.dip = 1;
+    },
+    update(dt, time, pose) {
+      // An uneven beat is most of what makes a flutter look alive.
+      phase += dt * Math.PI * 2 * BEATS_PER_SECOND * (1 + 0.22 * Math.sin(time * 2.3 + startPhase));
+      soar += (pose.soar - soar) * (1 - Math.exp(-9 * dt));
+      rest += (pose.rest - rest) * (1 - Math.exp(-6 * dt));
+      const lean = pose.turnRate * 0.26 + pose.bank * 0.55;
+      roll += (-lean * (1 - rest) - roll) * (1 - Math.exp(-6 * dt));
+
+      const beating = (1 - soar) * (1 - rest);
+      const stroke = Math.sin(phase);
+      const flap = LOWERED + (RAISED - LOWERED) * (0.5 + 0.5 * stroke);
+      const held = 0.3 + 0.05 * Math.sin(time * 9 + startPhase);
+      // At rest the wings close over her back, and now and then ease apart.
+      const closed = 1.36 - 0.3 * Math.max(0, Math.sin(time * 0.9 + startPhase)) ** 3;
+      const inAir = flap * (1 - soar) + held * soar;
+      for (const wing of wings) {
+        wing.dip *= Math.exp(-7 * dt);
+        const angle = inAir * (1 - rest) + closed * rest - wing.dip * 1.15 * (1 - rest);
+        wing.part.rotation.z = wing.rest + wing.side * angle;
+      }
+      root.position.set(
+        pose.x,
+        // The body rises on the downstroke, over a slower wavering.
+        pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + rest * 0.12,
+        pose.z,
+      );
+      root.rotation.set(0.12 * beating - 0.05 * soar + 0.1 * rest, -pose.yaw, roll);
+    },
+    dispose() {
+      scene.remove(root);
+      placeholder?.dispose();
+    },
+  };
+}
+
+type Point = [number, number];
+
+/** Wing outlines: across from the hinge, then forwards. */
+function traceForewing(path: Shape | CanvasRenderingContext2D) {
+  path.moveTo(0, -0.06);
+  path.lineTo(0, 0.1);
+  path.bezierCurveTo(0.3, 0.42, 0.62, 0.68, 0.9, 0.72);
+  path.bezierCurveTo(1.04, 0.72, 1.02, 0.48, 0.94, 0.3);
+  path.bezierCurveTo(0.88, 0.14, 0.82, 0.02, 0.72, -0.06);
+  path.lineTo(0, -0.06);
+}
+function traceHindwing(path: Shape | CanvasRenderingContext2D) {
+  path.moveTo(0, 0.04);
+  path.bezierCurveTo(0.3, 0.1, 0.6, 0.1, 0.76, -0.02);
+  path.bezierCurveTo(0.9, -0.2, 0.82, -0.48, 0.62, -0.6);
+  path.bezierCurveTo(0.42, -0.72, 0.14, -0.62, 0.03, -0.42);
+  path.lineTo(0, 0.04);
+}
+
+const PAINT = 256;
+const PAINT_TOP = 0.78;
+const PAINT_SPAN = 1.55;
+
+/** Paints both wings of one side, seen from above or from below. */
+function paintWing(sex: Sex, face: 'upper' | 'under'): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PAINT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not paint the wings');
+  const unit = PAINT / PAINT_SPAN;
+  ctx.setTransform(unit, 0, 0, -unit, 0, PAINT_TOP * unit);
+
+  function dab(at: Point, size: number, colour: string) {
+    ctx!.fillStyle = colour;
+    ctx!.beginPath();
+    ctx!.arc(at[0], at[1], size, 0, Math.PI * 2);
+    ctx!.fill();
+  }
+  function veins(ends: Point[]) {
+    ctx!.strokeStyle = 'rgba(96,100,92,0.32)';
+    ctx!.lineWidth = 0.009;
+    for (const [x, y] of ends) {
+      ctx!.beginPath();
+      ctx!.moveTo(0.02, 0.02);
+      ctx!.quadraticCurveTo(x * 0.55, y * 0.42, x, y);
+      ctx!.stroke();
+    }
+  }
+
+  function hindwing() {
+    ctx!.save();
+    ctx!.beginPath();
+    traceHindwing(ctx!);
+    ctx!.clip();
+    ctx!.fillStyle = '#fbfaf2';
+    ctx!.fillRect(-1, -1, 3, 3);
+    // Moss-like blotches, only faintly visible through from above.
+    ctx!.globalAlpha = face === 'under' ? 0.95 : 0.13;
+    let n = 7;
+    const next = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 46; i++) {
+      const at: Point = [next() * 0.9, 0.08 - next() * 0.8];
+      dab(at, 0.028 + next() * 0.045, i % 3 ? '#7f8f3c' : '#a3a63f');
+      dab([at[0] + 0.04, at[1] - 0.03], 0.02 + next() * 0.03, '#6b7f3a');
+    }
+    ctx!.globalAlpha = 1;
+    veins([[0.78, -0.05], [0.84, -0.26], [0.7, -0.5], [0.45, -0.64], [0.18, -0.58]]);
+    ctx!.restore();
+  }
+
+  function forewing() {
+    ctx!.save();
+    ctx!.beginPath();
+    traceForewing(ctx!);
+    ctx!.clip();
+    ctx!.fillStyle = '#fdfcf6';
+    ctx!.fillRect(-1, -1, 3, 3);
+    if (sex === 'male') {
+      const orange = ctx!.createLinearGradient(0.46, 0.2, 0.62, 0.28);
+      orange.addColorStop(0, 'rgba(255,146,28,0)');
+      orange.addColorStop(0.5, face === 'upper' ? '#ff921c' : 'rgba(255,160,60,0.8)');
+      ctx!.fillStyle = orange;
+      ctx!.fillRect(0.4, -0.2, 1, 1.2);
+    }
+    // The dark tip: broad and grey-black on her, a thin edge on him.
+    const reach = sex === 'female' ? 0.27 : 0.16;
+    const dark = face === 'upper' ? '#3d3f3f' : '#b8bb92';
+    const tip = ctx!.createRadialGradient(1.0, 0.7, reach * 0.55, 1.0, 0.7, reach * 1.35);
+    tip.addColorStop(0, dark);
+    tip.addColorStop(0.62, dark);
+    tip.addColorStop(1, 'rgba(90,92,90,0)');
+    ctx!.fillStyle = tip;
+    ctx!.fillRect(0.4, 0, 1, 1);
+    dab([0.56, 0.36], sex === 'female' ? 0.045 : 0.032, '#383a3a');
+    const dusk = ctx!.createRadialGradient(0, 0.02, 0.02, 0, 0.02, 0.32);
+    dusk.addColorStop(0, 'rgba(92,96,92,0.75)');
+    dusk.addColorStop(1, 'rgba(92,96,92,0)');
+    ctx!.fillStyle = dusk;
+    ctx!.fillRect(-1, -1, 3, 3);
+    veins([[0.92, 0.66], [0.99, 0.48], [0.93, 0.28], [0.84, 0.1], [0.7, -0.05]]);
+    ctx!.restore();
+  }
+
+  // Whichever wing lies nearer the eye is painted last.
+  if (face === 'upper') {
+    hindwing();
+    forewing();
+  } else {
+    forewing();
+    hindwing();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/** About 2 units across the wings and facing -Z. */
+function buildPlaceholder(sex: Sex) {
+  const body = new Group();
+  const shapes = [new Shape(), new Shape()];
+  traceForewing(shapes[0]);
+  traceHindwing(shapes[1]);
+  const wingGeo = new ShapeGeometry(shapes, 8);
+  const at = wingGeo.getAttribute('position');
+  const uv = wingGeo.getAttribute('uv');
+  for (let i = 0; i < at.count; i++) {
+    uv.setXY(i, at.getX(i) / PAINT_SPAN, 1 - (PAINT_TOP - at.getY(i)) / PAINT_SPAN);
+  }
+  wingGeo.rotateX(-Math.PI / 2);
+
+  const upperMap = paintWing(sex, 'upper');
+  const underMap = paintWing(sex, 'under');
+  // Thin wings glow a little when the sun is behind them.
+  const upper = new MeshLambertMaterial({
+    map: upperMap,
+    emissiveMap: upperMap,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.26,
+    side: FrontSide,
+  });
+  const under = new MeshLambertMaterial({
+    map: underMap,
+    emissiveMap: underMap,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.26,
+    side: BackSide,
+  });
+  const fur = new MeshLambertMaterial({ color: 0x5d6460 });
+  const eye = new MeshLambertMaterial({ color: 0x7c8f4c });
+  const bodyGeo = new CapsuleGeometry(0.055, 0.42, 3, 8);
+  const ball = new SphereGeometry(1, 10, 8);
+  const limb = new CylinderGeometry(0.007, 0.007, 1, 4);
+
+  const abdomen = new Mesh(bodyGeo, fur);
+  abdomen.rotation.x = Math.PI / 2;
+  abdomen.position.z = 0.16;
+  const thorax = new Mesh(ball, fur);
+  thorax.scale.set(0.085, 0.085, 0.15);
+  thorax.position.z = -0.1;
+  const head = new Mesh(ball, fur);
+  head.scale.setScalar(0.065);
+  head.position.z = -0.27;
+  body.add(abdomen, thorax, head);
+  for (const side of [-1, 1]) {
+    const bead = new Mesh(ball, eye);
+    bead.scale.setScalar(0.036);
+    bead.position.set(side * 0.045, 0.015, -0.29);
+    const feeler = new Mesh(limb, fur);
+    feeler.scale.y = 0.34;
+    feeler.position.set(side * 0.09, 0.09, -0.42);
+    feeler.rotation.set(-1.05, 0, -side * 0.42);
+    body.add(bead, feeler);
+
+    const wing = new Group();
+    wing.name = side < 0 ? 'WingLeft' : 'WingRight';
+    wing.position.set(side * 0.04, 0.05, -0.08);
+    for (const material of [upper, under]) {
+      const blade = new Mesh(wingGeo, material);
+      blade.scale.x = side;
+      blade.castShadow = material === upper;
+      wing.add(blade);
+    }
+    body.add(wing);
+  }
+
+  return {
+    body,
+    dispose() {
+      for (const item of [wingGeo, upperMap, underMap, upper, under, fur, eye, bodyGeo, ball, limb]) {
+        item.dispose();
+      }
+    },
+  };
+}

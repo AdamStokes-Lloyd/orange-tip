@@ -22,6 +22,7 @@ import type { PredatorSimState } from './game/wasp';
 
 export interface WaspVisual {
   update(state: Readonly<PredatorSimState>, time: number): void;
+  setVisible(visible: boolean): void;
   dispose(): void;
 }
 
@@ -108,6 +109,10 @@ export function createWaspVisual(
         ring.scale.setScalar(Math.max(0.95, radius));
         ringMat.opacity = 0.35 + state.warningProgress * 0.52;
       }
+    },
+    setVisible(visible) {
+      root.visible = shadow.visible = visible;
+      if (!visible) ring.visible = false;
     },
     dispose() {
       scene.remove(root, shadow, ring);
