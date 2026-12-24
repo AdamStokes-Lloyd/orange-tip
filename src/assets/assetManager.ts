@@ -83,7 +83,8 @@ export function createAssetManager(
     let manifest: AssetManifest;
     try {
       const loaded = await guard.watch(
-        fetch(manifestUrl).then((response) =>
+        // Always check for a newer list. A saved one would leave out new models.
+        fetch(manifestUrl, { cache: 'no-cache' }).then((response) =>
           response.ok ? (response.json() as Promise<AssetManifest>) : null,
         ),
       );
