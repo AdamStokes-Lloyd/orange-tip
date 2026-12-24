@@ -340,6 +340,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
       position: new Vector3(0, 0.2, 0),
       getYaw: () => sim.caterpillar.yaw,
       getSideReach: () => 0,
+      setShowThrough: () => {},
       resetTrail: () => {},
       update: () => {},
       dispose: () => {},

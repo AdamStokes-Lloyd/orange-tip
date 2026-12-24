@@ -43,6 +43,8 @@ const TILE_SIZE = 8.2;
 const BARE_GROUND = 0x5d6b3c;
 
 const HAZE = new Color(0xabc192);
+const HAZE_NEAR = 6.8;
+const HAZE_FAR = 26;
 
 /** Resolves to null when a texture cannot be loaded, so play carries on without it. */
 export interface WorldTextures {
@@ -86,7 +88,8 @@ export function createWorld(
 ): World {
   const scene = new Scene();
   scene.background = HAZE;
-  scene.fog = new Fog(HAZE, 6.8, 26);
+  const haze = new Fog(HAZE, HAZE_NEAR, HAZE_FAR);
+  scene.fog = haze;
 
   scene.add(new AmbientLight(0xfffaed, 0.39));
   scene.add(new HemisphereLight(0xd9eeff, 0x9ea982, 1.03));
@@ -189,6 +192,10 @@ export function createWorld(
         sun.target.position.set(x, 0, z);
         sun.position.set(x - 6, 9, z - 4);
       }
+      // Push the haze back as the camera rises, so the view from above is clear.
+      const rise = Math.max(0, (camera?.position.y ?? 0) - 3);
+      haze.near = HAZE_NEAR + rise * 1.25;
+      haze.far = HAZE_FAR + rise * 1.6;
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
       pollenVisual.update(dt, time);
     },

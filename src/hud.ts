@@ -2,6 +2,7 @@
 // reference drawer, and Pupation Field Journal summary.
 
 import type { Quality } from './quality';
+import type { StemMarker } from './stemMarker';
 import type { GameSimulation } from './game/simulation';
 
 export interface HudCallbacks {
@@ -11,11 +12,14 @@ export interface HudCallbacks {
   onRestart(): void;
   onToggleMute(): boolean;
   onHideHoldChange(held: boolean): void;
+  onToggleView(): void;
   onGuideToggle(open: boolean): void;
 }
 
 export interface HudController {
   sync(sim: GameSimulation): void;
+  /** Shows which view is active, and marks the pupation stem. */
+  setView(overhead: boolean, marker: StemMarker | null): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
   dispose(): void;
 }
@@ -49,6 +53,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
     <div id="status-pill" class="status-pill hidden"></div>
 
+    <div id="stem-marker" class="stem-marker hidden" aria-hidden="true"></div>
+
+    <button id="view-btn" class="view-btn hidden" type="button" aria-pressed="false" aria-label="View from above" title="View from above (C)">View</button>
+
     <button id="hide-btn" class="hide-btn hidden" type="button" aria-label="Hide under foliage">
       <span class="hide-btn-title">Hide</span>
       <span id="hide-btn-sub" class="hide-btn-sub">Hold to freeze</span>
@@ -68,6 +76,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div class="controls-hint">
           <span><strong>Phone:</strong> Left thumb to crawl · Right button to hide</span>
           <span><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
+          <span><strong>Camera:</strong> View button (C) · Drag the right side to swing</span>
         </div>
         <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
       </div>
@@ -148,6 +157,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const statusPill = root.querySelector<HTMLElement>('#status-pill')!;
   const hideBtn = root.querySelector<HTMLButtonElement>('#hide-btn')!;
   const hideBtnSub = root.querySelector<HTMLElement>('#hide-btn-sub')!;
+  const viewBtn = root.querySelector<HTMLButtonElement>('#view-btn')!;
+  const stemMarker = root.querySelector<HTMLElement>('#stem-marker')!;
   const guideBtn = root.querySelector<HTMLButtonElement>('#guide-btn')!;
   const closeGuideBtn = root.querySelector<HTMLButtonElement>('#close-guide-btn')!;
   const muteBtn = root.querySelector<HTMLButtonElement>('#mute-btn')!;
@@ -165,6 +176,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   let hidePointerId: number | null = null;
   let guideOpen = false;
   let lastPhase = '';
+  let overhead = false;
   let lastVitality = -1;
   let lastMaxVitality = -1;
 
@@ -195,6 +207,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
     muteBtn.classList.toggle('muted', muted);
   };
 
+  const onViewClick = () => callbacks.onToggleView();
+
   const onHidePointerDown = (event: PointerEvent) => {
     if (hidePointerId !== null) return;
     hidePointerId = event.pointerId;
@@ -222,6 +236,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   guideBtn.addEventListener('click', onGuideOpen);
   closeGuideBtn.addEventListener('click', onGuideClose);
   muteBtn.addEventListener('click', onMuteClick);
+  viewBtn.addEventListener('click', onViewClick);
   hideBtn.addEventListener('pointerdown', onHidePointerDown);
   hideBtn.addEventListener('pointerup', releaseHide);
   hideBtn.addEventListener('pointercancel', releaseHide);
@@ -278,6 +293,20 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   return {
     showToast,
+    setView(nextOverhead, marker) {
+      if (nextOverhead !== overhead) {
+        overhead = nextOverhead;
+        root.classList.toggle('from-above', overhead);
+        viewBtn.classList.toggle('active', overhead);
+        viewBtn.setAttribute('aria-pressed', String(overhead));
+      }
+      stemMarker.classList.toggle('hidden', !marker);
+      if (marker) {
+        stemMarker.classList.toggle('in-view', marker.inView);
+        stemMarker.style.transform =
+          `translate(${marker.x}px, ${marker.y}px) rotate(${marker.angle}rad)`;
+      }
+    },
     sync(sim) {
       const { phase, caterpillar, bird } = sim;
       const inPlay = phase === 'playing' || phase === 'ready_to_pupate';
@@ -285,6 +314,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
       titleOverlay.classList.toggle('hidden', phase !== 'title');
       topBar.classList.toggle('hidden', !inPlay);
       hideBtn.classList.toggle('hidden', !inPlay);
+      viewBtn.classList.toggle('hidden', !inPlay);
+      viewBtn.classList.toggle('golden', phase === 'ready_to_pupate' && !overhead);
 
       if (phase !== lastPhase) {
         lastPhase = phase;
@@ -341,12 +372,12 @@ export function createHud(callbacks: HudCallbacks): HudController {
         } else {
           statusPill.textContent = caterpillar.inShelter
             ? 'Robin overhead — hold Hide now!'
-            : 'Robin spotted you! Duck under a fern or oak leaf!';
+            : 'Robin spotted you! Get under cover!';
           statusPill.className = 'status-pill danger';
         }
       } else if (phase === 'ready_to_pupate') {
         statusPill.classList.remove('hidden');
-        statusPill.textContent = 'Fully grown! Crawl to the glowing pupation stem';
+        statusPill.textContent = 'Fully grown! Find the golden stem';
         statusPill.className = 'status-pill golden';
       } else if (caterpillar.inShelter) {
         statusPill.classList.remove('hidden');
@@ -365,6 +396,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       guideBtn.removeEventListener('click', onGuideOpen);
       closeGuideBtn.removeEventListener('click', onGuideClose);
       muteBtn.removeEventListener('click', onMuteClick);
+      viewBtn.removeEventListener('click', onViewClick);
       hideBtn.removeEventListener('pointerdown', onHidePointerDown);
       hideBtn.removeEventListener('pointerup', releaseHide);
       hideBtn.removeEventListener('pointercancel', releaseHide);

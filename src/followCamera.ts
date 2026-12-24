@@ -2,7 +2,8 @@
 // just above the grass. Decouples camera heading from sharp 180° turns so
 // holding S / pulling down on a thumbstick turns cleanly instead of spinning
 // in place, clamps inside the woodland edge to avoid bush/tree clipping, and
-// orbits smoothly around the chrysalis during pupation.
+// orbits smoothly around the chrysalis during pupation. The player can swing
+// the same camera up to a view from above, and back.
 
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { CaterpillarVisual } from './caterpillar';
@@ -26,13 +27,32 @@ const POS_CATCH_UP = 6.2;
 const YAW_ALIGN_RATE = 1.9;
 /** Fastest the view may swing round (rad/s) to stay inside the woodland edge. */
 const EDGE_SWING_RATE = 1.4;
+/** How steeply the view from above looks down. Short of vertical, so plants keep their shape. */
+const OVERHEAD_PITCH = (74 * Math.PI) / 180;
+const OVERHEAD_DISTANCE = 13;
+/** Rise further once fully grown, when the player is looking for the stem. */
+const STEM_SEARCH_DISTANCE = 19;
+const TILT_RATE = 5;
+/** Above this tilt the camera is higher than the bushes and may leave the clearing. */
+const CLEAR_OF_EDGE_TILT = 0.35;
+/** Leave a view the player has just turned alone for this long (seconds). */
+const LOOK_HOLD = 1.2;
 const ORBIT_RADIUS = 2.75;
 const ORBIT_RATE = 0.38;
 
 export interface FollowCamera {
   camera: PerspectiveCamera;
   resize(width: number, height: number): void;
+  /** Cuts to the macro view behind the caterpillar. */
   snap(caterpillar: CaterpillarVisual, gladeRadius: number): void;
+  /** Turns the view (radians) and tilts it between macro (0) and overhead (1). */
+  swing(turn: number, tilt: number): void;
+  /** Goes to the view from above, or back to the macro view. */
+  toggleOverhead(): void;
+  /** Where the view is heading: true once it is nearer overhead than macro. */
+  isOverhead(): boolean;
+  /** How far the view has risen now, from macro (0) to overhead (1). */
+  getTilt(): number;
   update(
     dt: number,
     time: number,
@@ -60,6 +80,10 @@ export function createFollowCamera(): FollowCamera {
   /** Bearing of the camera around the pupation stem, or null before the climb. */
   let orbitAngle: number | null = null;
   let onTitle = false;
+  let tilt = 0;
+  let tiltGoal = 0;
+  let lookHold = 0;
+  let overheadDistance = OVERHEAD_DISTANCE;
 
   function followDistance(caterpillar: CaterpillarVisual, isHiding: boolean) {
     const hideZoom = isHiding ? 0.88 : 1;
@@ -143,10 +167,43 @@ export function createFollowCamera(): FollowCamera {
       lookZ = (lookZ / lookR) * maxLookR;
     }
     look.set(lookX, LOOK_HEIGHT + head.y * 0.4, lookZ);
+    if (tilt > 0.001) raise();
+  }
+
+  // Swing the macro position up and away from the caterpillar. The bearing stays
+  // on cameraYaw, so "up" on the stick means the same thing throughout.
+  function raise() {
+    const dx = desired.x - look.x;
+    const dz = desired.z - look.z;
+    const flat = Math.hypot(dx, dz);
+    const rise = desired.y - look.y;
+    const macroPitch = Math.atan2(rise, flat);
+    const pitch = macroPitch + (OVERHEAD_PITCH - macroPitch) * tilt;
+    const macroDistance = Math.hypot(flat, rise);
+    // Rise before pulling away, so a small tilt looks over the plants up close.
+    const distance =
+      macroDistance + (overheadDistance - macroDistance) * tilt * tilt;
+    const behind = Math.atan2(-Math.sin(cameraYaw), Math.cos(cameraYaw));
+    const offLine = Math.atan2(dx, dz) - behind;
+    const bearing =
+      behind +
+      Math.atan2(Math.sin(offLine), Math.cos(offLine)) *
+        (1 - Math.min(1, tilt / CLEAR_OF_EDGE_TILT));
+    desired.set(
+      look.x + Math.sin(bearing) * Math.cos(pitch) * distance,
+      look.y + Math.sin(pitch) * distance,
+      look.z + Math.cos(bearing) * Math.cos(pitch) * distance,
+    );
+  }
+
+  function resetTilt() {
+    tilt = tiltGoal = lookHold = 0;
+    overheadDistance = OVERHEAD_DISTANCE;
   }
 
   function snap(caterpillar: CaterpillarVisual, gladeRadius: number) {
     orbitAngle = null;
+    resetTilt();
     cameraYaw = caterpillar.getYaw();
     computeFollowTargets(caterpillar, false, gladeRadius);
     camera.position.copy(desired);
@@ -157,6 +214,18 @@ export function createFollowCamera(): FollowCamera {
   return {
     camera,
     snap,
+    swing(turn, tiltBy) {
+      if (turn !== 0) {
+        cameraYaw += turn;
+        lookHold = LOOK_HOLD;
+      }
+      tiltGoal = Math.max(0, Math.min(1, tiltGoal + tiltBy));
+    },
+    toggleOverhead() {
+      tiltGoal = tiltGoal > 0.5 ? 0 : 1;
+    },
+    isOverhead: () => tiltGoal > 0.5,
+    getTilt: () => tilt,
     resize(width, height) {
       currentAspect = width / Math.max(1, height);
       const maxVertical = (MAX_VERTICAL_FOV * Math.PI) / 180;
@@ -180,6 +249,7 @@ export function createFollowCamera(): FollowCamera {
         desired.set(Math.sin(angle) * 4.2, 1.45, Math.cos(angle) * 4.2);
         look.set(0, 0.35, -0.8);
       } else if (phase === 'pupating' || phase === 'complete') {
+        resetTilt();
         // Begin from wherever the camera already is, so it never cuts across the stem.
         orbitAngle ??= Math.atan2(
           camera.position.x - pupationStem.x,
@@ -193,6 +263,15 @@ export function createFollowCamera(): FollowCamera {
         );
         look.set(pupationStem.x, 1.05, pupationStem.z);
       } else {
+        tilt += (tiltGoal - tilt) * (1 - Math.exp(-TILT_RATE * dt));
+        if (Math.abs(tiltGoal - tilt) < 0.001) tilt = tiltGoal;
+        const distanceGoal =
+          phase === 'ready_to_pupate' ? STEM_SEARCH_DISTANCE : OVERHEAD_DISTANCE;
+        overheadDistance += (distanceGoal - overheadDistance) * (1 - Math.exp(-2 * dt));
+        lookHold = Math.max(0, lookHold - dt);
+        // From above the view is a map, so it keeps its heading.
+        const followHeading =
+          lookHold > 0 ? 0 : 1 - Math.min(1, Math.max(tilt, tiltGoal) / 0.6);
         // Gently align cameraYaw behind the caterpillar ONLY when crawling mostly
         // forward relative to the camera. Pulling down (S) or hard left/right keeps
         // cameraYaw steady so the player never gets trapped in a steering spin loop!
@@ -206,7 +285,7 @@ export function createFollowCamera(): FollowCamera {
         if (speed > 0.35 && forwardAlignment > 0.35) {
           const alignStrength =
             YAW_ALIGN_RATE * ((forwardAlignment - 0.35) / 0.65);
-          const yawEase = 1 - Math.exp(-alignStrength * dt);
+          const yawEase = 1 - Math.exp(-alignStrength * followHeading * dt);
           aligned = yawDiff * yawEase;
           cameraYaw += aligned;
         }
@@ -214,7 +293,8 @@ export function createFollowCamera(): FollowCamera {
           caterpillar.position,
           followDistance(caterpillar, isHiding),
           cameraLimit(gladeRadius),
-          EDGE_SWING_RATE * dt + Math.abs(aligned),
+          (EDGE_SWING_RATE * dt + Math.abs(aligned)) *
+            (1 - Math.min(1, Math.min(tilt, tiltGoal) / CLEAR_OF_EDGE_TILT)),
         );
         computeFollowTargets(caterpillar, isHiding, gladeRadius);
       }

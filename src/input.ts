@@ -1,5 +1,6 @@
 // Keyboard (WASD / Arrows + Space/Shift to Hide) and floating left-half phone
-// thumbstick, combined with the mobile Hide button state.
+// thumbstick, combined with the mobile Hide button state. Dragging the right
+// side of the screen swings the camera, and C switches the view from above.
 
 import { type Camera, Vector3 } from 'three';
 
@@ -18,6 +19,8 @@ export interface InputController {
   /** Disables canvas/keyboard interception while an overlay (title, guide, journal) is open. */
   setOverlayActive(active: boolean): void;
   clearActiveInputs(): void;
+  /** Hands over how far the view was dragged since the last call. */
+  takeSwing(out: { turn: number; tilt: number }): void;
   /** Converts screen-relative stick input into a world-space X/Z wish direction. */
   toWorldWish(camera: Camera, out: { wishX: number; wishZ: number }): void;
   dispose(): void;
@@ -29,13 +32,27 @@ const STICK_RADIUS = 46;
 /** A small resting zone, so a still thumb does not make the caterpillar creep. */
 const DEAD_ZONE = 0.16;
 
-export function createInput(canvas: HTMLCanvasElement): InputController {
+/** A thumb resting beside the Hide button should not nudge the view, in pixels. */
+const SWING_SLACK = 8;
+const TURN_PER_PIXEL = 0.006;
+const TILT_PER_PIXEL = 1 / 220;
+
+export function createInput(
+  canvas: HTMLCanvasElement,
+  onToggleView: () => void = () => {},
+): InputController {
   const keys = new Set<string>();
   let activePointer: number | null = null;
   let originX = 0;
   let originY = 0;
   let stickX = 0;
   let stickY = 0;
+  let swingPointer: number | null = null;
+  let swingX = 0;
+  let swingY = 0;
+  let swinging = false;
+  let turn = 0;
+  let tilt = 0;
   let externalHide = false;
   let overlayActive = true;
 
@@ -58,7 +75,18 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
     stickY = 0;
   }
 
+  function stopSwing() {
+    swingPointer = null;
+    swinging = false;
+    turn = 0;
+    tilt = 0;
+  }
+
   function onKeyDown(event: KeyboardEvent) {
+    if (event.code === 'KeyC' && !overlayActive && !event.repeat) {
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) onToggleView();
+      return;
+    }
     if (overlayActive || !isControlKey(event.code)) return;
     keys.add(event.code);
     event.preventDefault();
@@ -69,10 +97,20 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (overlayActive || activePointer !== null || event.button !== 0) return;
+    if (overlayActive || event.button !== 0) return;
     const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
-    // Left half of the screen spawns the thumbstick; right half is for the Hide button.
-    if (event.clientX >= viewportWidth * 0.55) return;
+    // Left half of the screen spawns the thumbstick; the right half swings the view.
+    if (event.clientX >= viewportWidth * 0.55) {
+      if (swingPointer !== null) return;
+      swingPointer = event.pointerId;
+      swingX = event.clientX;
+      swingY = event.clientY;
+      swinging = false;
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (activePointer !== null) return;
 
     activePointer = event.pointerId;
     originX = event.clientX;
@@ -88,6 +126,20 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (event.pointerId === swingPointer) {
+      const acrossBy = event.clientX - swingX;
+      const downBy = event.clientY - swingY;
+      if (!swinging && Math.hypot(acrossBy, downBy) < SWING_SLACK) return;
+      // Start from here, so the view does not jump by the slack.
+      if (swinging) {
+        turn += acrossBy * TURN_PER_PIXEL;
+        tilt += downBy * TILT_PER_PIXEL;
+      }
+      swinging = true;
+      swingX = event.clientX;
+      swingY = event.clientY;
+      return;
+    }
     if (event.pointerId !== activePointer) return;
 
     let dx = event.clientX - originX;
@@ -111,6 +163,12 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
   }
 
   function onPointerEnd(event: PointerEvent) {
+    if (event.pointerId === swingPointer) {
+      // Keep what was already dragged. The next frame still has to read it.
+      swingPointer = null;
+      swinging = false;
+      return;
+    }
     if (event.pointerId !== activePointer) return;
     activePointer = null;
     hideStick();
@@ -120,6 +178,7 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
     keys.clear();
     activePointer = null;
     externalHide = false;
+    stopSwing();
     hideStick();
   }
 
@@ -197,6 +256,12 @@ export function createInput(canvas: HTMLCanvasElement): InputController {
       if (active) clearActiveInputs();
     },
     clearActiveInputs,
+    takeSwing(out) {
+      out.turn = turn;
+      out.tilt = tilt;
+      turn = 0;
+      tilt = 0;
+    },
     toWorldWish(camera, out) {
       const current = read();
       if (Math.hypot(current.x, current.y) < 0.01) {
