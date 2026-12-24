@@ -24,6 +24,10 @@ const LOOK_AHEAD = 0.45;
 const LOOK_HEIGHT = 0.53;
 const POS_CATCH_UP = 6.2;
 const YAW_ALIGN_RATE = 1.9;
+/** Fastest the view may swing round (rad/s) to stay inside the woodland edge. */
+const EDGE_SWING_RATE = 1.4;
+const ORBIT_RADIUS = 2.75;
+const ORBIT_RATE = 0.38;
 
 export interface FollowCamera {
   camera: PerspectiveCamera;
@@ -41,6 +45,10 @@ export interface FollowCamera {
   ): void;
 }
 
+function cameraLimit(gladeRadius: number) {
+  return Math.max(2, gladeRadius - 0.65);
+}
+
 export function createFollowCamera(): FollowCamera {
   const camera = new PerspectiveCamera(42, 1, 0.08, 90);
   const desired = new Vector3();
@@ -49,6 +57,48 @@ export function createFollowCamera(): FollowCamera {
 
   let cameraYaw = 0;
   let currentAspect = 1;
+  /** Bearing of the camera around the pupation stem, or null before the climb. */
+  let orbitAngle: number | null = null;
+
+  function followDistance(caterpillar: CaterpillarVisual, isHiding: boolean) {
+    const hideZoom = isHiding ? 0.88 : 1;
+    // Slight pull-back on tall portrait phones so nearby ferns & blooms stay visible.
+    const portraitBoost = currentAspect < 0.75 ? 1.12 : 1;
+    // Keep the growing tail clear of the bottom edge on wide screens.
+    const growth =
+      Math.max(0, Math.min(0.1, caterpillar.position.y - 0.16)) * 5.5;
+    return (
+      (BACK + growth + caterpillar.getSideReach() * REACH_BACK) *
+      hideZoom *
+      portraitBoost
+    );
+  }
+
+  // Near the edge there is no room behind a caterpillar that faces inwards.
+  // Swing round beside it and keep the low macro distance. Pulling the camera
+  // in towards the head instead would leave it looking straight down.
+  function swingInsideEdge(
+    head: Vector3,
+    back: number,
+    maxCamR: number,
+    maxStep: number,
+  ) {
+    const headR = Math.hypot(head.x, head.z);
+    if (headR + back <= maxCamR || headR < 1e-5) return;
+    const widest =
+      (maxCamR * maxCamR - headR * headR - back * back) / (2 * headR * back);
+    const minAngle = Math.acos(Math.max(-1, Math.min(1, widest)));
+    // Angle of the camera around the head, measured from the outward direction.
+    const outward = Math.atan2(head.z, head.x);
+    const bearing = Math.atan2(Math.cos(cameraYaw), -Math.sin(cameraYaw));
+    const angle = Math.atan2(
+      Math.sin(bearing - outward),
+      Math.cos(bearing - outward),
+    );
+    if (Math.abs(angle) >= minAngle) return;
+    const side = angle < 0 ? -1 : 1;
+    cameraYaw += side * Math.min(maxStep, minAngle - Math.abs(angle));
+  }
 
   function computeFollowTargets(
     caterpillar: CaterpillarVisual,
@@ -60,19 +110,14 @@ export function createFollowCamera(): FollowCamera {
     const head = caterpillar.position;
 
     const reach = caterpillar.getSideReach();
-    const hideZoom = isHiding ? 0.88 : 1;
-    // Slight pull-back on tall portrait phones so nearby ferns & blooms stay visible.
-    const portraitBoost = currentAspect < 0.75 ? 1.12 : 1;
-    // Keep the growing tail clear of the bottom edge on wide screens.
-    const growth = Math.max(0, Math.min(.10, head.y - 0.16)) * 5.5;
-    const back = (BACK + growth + reach * REACH_BACK) * hideZoom * portraitBoost;
+    const back = followDistance(caterpillar, isHiding);
     let height = (HEIGHT + reach * REACH_HEIGHT) * (isHiding ? 0.88 : 1);
 
     let camX = head.x - camForwardX * back;
     let camZ = head.z - camForwardZ * back;
 
     // Keep camera inside the clearing so it never clips into perimeter bushes or trees.
-    const maxCamR = Math.max(2, gladeRadius - 0.65);
+    const maxCamR = cameraLimit(gladeRadius);
     const radial = Math.hypot(camX, camZ);
     let clampedRatio = 0;
     if (radial > maxCamR && radial > 1e-5) {
@@ -114,6 +159,7 @@ export function createFollowCamera(): FollowCamera {
       camera.updateProjectionMatrix();
     },
     snap(caterpillar, gladeRadius) {
+      orbitAngle = null;
       cameraYaw = caterpillar.getYaw();
       computeFollowTargets(caterpillar, false, gladeRadius);
       camera.position.copy(desired);
@@ -126,11 +172,16 @@ export function createFollowCamera(): FollowCamera {
         desired.set(Math.sin(angle) * 4.2, 1.45, Math.cos(angle) * 4.2);
         look.set(0, 0.35, -0.8);
       } else if (phase === 'pupating' || phase === 'complete') {
-        const angle = time * 0.38;
+        // Begin from wherever the camera already is, so it never cuts across the stem.
+        orbitAngle ??= Math.atan2(
+          camera.position.x - pupationStem.x,
+          camera.position.z - pupationStem.z,
+        );
+        orbitAngle += ORBIT_RATE * dt;
         desired.set(
-          pupationStem.x + Math.sin(angle) * 2.75,
+          pupationStem.x + Math.sin(orbitAngle) * ORBIT_RADIUS,
           1.45,
-          pupationStem.z + Math.cos(angle) * 2.75,
+          pupationStem.z + Math.cos(orbitAngle) * ORBIT_RADIUS,
         );
         look.set(pupationStem.x, 1.05, pupationStem.z);
       } else {
@@ -143,12 +194,20 @@ export function createFollowCamera(): FollowCamera {
           Math.cos(catYaw - cameraYaw),
         );
         const forwardAlignment = Math.cos(yawDiff);
+        let aligned = 0;
         if (speed > 0.35 && forwardAlignment > 0.35) {
           const alignStrength =
             YAW_ALIGN_RATE * ((forwardAlignment - 0.35) / 0.65);
           const yawEase = 1 - Math.exp(-alignStrength * dt);
-          cameraYaw += yawDiff * yawEase;
+          aligned = yawDiff * yawEase;
+          cameraYaw += aligned;
         }
+        swingInsideEdge(
+          caterpillar.position,
+          followDistance(caterpillar, isHiding),
+          cameraLimit(gladeRadius),
+          EDGE_SWING_RATE * dt + Math.abs(aligned),
+        );
         computeFollowTargets(caterpillar, isHiding, gladeRadius);
       }
 

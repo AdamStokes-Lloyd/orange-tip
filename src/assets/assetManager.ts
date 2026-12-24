@@ -20,7 +20,7 @@ interface AssetManifest {
 
 export interface AssetManager {
   /** Preload any configured .glb models listed in manifest.json. */
-  loadManifest(): Promise<void>;
+  loadManifest(onProgress?: (fraction: number) => void): Promise<void>;
   /**
    * Returns a cloned Group (authored scale for Stride, normalised otherwise) if a custom .glb is loaded for `key`,
    * or null so the caller uses its procedural low-poly fallback.
@@ -29,29 +29,74 @@ export interface AssetManager {
   hasCustomModel(key: string): boolean;
 }
 
+/**
+ * Give up on a model after this long with no new data. A slow download that
+ * keeps moving is never cut off; one that stops falls back to the built-in model.
+ */
+const STALL_MS = 15000;
+
+/** Rejects once `start` has gone STALL_MS without calling its `alive` callback. */
+function withStallLimit<T>(
+  start: (alive: () => void) => Promise<T>,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => reject(new Error('The download stopped responding')),
+        STALL_MS,
+      );
+    };
+    alive();
+    start(alive)
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 export function createAssetManager(
   manifestUrl = './models/manifest.json',
 ): AssetManager {
   const loader = new GLTFLoader();
   const prototypes = new Map<string, Group>();
 
-  async function loadManifest(): Promise<void> {
+  async function loadManifest(
+    onProgress?: (fraction: number) => void,
+  ): Promise<void> {
     let manifest: AssetManifest;
     try {
-      const response = await fetch(manifestUrl);
-      if (!response.ok) return;
-      manifest = (await response.json()) as AssetManifest;
+      const loaded = await withStallLimit(async () => {
+        const response = await fetch(manifestUrl);
+        return response.ok ? ((await response.json()) as AssetManifest) : null;
+      });
+      if (!loaded) return;
+      manifest = loaded;
     } catch {
       // Running offline or manifest unavailable — procedural fallbacks handle everything.
       return;
     }
 
-    const entries = Object.entries(manifest.assets ?? {});
+    const entries = Object.entries(manifest.assets ?? {}).filter(
+      ([, entry]) => entry.glb,
+    );
+    const done = entries.map(() => 0);
+    function report(index: number, fraction: number) {
+      done[index] = Math.max(done[index], fraction);
+      onProgress?.(done.reduce((sum, value) => sum + value, 0) / done.length);
+    }
     await Promise.all(
-      entries.map(async ([key, entry]) => {
-        if (!entry.glb) return;
+      entries.map(async ([key, entry], index) => {
         try {
-          const gltf = await loader.loadAsync(entry.glb);
+          const gltf = await withStallLimit((alive) =>
+            loader.loadAsync(entry.glb!, (event) => {
+              alive();
+              // Compressed responses can report more bytes than their stated total.
+              if (event.lengthComputable) {
+                report(index, Math.min(0.95, event.loaded / event.total));
+              }
+            }),
+          );
           gltf.scene.animations = gltf.animations;
           const normalised = normaliseModel(gltf.scene, entry);
           prototypes.set(key, normalised);
@@ -61,6 +106,7 @@ export function createAssetManager(
             error,
           );
         }
+        report(index, 1);
       }),
     );
   }

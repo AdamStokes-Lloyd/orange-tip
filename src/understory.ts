@@ -70,6 +70,8 @@ export function addUnderstory(
     specular: 0x0e0d09,
     shininess: 18,
   });
+  // Leaves and moss are cut out of the atlas. Without it they are plain white cards.
+  cutouts.visible = atlas !== null;
   const shadow = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
   const back = Array.from({ length: 6 }, () => new Vector3(0, 100, 0));
   const meshes: InstancedMesh[] = [];
@@ -546,6 +548,11 @@ export function addUnderstory(
     lastZ = Infinity,
     lastRadius = -1;
   return {
+    setAtlas(texture: Texture) {
+      cutouts.map = texture;
+      cutouts.visible = true;
+      cutouts.needsUpdate = true;
+    },
     focus(
       x: number,
       z: number,

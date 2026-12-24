@@ -21,6 +21,23 @@ A later feel pass can add macro-realism without changing that simple control:
 - **Guided stem climbing.** Pushing into a tall host plant stalk, such as Cuckooflower, latches the caterpillar onto that stem's path. Push up to climb toward the tall flower heads and seedpods; push down to climb back to the soil. The camera tilts gently to frame the stalk. Free-form 3D climbing on arbitrary surfaces would tangle mobile cameras and thumbstick controls, so later climbing stays on a guided path.
 - **Tactile ground obstacles and undulations.** Mossy twigs, pebbles, roots, and gentle soil contours let the player weave around small obstacles. The caterpillar's body segments drape naturally over bumps. The same one-handed thumbstick controls stay in place.
 
+## Later camera: an overhead view the player can choose
+
+Adam's idea, not built yet. Let the player swing the camera from the low macro view up to a view from above, and back. The macro view stays the default.
+
+What it is for:
+
+- Seeing the caterpillar among the flowers from above.
+- Confirming that the caterpillar is hidden.
+- Finding the pupation stem once fully grown, beside or instead of a direction marker.
+
+Things to settle when it is built:
+
+- **Reach.** The stem is often about 14 units away. A phone held upright shows only about 6 units either side from 14 units up, so the view must rise a long way, lean towards the stem, or keep a marker at the screen edge.
+- **Cover.** Fronds and oak leaves hide the caterpillar from above. Fade them or outline the larva, so “hidden” reads as safe rather than lost.
+- **Controls.** Keep it to one thumb and one tap. Hold the compass heading while the view tilts, so “up” on the stick never changes meaning part way.
+- **Cost.** More of the clearing is on screen at once. Check the haze, the ground-detail distance and the frame rate on a real phone.
+
 ## Later levels: other UK species and places
 
 Version 1 is the Orange-tip at a woodland edge. The data is already split so a new level can be another species in another habitat, without rewriting the rules.
@@ -87,6 +104,10 @@ These three fixes are easy to undo by accident. The tests cover them.
 **The first bite meets a low pod.** Cuckooflower and garlic mustard keep their tall recognising flowers, and add three bowed fruiting stems whose pods sit near hatchling mouth height. While munching, the front segments lift toward the active pod, the jaws close, and that stem recoils. Host feeding radius is `HOST_FEED_RADIUS` (0.95), down from 1.2, so the bite starts inside a short lean rather than a body-length stretch. Hide still pauses the bite and eases out of the pose; walking away cancels both at once.
 
 **The status line clears the Hide button on short phones.** `.status-pill` lifts above the Hide button on narrow portrait screens, on short viewports, and on coarse-pointer landscape, so a Pixel 8 Pro on its side no longer parks the two on the same bottom edge.
+
+**The camera swings beside the caterpillar at the woodland edge.** The camera has to stay inside the clearing. It used to do that by sliding in towards the caterpillar, which ended almost directly overhead and could not be undone while the player held that direction. It now keeps its distance and swings round to the side. See `swingInsideEdge` in `src/followCamera.ts`. An overhead view should be something the player asks for.
+
+**Loading never leaves an empty page.** `index.html` holds a loading screen that stays until the first frame is drawn. A model download that stops for 15 seconds falls back to the built-in model, while a slow one that keeps moving is left alone. The ground stays plain green until its texture arrives.
 
 ## Watchlist
 

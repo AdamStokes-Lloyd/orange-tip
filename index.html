@@ -16,6 +16,14 @@
   </head>
   <body>
     <canvas id="game"></canvas>
+    <!-- Shown until the first frame is drawn. src/boot.ts updates and removes it. -->
+    <main id="boot">
+      <p class="boot-title">Orange-tip</p>
+      <p id="boot-message" role="status">Waking the woodland…</p>
+      <progress id="boot-progress" max="1" value="0" aria-label="Loading"></progress>
+      <button id="boot-retry" class="primary-btn" type="button" hidden>Try again</button>
+      <noscript>Orange-tip needs JavaScript to run.</noscript>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

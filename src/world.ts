@@ -40,7 +40,29 @@ import { mulberry32, type WorldLayout } from './game/worldLayout';
 /** How big one copy of the leaf mould tile is, in world units. */
 const TILE_SIZE = 8.2;
 
+const BARE_GROUND = 0x5d6b3c;
+
 const HAZE = new Color(0xabc192);
+
+/** Resolves to null when a texture cannot be loaded, so play carries on without it. */
+export interface WorldTextures {
+  ground: Promise<Texture | null>;
+  floorDetail: Promise<Texture | null>;
+}
+
+/** Starts the floor downloads. Call before waiting on the models so they share the wait. */
+export function loadWorldTextures(): WorldTextures {
+  const loader = new TextureLoader();
+  const load = (url: string) =>
+    loader.loadAsync(url).catch((error: unknown) => {
+      console.warn(`[World] Could not load "${url}".`, error);
+      return null;
+    });
+  return {
+    ground: load('./models/woodland-floor.jpg'),
+    floorDetail: load('./models/floor-detail.png'),
+  };
+}
 
 export interface World {
   scene: Scene;
@@ -58,7 +80,10 @@ export interface World {
   dispose(): void;
 }
 
-export function createWorld(initialLayout: WorldLayout): World {
+export function createWorld(
+  initialLayout: WorldLayout,
+  textures: WorldTextures,
+): World {
   const scene = new Scene();
   scene.background = HAZE;
   scene.fog = new Fog(HAZE, 6.8, 26);
@@ -84,11 +109,6 @@ export function createWorld(initialLayout: WorldLayout): World {
   sun.shadow.radius = 2;
   scene.add(sun, sun.target);
 
-  const groundTexture = new TextureLoader().load('./models/woodland-floor.jpg');
-  groundTexture.colorSpace = SRGBColorSpace;
-  groundTexture.wrapS = groundTexture.wrapT = RepeatWrapping;
-  groundTexture.repeat.set(54 / TILE_SIZE, 54 / TILE_SIZE);
-  groundTexture.anisotropy = 4;
   // Large patches of canopy shade break up the repeat of the fine moss tile.
   const groundGeo = new PlaneGeometry(54, 54, 96, 96);
   const groundPositions = groundGeo.getAttribute('position');
@@ -100,10 +120,11 @@ export function createWorld(initialLayout: WorldLayout): World {
     tones.set([0.27 + 1.01 * f, 0.41 + 0.82 * f, 0.56 + 0.52 * f], 3 * i);
   }
   groundGeo.setAttribute('color', new Float32BufferAttribute(tones, 3));
+  // Plain moss green until the texture arrives. An unfinished map draws black.
   const groundMat = new MeshPhongMaterial({
+    color: BARE_GROUND,
     specular: 0x171c15,
     shininess: 21,
-    map: groundTexture,
     vertexColors: true,
   });
   const ground = new Mesh(groundGeo, groundMat);
@@ -115,11 +136,32 @@ export function createWorld(initialLayout: WorldLayout): World {
   const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
 
   let radius = quality.high.detailRadius;
-  const atlas = new TextureLoader().load('./models/floor-detail.png');
-  atlas.colorSpace = SRGBColorSpace;
-  atlas.anisotropy = 2;
+  let disposed = false;
+  let groundTexture: Texture | null = null;
+  let atlas: Texture | null = null;
   let grassVisual = addUnderstory(scene, initialLayout, atlas);
   let bushesVisual = buildPerimeterBushes(scene, initialLayout);
+
+  void textures.ground.then((texture) => {
+    if (!texture) return;
+    if (disposed) return texture.dispose();
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.repeat.set(54 / TILE_SIZE, 54 / TILE_SIZE);
+    texture.anisotropy = 4;
+    groundTexture = texture;
+    groundMat.map = texture;
+    groundMat.color.set(0xffffff);
+    groundMat.needsUpdate = true;
+  });
+  void textures.floorDetail.then((texture) => {
+    if (!texture) return;
+    if (disposed) return texture.dispose();
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 2;
+    atlas = texture;
+    grassVisual.setAtlas(texture);
+  });
 
   return {
     scene,
@@ -151,12 +193,13 @@ export function createWorld(initialLayout: WorldLayout): World {
       pollenVisual.update(dt, time);
     },
     dispose() {
+      disposed = true;
       scene.remove(ground, sun, sun.target);
       sun.shadow.dispose();
       groundGeo.dispose();
       groundMat.dispose();
-      groundTexture.dispose();
-      atlas.dispose();
+      groundTexture?.dispose();
+      atlas?.dispose();
       grassVisual.dispose();
       bushesVisual.dispose();
       treesVisual.dispose();

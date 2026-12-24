@@ -10,6 +10,7 @@ import {
 import { createAssetManager } from './assets/assetManager';
 import { createNatureAudio } from './audio';
 import { createBirdVisual } from './bird';
+import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { createFloraVisuals, type FloraVisuals } from './flora';
@@ -18,7 +19,7 @@ import { createGameSimulation, type GameEvent } from './game/simulation';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
-import { createWorld } from './world';
+import { createWorld, loadWorldTextures } from './world';
 
 function readLayoutSeed(): number {
   const raw = new URLSearchParams(window.location.search).get('seed');
@@ -27,19 +28,30 @@ function readLayoutSeed(): number {
   return Number.isFinite(parsed) ? parsed >>> 0 : Date.now();
 }
 
+const bootScreen = createBootScreen();
+
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#game');
   if (!canvas) throw new Error('Missing the #game canvas');
 
+  // Ask for WebGL first. A phone that cannot run the game should say so
+  // before it downloads anything.
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+
+  const textures = loadWorldTextures();
   const assets = createAssetManager('./models/manifest.json');
-  await assets.loadManifest();
+  await assets.loadManifest(bootScreen.setProgress);
 
   const sim = createGameSimulation(
     ORANGE_TIP_SPECIES,
     WOODLAND_EDGE_HABITAT,
     readLayoutSeed(),
   );
-  const world = createWorld(sim.layout);
+  const world = createWorld(sim.layout, textures);
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
   const caterpillar = createCaterpillarVisual(world.scene, assets);
   const bird = createBirdVisual(world.scene, assets);
@@ -47,11 +59,6 @@ async function boot() {
   const input = createInput(canvas);
   const audio = createNatureAudio();
 
-  const renderer = new WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
   let level = readQuality();
   function applyQuality() {
     const settings = quality[level];
@@ -89,6 +96,9 @@ async function boot() {
     onStart() {
       audio.unlock();
       sim.start();
+      // The title view circles the clearing. Cut to the player so the camera
+      // never sweeps over the caterpillar and turns the controls with it.
+      follow.snap(caterpillar, sim.layout.gladeRadius);
       syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
@@ -281,9 +291,13 @@ async function boot() {
 
     world.update(guideOpen ? 0 : dt, elapsed, sim.caterpillar, caterpillar.groundTrail, follow.camera);
     renderer.render(world.scene, follow.camera);
+    bootScreen.finish();
   }
 
   requestAnimationFrame(frame);
 }
 
-void boot();
+boot().catch((error: unknown) => {
+  console.error('[Boot] Orange-tip could not start.', error);
+  bootScreen.fail();
+});

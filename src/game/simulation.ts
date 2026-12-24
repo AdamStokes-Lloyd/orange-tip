@@ -608,6 +608,8 @@ export function createGameSimulation(
       pupationGoalAngle = Math.atan2(PUPATION_GIRDLE_Z, PUPATION_GIRDLE_X);
       pupationGoalDist = gripDist;
       caterpillar.speed = 0;
+      // A hit just before the stem must not leave the larva blinking up it.
+      caterpillar.graceTimer = 0;
       caterpillar.isMunching = false;
       caterpillar.isHiding = false;
       caterpillar.isHidden = false;
@@ -890,6 +892,8 @@ export function createGameSimulation(
           });
           if (caterpillar.vitality <= 0) {
             phase = 'caught';
+            // Nothing counts this down once play stops, and the larva blinks while it runs.
+            caterpillar.graceTimer = 0;
             bird.state = 'recover';
             birdStateTimer = 0;
             bird.telegraphProgress = 0;

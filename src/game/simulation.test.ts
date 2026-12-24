@@ -465,6 +465,50 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
   });
 });
 
+describe('recovery blink after a hit', () => {
+  const still = () => ({ wishX: 0, wishZ: 0, hideHeld: false });
+
+  it('ends with the run, so the larva does not flicker behind the end card', () => {
+    const sim = createGameSimulation(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 3);
+    sim.start();
+    for (let i = 0; i < 6000 && sim.phase !== 'caught'; i++) sim.step(0.05, still());
+    expect(sim.phase).toBe('caught');
+    expect(sim.stats.hitsTaken).toBe(ORANGE_TIP_SPECIES.maxVitality);
+    expect(sim.caterpillar.graceTimer).toBe(0);
+  });
+
+  it('ends when pupation starts, even straight after a hit', () => {
+    // One bite to full size beside a watchful Robin: wait for a hit, then go.
+    const [host] = ORANGE_TIP_SPECIES.hostPlants;
+    const species = {
+      ...ORANGE_TIP_SPECIES,
+      maxVitality: 50,
+      hostPlants: [{ ...host, nutrition: 100 }],
+      predator: { ...ORANGE_TIP_SPECIES.predator, spotRadius: 40, cooldown: 0 },
+    };
+    const sim = createGameSimulation(species, WOODLAND_EDGE_HABITAT, 101);
+    sim.start();
+    crawlTowards(sim, sim.plants[0].x, sim.plants[0].z, 0.72);
+    stepMany(sim, 40, 0.05, still);
+    expect(sim.phase).toBe('ready_to_pupate');
+    const stem = sim.pupationStem;
+    crawlTowards(sim, stem.x, stem.z, stem.radius + 0.4);
+    for (let i = 0; i < 400; i++) {
+      if (sim.step(0.05, still()).some((e) => e.type === 'player_hit')) break;
+    }
+    expect(sim.caterpillar.graceTimer).toBeGreaterThan(2);
+    for (let i = 0; i < 40 && sim.phase === 'ready_to_pupate'; i++) {
+      sim.step(0.05, {
+        wishX: stem.x - sim.caterpillar.x,
+        wishZ: stem.z - sim.caterpillar.z,
+        hideHeld: false,
+      });
+    }
+    expect(sim.phase).toBe('pupating');
+    expect(sim.caterpillar.graceTimer).toBe(0);
+  });
+});
+
 describe('feeding pause and pupation approach', () => {
   const calmPredator = {
     ...ORANGE_TIP_SPECIES.predator,
