@@ -2,13 +2,27 @@
 // few numbers drive every plant, the ground and the distant trees, so a season
 // passes over the whole clearing at once. In play they are all zero.
 
-import type { Material } from 'three';
+import type { IUniform, Material } from 'three';
 
 export const seasonUniforms = {
   uAutumn: { value: 0 },
   uSnow: { value: 0 },
   uCold: { value: 0 },
 };
+
+/** A place with weather of its own can have its surfaces drawn another way. */
+export interface Surface {
+  /** Goes in front of the shader, and takes the place of the usual lines. */
+  head: string;
+  body: string;
+  uniforms: Record<string, IUniform>;
+}
+let place: Surface | null = null;
+
+/** Call before anything is built. Null for the usual seasons. */
+export function setSurface(surface: Surface | null) {
+  place = surface;
+}
 
 /**
  * Call straight after setting the material's own onBeforeCompile and cache key.
@@ -18,15 +32,17 @@ export const seasonUniforms = {
 export function followSeasons(material: Material, far = false, own: Partial<typeof seasonUniforms> = {}) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey.call(material);
+  const near = far ? null : place;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
-    Object.assign(shader.uniforms, seasonUniforms, own);
+    Object.assign(shader.uniforms, seasonUniforms, near?.uniforms, own);
     const at = far ? '#include <color_fragment>' : '#include <normal_fragment_maps>';
     shader.fragmentShader =
       'uniform float uAutumn;\nuniform float uSnow;\nuniform float uCold;\n' +
-      shader.fragmentShader.replace(at, `${at}\n${far ? BACKDROP : SURFACE}`);
+      (near?.head ?? '') +
+      shader.fragmentShader.replace(at, `${at}\n${far ? BACKDROP : (near?.body ?? SURFACE)}`);
   };
-  material.customProgramCacheKey = () => `${key}|season-${far ? 'far' : 'near'}`;
+  material.customProgramCacheKey = () => `${key}|season-${far ? 'far' : near ? 'own' : 'near'}`;
 }
 
 const BACKDROP = `

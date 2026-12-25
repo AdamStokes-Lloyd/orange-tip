@@ -5,6 +5,7 @@
 
 import type { ScentRules } from '../game/scent';
 import type { SeasonName } from '../game/seasons';
+import type { ShowerRules } from '../game/showers';
 
 export type PlantKind =
   | 'cuckooflower'
@@ -14,7 +15,9 @@ export type PlantKind =
   | 'bramble'
   | 'bog_asphodel'
   | 'red_fescue'
-  | 'knapweed';
+  | 'knapweed'
+  | 'milk_parsley'
+  | 'ragged_robin';
 /** Living fronds, and two kinds of fallen arch with a way through the middle. */
 export type ShelterKind = 'fern' | 'oak_leaf' | 'birch_bark';
 
@@ -96,6 +99,44 @@ export interface AdultStage {
   scent?: ScentRules;
   /** Set for a female who drops her eggs into the grass as she flies. */
   scatter?: ScatterRules;
+  /** Set for a female who lays only on plants that stand clear of the rest. */
+  choosy?: ChoosyRules;
+  /** Set for one who keeps her wings beating as she drinks. */
+  sips?: SipRules;
+  /** Eggs unlike the tall pale ones of the Orange-tip: their colour, and height against width. */
+  egg?: { colour: number; tall: number };
+}
+
+/** She looks for the tallest of the right plants, out in the open. */
+export interface ChoosyRules {
+  /** How tall the good ones are drawn, beside the ordinary size of 1. */
+  tall: readonly [number, number];
+  /** How tall the ones hidden in the sedge are. */
+  low: readonly [number, number];
+  /** Tall ones, always more than she needs. */
+  tallCount: number;
+  /** Shown one after another on landing on one that is too low. */
+  lowNotes: readonly string[];
+}
+
+/** Drinking on the wing. Each beat with the other wing brings up more nectar. */
+export interface SipRules {
+  /** Energy per second with her wings still. */
+  still: number;
+  /** Energy for each beat, if it is the turn of that wing. */
+  perBeat: number;
+}
+
+/** A caterpillar that lies still while it is small, and has a horn to raise once it is big. */
+export interface HornRules {
+  /** The first instar with bright colours, too big to go unnoticed and ready to fight back. */
+  fromInstar: number;
+  /** Seconds the horn stays out once it is raised. */
+  out: number;
+  /** Seconds before it can be raised again. */
+  rest: number;
+  /** Seconds a hunter that has met it stays away. */
+  scares: number;
 }
 
 /** Eggs let fall among the right grass, instead of being placed on a plant. */
@@ -133,12 +174,14 @@ export interface SpeciesConfig {
   scientificName: string;
   caterpillarModelKey: string;
   chrysalisModelKey: string;
-  /** How the caterpillar is coloured, where it borrows another one's model. */
-  coat?: 'emperor';
+  /** How the caterpillar's colours change as it grows, where one picture is not enough. */
+  coat?: 'emperor' | 'swallowtail';
   /** What it makes on the stem, or loose on the ground beside it. */
   pupa: 'chrysalis' | 'cocoon' | 'loose';
   /** Set if it feeds by night, up in the grass. */
   night?: NightRules;
+  /** Set if it defends itself instead of hiding under something. */
+  horn?: HornRules;
   /** How long it is a chrysalis: until next spring, or only for a few weeks of summer. */
   wait?: 'year' | 'weeks';
   /** World units per second at full stick push. */
@@ -176,11 +219,27 @@ export interface HabitatConfig {
   /** Models of the place itself: its shelters, its edge and its undergrowth. */
   modelKeys: readonly string[];
   /** What lies beyond the edge. */
-  scenery: 'woodland' | 'moor' | 'downland';
+  scenery: 'woodland' | 'moor' | 'downland' | 'fen';
+  /** The stem it pupates on, if it is not a woody cane. */
+  stemModelKey?: string;
   /** What lies about to crawl under, besides ferns. */
   fallenShelter: ShelterKind;
   /** Open country round about, for a flight that goes farther than the caterpillar did. */
-  range?: { radius: number; plants: number; shelters: number };
+  range?: {
+    radius: number;
+    plants: number;
+    shelters: number;
+    /** Flowers to drink from, where the food plant gives her nothing. */
+    flowers?: number;
+    /** Wide water, bigger than any pool the caterpillar met. */
+    pools?: number;
+  };
+  /** Pools of water that have to be crawled round. */
+  pools?: number;
+  /** Rain that comes and goes. */
+  showers?: ShowerRules;
+  /** The water comes up over the chrysalis in winter. */
+  floods?: boolean;
 }
 
 export const CUCKOOFLOWER: PlantSpecies = {
@@ -582,6 +641,144 @@ export const DOWNLAND_HABITAT: HabitatConfig = {
   scenery: 'downland',
   fallenShelter: 'oak_leaf',
   range: { radius: 54, plants: 7, shelters: 0 },
+};
+
+export const MILK_PARSLEY: PlantSpecies = {
+  id: 'milk_parsley',
+  commonName: 'Milk-parsley',
+  scientificName: 'Peucedanum palustre',
+  modelKey: 'plant.milk_parsley',
+  isHost: true,
+  nutrition: 3.5,
+  bites: 3,
+  stalkRadius: 0.2,
+  toxinGain: 0,
+  fieldNote: 'Milk-parsley — tall and ferny, with flat heads of tiny white flowers.',
+};
+
+export const RAGGED_ROBIN: PlantSpecies = {
+  id: 'ragged_robin',
+  commonName: 'Ragged-Robin',
+  scientificName: 'Silene flos-cuculi',
+  modelKey: 'plant.ragged_robin',
+  isHost: false,
+  nutrition: 0,
+  bites: 0,
+  stalkRadius: 0.15,
+  toxinGain: 0,
+  fieldNote: 'Ragged-Robin — not a food plant for a caterpillar! Look for ferny Milk-parsley.',
+};
+
+/**
+ * No page we found names what hunts Swallowtail caterpillars in Britain, apart
+ * from one parasitic wasp. A stretch-spider in the fen is our inference. The
+ * horn is known to put off small spiders and insects.
+ */
+export const STRETCH_SPIDER: PredatorSpecies = {
+  id: 'stretch_spider',
+  commonName: 'Stretch-spider',
+  scientificName: 'Tetragnatha extensa',
+  modelKey: 'predator.stretch_spider',
+  shortName: 'spider',
+  cruiseSpeed: 2.3,
+  cruiseHeight: 1.15,
+  inspectTime: 0,
+  spotRadius: 2.7,
+  warningDuration: 2.1,
+  hoverDistance: 1.25,
+  strikeDuration: 0.36,
+  strikeRadius: 0.85,
+  cooldown: 5,
+  fieldNote:
+    'It stretches its long legs out along a stem, until it looks like part of the plant. It lives in damp places and catches insects.',
+  caughtNote:
+    'A spider feels you coming. While you are small, stop and hold Hide until it settles. Once you have your horn, raise it just as the spider pounces.',
+};
+
+/** Sources are in docs/species-list.json and docs/design-notes.md. */
+export const SWALLOWTAIL_SPECIES: SpeciesConfig = {
+  id: 'swallowtail',
+  commonName: 'Swallowtail',
+  scientificName: 'Papilio machaon',
+  caterpillarModelKey: 'caterpillar.swallowtail',
+  chrysalisModelKey: 'chrysalis.swallowtail',
+  coat: 'swallowtail',
+  pupa: 'chrysalis',
+  maxSpeed: 1.95,
+  turnSpeed: 4.8,
+  baseBodyRadius: 0.24,
+  // The third moult, which changes everything here, comes at about the half-way point.
+  instarThresholds: [0, 14, 30, 48, 76],
+  instarScales: [0.68, 0.82, 0.98, 1.14, 1.3],
+  maxVitality: 3,
+  hostPlants: [MILK_PARSLEY],
+  distractorPlants: [RAGGED_ROBIN],
+  predator: STRETCH_SPIDER,
+  horn: { fromInstar: 4, out: 0.9, rest: 3.4, scares: 24 },
+  instarNotes: [
+    'You have just hatched, black and white like a bird dropping. Find some ferny Milk-parsley to eat.',
+    'Growing! A spider can feel you walk. If one stirs, hold Hide and keep still.',
+    'You still pass for a bird dropping. Move while it rains, when the spiders cannot feel you.',
+    'New colours! You are too bright to hide now, but you have a horn. Tap Horn as a spider pounces.',
+    'Your last skin! Finish feeding, then find the old reed stem.',
+  ],
+  seasonNotes: {
+    summer: 'A silk girdle holds the chrysalis low on an old reed.',
+    autumn: 'The fen turns to straw, and the chrysalis waits.',
+    winter: 'The fen floods. The chrysalis can live through a spell under water.',
+    spring: 'Late May, and the fen is green again.',
+  },
+  emergenceNote: 'She climbs out, and spreads her great yellow wings to dry.',
+  adult: {
+    femaleModelKey: 'butterfly.swallowtail_female',
+    maleModelKey: 'butterfly.swallowtail_male',
+    cruiseSpeed: 4,
+    glideSpeed: 7,
+    turnSpeed: 2.1,
+    cruiseHeight: 2.95,
+    flapCost: 4.6,
+    nectarPerFlower: 45,
+    eggsToLay: 5,
+    eggCost: 8,
+    maleCount: 2,
+    maleNote: 'A male! He looks much the same as you. Females are a little larger.',
+    takenNotes: [],
+    wrongPlantNote: 'Good to drink from, but no place for an egg. Look for tall Milk-parsley.',
+    layingFact:
+      'Female Swallowtails lay their eggs one at a time, on tall Milk-parsley that stands out in the open. Each egg is yellow to begin with, darkens as the caterpillar grows inside, and hatches in just over a week. In Britain they breed only in the Norfolk Broads.',
+    exhaustedNote:
+      'Flying takes a lot of energy. Next time, let go of the stick above a pink flower to drink, and keep her wings beating while she does.',
+    choosy: {
+      tall: [1.12, 1.28],
+      low: [0.58, 0.7],
+      tallCount: 11,
+      lowNotes: [
+        'Too low, down among the sedge. She wants one that stands out in the open.',
+        'Another low one. Look for white flower heads above everything else.',
+        'Not this one. The tallest plants are the best.',
+      ],
+    },
+    sips: { still: 9, perBeat: 6 },
+    egg: { colour: 0xf2d544, tall: 0.94 },
+  },
+};
+
+export const FEN_HABITAT: HabitatConfig = {
+  id: 'fen',
+  name: 'Norfolk Broads',
+  gladeRadius: 16,
+  hostPlantCount: 15,
+  distractorCount: 8,
+  shelterCount: 0,
+  pupationStemDistance: 10.6,
+  modelKeys: ['habitat.reed_stem'],
+  stemModelKey: 'habitat.reed_stem',
+  scenery: 'fen',
+  fallenShelter: 'oak_leaf',
+  range: { radius: 50, plants: 14, shelters: 0, flowers: 15, pools: 7 },
+  pools: 4,
+  showers: { first: [16, 24], dry: [26, 38], length: [10, 14] },
+  floods: true,
 };
 
 export function findPlantSpecies(

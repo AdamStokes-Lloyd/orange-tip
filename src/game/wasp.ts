@@ -41,16 +41,33 @@ export interface Prey {
   isBlending: boolean;
   hiddenDuration: number;
   graceTimer: number;
+  /** Only a hunter that feels its way takes any notice of this. */
+  isMunching?: boolean;
 }
 
-export type HuntOutcome = 'noticed' | 'struck' | 'hit' | 'dodged';
+/** The last two come only from a spider: it stirs on its stem, and it meets the horn. */
+export type HuntOutcome = 'noticed' | 'struck' | 'hit' | 'dodged' | 'stirs' | 'repelled';
+
+/** What else a spider goes by. */
+export interface HuntConditions {
+  /** How hard it is raining, from 0 to 1. */
+  rain: number;
+  /** Too big and bright to be lost by lying still. */
+  grown: boolean;
+  hornOut: boolean;
+}
 
 export interface Wasp {
   readonly state: Readonly<PredatorSimState>;
   reset(layout: WorldLayout): void;
   /** Flies without hunting, behind the title card and after a run. */
   fly(dt: number): void;
-  hunt(dt: number, prey: Readonly<Prey>, report: (outcome: HuntOutcome) => void): void;
+  hunt(
+    dt: number,
+    prey: Readonly<Prey>,
+    report: (outcome: HuntOutcome) => void,
+    about?: Readonly<HuntConditions>,
+  ): void;
   /** Loses interest at once. */
   giveUp(): void;
 }

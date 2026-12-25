@@ -34,9 +34,10 @@ export function flightStatus(flight: FlightSimulation, words: FlightWords): Flig
 
 export const isTired = (flight: FlightSimulation) => Math.round(flight.butterfly.energy) < TIRED;
 
-function butterflyGoal({ butterfly }: FlightSimulation) {
+function butterflyGoal({ butterfly, adult }: FlightSimulation) {
   if (butterfly.mode === 'laying') return 'Laying an egg…';
-  return butterfly.drinking ? 'Drinking nectar…' : 'Find plants with no egg';
+  if (butterfly.drinking) return 'Drinking nectar…';
+  return adult.choosy ? 'Find the tallest Milk-parsley' : 'Find plants with no egg';
 }
 
 function windPill({ gust, butterfly, stats }: FlightSimulation): FlightStatus['pill'] {
@@ -60,16 +61,23 @@ function butterflyPill(
   words: FlightWords,
   energy: number,
 ): FlightStatus['pill'] {
-  const { phase, butterfly, stats } = flight;
+  const { phase, butterfly, stats, adult, weather } = flight;
   if (phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
   if (butterfly.weary !== null && butterfly.mode === 'flying') {
     return { text: `Worn out! Land on a flower: ${Math.ceil(butterfly.weary)}`, tone: 'danger' };
   }
   if (butterfly.mode === 'laying') return { text: 'Laying a single egg…', tone: 'golden' };
   if (butterfly.mode !== 'flying') {
+    if (butterfly.drinking && adult.sips) {
+      return { text: 'Beat your wings: Left, Right, Left…', tone: 'golden' };
+    }
+    if (weather && weather.rain > 0.4) return { text: 'Sheltering until the rain stops', tone: 'safe' };
     return { text: butterfly.drinking ? 'Drinking nectar' : 'Push the stick to fly on', tone: 'safe' };
   }
-  if (energy < TIRED) return { text: 'Tired: let go above a host plant to drink', tone: 'danger' };
+  if (energy < TIRED) {
+    const where = adult.choosy ? words.flowers : 'a host plant';
+    return { text: `Tired: let go above ${where} to drink`, tone: 'danger' };
+  }
   const wind = windPill(flight);
   if (wind) return wind;
   if (flight.inReach && stats.flowersVisited < 4) {

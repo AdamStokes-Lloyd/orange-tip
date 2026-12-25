@@ -157,6 +157,18 @@ export function buildMoorSkyline(scene: Scene, radius: number) {
   };
 }
 
+/**
+ * A birch turns gold and lets go of its leaves, half of them by the end of autumn
+ * and the rest as the cold comes. Only the leaves are greener than they are red.
+ */
+const LEAF_FALL = `#include <map_fragment>
+  {
+    float fallen = 0.5 * uAutumn + uCold;
+    float leaf = step(sampledDiffuseColor.r * 1.02, sampledDiffuseColor.g);
+    float turn = fract(sin(dot(floor(vMapUv * vec2(38.0, 21.0)), vec2(12.99, 78.23))) * 43758.55);
+    if (leaf * step(turn, fallen - 0.001) > 0.5) discard;
+  }`;
+
 /** The carpet repeats every so many units. It is far wider than anyone can see at once. */
 const TILE = 112;
 const CLUMPS = 11000;
@@ -216,8 +228,9 @@ export function addHeath(scene: Scene, layout: WorldLayout, assets?: AssetManage
         '#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\n  normal = normalize(vNormal);',
       );
+      if (kind === 'birch') shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', LEAF_FALL);
     };
-    cards.customProgramCacheKey = () => 'foliage-cards';
+    cards.customProgramCacheKey = () => (kind === 'birch' ? 'foliage-birch' : 'foliage-cards');
     followSeasons(cards);
     owned.push(cards);
     return { geometry, cards };

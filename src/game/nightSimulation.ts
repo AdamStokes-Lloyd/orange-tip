@@ -713,6 +713,7 @@ export function createNightSimulation(
       return Math.min(1, pupationTimer / PUPATION_DURATION);
     },
     stats,
+    fen: null,
     night: {
       clock,
       bird: bird.state,

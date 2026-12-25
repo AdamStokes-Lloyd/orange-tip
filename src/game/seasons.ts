@@ -52,6 +52,8 @@ export interface SeasonLook {
   snowfall: number;
   /** Snow lying. */
   snow: number;
+  /** How far a winter flood has risen, where there is one: from none (0) to the most (1). */
+  flood: number;
   /** 0 when the flowers have died back, 1 when they stand full height. */
   growth: number;
   /** A new chrysalis is green, and turns brown before winter. */
@@ -78,6 +80,7 @@ export function seasonsAt(time: number): SeasonLook {
     cold: ramp(t, 9.2, 11.2) * (1 - ramp(t, 14.4, 16.4)),
     snowfall: ramp(t, 9.4, 10.8) * (1 - ramp(t, 13.2, 14.6)),
     snow: ramp(t, 9.8, 12.6) * (1 - ramp(t, 14.2, 16.8)),
+    flood: ramp(t, 7, 11.4) * (1 - ramp(t, 13.5, 16.8)),
     growth: 1 - ramp(t, 7.4, 10.2) + ramp(t, 15.2, 18.8),
     brown: ramp(t, 1.5, 7),
     emerging: Math.max(0, (t - EMERGE_AT) / (SEASONS_LENGTH - EMERGE_AT)),
@@ -128,6 +131,7 @@ export const WEEKS: Wait = {
       cold: 0,
       snowfall: 0,
       snow: 0,
+      flood: 0,
       growth: 1,
       brown: ramp(t, 1.5, 7),
       emerging: Math.max(0, (t - EMERGE_IN_JULY) / (this.length - EMERGE_IN_JULY)),

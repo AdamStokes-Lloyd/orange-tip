@@ -12,10 +12,15 @@ it('gives every level its own id and a place in the order', () => {
   expect(findLevel('no_such_level')).toBeUndefined();
 });
 
+/** Models of the newest level that are still being made. The game draws a plain stand-in for each. */
+const NOT_YET_MADE = [];
+
 // A model left out of its level would never be downloaded, and nothing would say so.
 it('asks for every model in the manifest somewhere, and for nothing that is not there', () => {
   const asked = new Set(LEVELS.flatMap((level) => [...modelKeys(level)]));
-  expect([...asked].sort()).toEqual(Object.keys(manifest.assets).sort());
+  expect([...asked].filter((key) => !NOT_YET_MADE.includes(key)).sort()).toEqual(
+    Object.keys(manifest.assets).sort(),
+  );
 });
 
 it('has a colour spot for every line of the Field Guide', () => {

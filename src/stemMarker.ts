@@ -13,6 +13,9 @@ export interface StemMarker {
   angle: number;
 }
 
+/** The corner that the camera button needs, up from the bottom and in from the right. */
+const CAMERA = { wide: 112, high: 336 };
+
 const point = new Vector3();
 
 export function placeStemMarker(
@@ -26,7 +29,7 @@ export function placeStemMarker(
     top: 104,
     bottom: width > height ? 84 : 250,
     left: 34,
-    right: width > height ? 130 : 34,
+    right: width > height ? 176 : 34,
   };
   camera.updateMatrixWorld();
   point.set(stem.x, 1, stem.z).applyMatrix4(camera.matrixWorldInverse);
@@ -49,10 +52,14 @@ export function placeStemMarker(
   );
   const inView = inFront && reach >= 1;
   const along = inView ? 1 : reach;
+  const x = centreX + across * along;
+  let y = centreY + down * along;
+  // On an upright phone the camera button stands above the others, at the right-hand edge.
+  if (!inView && height > width && x > width - CAMERA.wide) y = Math.min(y, height - CAMERA.high);
   return {
     inView,
-    x: centreX + across * along,
-    y: centreY + down * along,
+    x,
+    y,
     angle: Math.atan2(down, across),
   };
 }

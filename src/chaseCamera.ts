@@ -32,7 +32,8 @@ export interface ChaseCamera {
   ): void;
 }
 
-export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
+/** `room` stands further off at rest, for wings that would not fit across a phone. */
+export function createChaseCamera(camera: PerspectiveCamera, room = 1): ChaseCamera {
   const eye = new Vector3();
   const look = new Vector3();
   const lookGoal = new Vector3();
@@ -52,17 +53,18 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
     // A tall phone shows less to each side, so stand further off.
     // A phone on its side shows little height, so do the same for raised wings.
     const wideRest = camera.aspect > 1.2 ? 1 + 0.45 * settled : 1;
-    const distance = back * (camera.aspect < 0.75 ? 1.14 : wideRest);
+    const distance = back * (camera.aspect < 0.75 ? 1.14 : wideRest) * (1 + (room - 1) * settled);
     const forwardX = Math.sin(yaw);
     const forwardZ = -Math.cos(yaw);
     eye.set(
       butterfly.x + shiftX - forwardX * distance,
-      butterfly.y + rise,
+      // From a little higher as well, to look down on them.
+      butterfly.y + rise * (1 + (room - 1) * 2.4 * settled),
       butterfly.z + shiftZ - forwardZ * distance,
     );
     lookGoal.set(
       butterfly.x + shiftX + forwardX * ahead,
-      butterfly.y - drop,
+      butterfly.y - drop + (room - 1) * 1.6 * settled,
       butterfly.z + shiftZ + forwardZ * ahead,
     );
   }

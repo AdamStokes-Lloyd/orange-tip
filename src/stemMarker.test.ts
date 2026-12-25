@@ -35,6 +35,20 @@ describe('stem marker', () => {
     });
   }
 
+  it('never points from on top of the camera button', () => {
+    // Its middle, from the right and from the bottom: upright, and on its side.
+    for (const [width, height, right, bottom] of [[412, 915, 66, 285], [390, 664, 66, 285], [915, 412, 129, 198]]) {
+      const camera = cameraAbove(width, height);
+      for (let k = 0; k < 90; k++) {
+        const a = (k / 90) * Math.PI * 2;
+        const { x, y } = placeStemMarker(
+          camera, { x: Math.cos(a) * 25, z: Math.sin(a) * 25 }, width, height,
+        );
+        expect(Math.hypot(x - (width - right), y - (height - bottom))).toBeGreaterThanOrEqual(45);
+      }
+    }
+  });
+
   it('sits on the stem itself once that is in view', () => {
     const camera = cameraAbove(412, 915);
     const marker = placeStemMarker(camera, { x: 0.5, z: -1 }, 412, 915);

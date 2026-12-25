@@ -5,6 +5,7 @@ import {
   Bone,
   Group,
   Matrix4,
+  Quaternion,
   SkinnedMesh,
   Vector3,
   type Object3D,
@@ -33,6 +34,20 @@ const JAW_AHEAD = 0.2;
 const JAW_ABOVE = 0.14;
 /** How far it can reach out from a stem. */
 const LEAN = 0.36;
+/** Rearing up: how much of the front leaves the ground, and how far back the head tips. */
+const REARS = 0.92;
+const REAR_ANGLE = 1.25;
+/** Slumped like a dropping: how far its two ends turn, and how thick each part of it lies. */
+const SLUMP_ANGLE = 0.65;
+const SLUMP_LUMPS = [0.92, 1.18, 1.04, 0.96, 1.2, 1.06, 0.94, 1.16, 1.02, 0.92, 1.14, 1, 0.9, 0.8];
+
+/** Poses that only some caterpillars take, each from 0 to 1. */
+export interface Pose {
+  /** The head and front feet are thrown up and back. */
+  rear: number;
+  /** It lies bent and lumpy, like something a bird has dropped. */
+  slump: number;
+}
 
 /** Stride is exported at game scale with the origin on the ground below the head. */
 export function isStrideRig(model: Object3D): boolean {
@@ -92,6 +107,11 @@ export function createStrideAnimator(model: Group) {
   const across = new Vector3();
   const basis = new Matrix4();
   const origin = new Vector3();
+  const carry = new Vector3();
+  const turned = new Quaternion();
+  const right = new Vector3(1, 0, 0);
+  const upwards = new Vector3(0, 1, 0);
+  let slumped = false;
 
   function reset() {
     phase = moving = eating = 0;
@@ -136,6 +156,7 @@ export function createStrideAnimator(model: Group) {
     reach: number,
     /** The way its back faces, for one that climbs up, over and down again. */
     normalBehind?: (distance: number, target: Vector3) => void,
+    pose?: Readonly<Pose>,
   ) {
     for (const joint of spine) pointBehind(joint.distance * scale, joint.point);
     const head = origin.copy(spine[0].point);
@@ -198,10 +219,59 @@ export function createStrideAnimator(model: Group) {
       pivot.position.x += Math.cos(yaw) * turn * weight * 0.18;
       pivot.position.z += Math.sin(yaw) * turn * weight * 0.18;
     }
+    if (pose) {
+      if (pose.slump > 0.001 || slumped) slump(pose.slump * (1 - moving));
+      if (pose.rear > 0.001) rearUp(pose.rear);
+    }
     const tail = spine[last].point;
     return Math.abs(
       (tail.x - head.x) * Math.cos(yaw) + (tail.z - head.z) * Math.sin(yaw),
     );
+  }
+
+  /** Turns one joint about the ground under it, and carries it sideways, up or along. */
+  function place(joint: (typeof spine)[number], turn: Quaternion, by: Vector3) {
+    const { pivot, distance } = joint;
+    offset.set(0, 0, distance).applyQuaternion(pivot.quaternion);
+    pivot.position.add(offset).add(by.applyQuaternion(pivot.quaternion));
+    pivot.quaternion.multiply(turn);
+    offset.set(0, 0, distance).applyQuaternion(pivot.quaternion);
+    pivot.position.sub(offset);
+  }
+
+  /** From the last foot on the ground forwards, each part tips back a little more. */
+  function rearUp(amount: number) {
+    let up = 0;
+    let along = 0;
+    let from = REARS;
+    for (let i = spine.length - 1; i >= 0; i--) {
+      const joint = spine[i];
+      if (joint.distance >= REARS) continue;
+      const step = from - joint.distance;
+      from = joint.distance;
+      const share = 1 - joint.distance / REARS;
+      const angle = REAR_ANGLE * amount * share ** 1.2;
+      up += Math.sin(angle) * step;
+      along += (1 - Math.cos(angle)) * step;
+      place(joint, turned.setFromAxisAngle(right, angle), carry.set(0, up, along));
+    }
+  }
+
+  /** Its two ends bend round to the same side, and it draws itself together in lumps. */
+  function slump(amount: number) {
+    slumped = amount > 0.001;
+    const length = spine[spine.length - 1].distance;
+    const middle = length * 0.48;
+    spine.forEach((joint, i) => {
+      const away = (joint.distance - middle) / length;
+      const angle = SLUMP_ANGLE * 2 * away * amount;
+      // Along a gentle arc the sideways step grows with the square of the distance.
+      const aside = SLUMP_ANGLE * away * away * length * amount;
+      const inwards = -away * length * 0.16 * amount;
+      place(joint, turned.setFromAxisAngle(upwards, angle), carry.set(aside, 0, inwards));
+      const thick = 1 + (SLUMP_LUMPS[i] - 1) * amount;
+      joint.pivot.scale.set(thick, 1 + (thick - 1) * 0.6, 1);
+    });
   }
 
   /** The front of the body reaches off the stem, until the jaws are at the leaf. */

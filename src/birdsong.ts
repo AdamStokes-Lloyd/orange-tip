@@ -1,13 +1,15 @@
 // Plays the birds: real recordings, softened and echoed so they sound as if they
-// are off in the wood. Where they came from is in public/sounds/birds/README.md.
+// are off in the wood, or out over open ground. Where they came from is in public/sounds/birds/README.md.
 
 import { readFile } from './assets/files';
-import { createBirdRules, PHRASES, type Bird, type BirdMoment } from './game/birds';
+import { birdsOf, createBirdRules, PHRASES, type Bird, type BirdMoment, type Haunt } from './game/birds';
 
 const FOLDER = './sounds/birds/';
 /** Loudness of a bird close by, and of one far off. */
 const NEAR = 0.34;
 const FAR = 0.17;
+/** Open country gives back much less of a song than a wood does. */
+const OPEN_ECHO = 0.3;
 
 export interface Birdsong {
   /** Call every frame. `right` is the direction to the right of the screen. */
@@ -16,8 +18,9 @@ export interface Birdsong {
   hush(level: number): void;
 }
 
-export function createBirdsong(audio: AudioContext, destination: AudioNode): Birdsong {
-  const rules = createBirdRules();
+export function createBirdsong(audio: AudioContext, destination: AudioNode, haunt: Haunt): Birdsong {
+  const rules = createBirdRules(haunt);
+  const echoes = haunt === 'woodland' ? 1 : OPEN_ECHO;
   const clips = new Map<string, AudioBuffer>();
   const name = (bird: Bird, phrase: number) => `${bird}-${phrase}`;
   void load();
@@ -31,13 +34,13 @@ export function createBirdsong(audio: AudioContext, destination: AudioNode): Bir
 
   // One at a time, so the birds never hold up the game on a slow connection.
   async function load() {
-    for (const bird of Object.keys(PHRASES) as Bird[]) {
+    for (const bird of birdsOf(haunt)) {
       for (let phrase = 1; phrase <= PHRASES[bird]; phrase++) {
         try {
           const bytes = await readFile(`${FOLDER}${name(bird, phrase)}.mp3`);
           clips.set(name(bird, phrase), await audio.decodeAudioData(bytes));
         } catch {
-          // The wood is one song quieter. Nothing else depends on it.
+          // The place is one song quieter. Nothing else depends on it.
         }
       }
     }
@@ -64,7 +67,7 @@ export function createBirdsong(audio: AudioContext, destination: AudioNode): Bir
       const level = audio.createGain();
       level.gain.value = NEAR + (FAR - NEAR) * call.distance;
       const wet = audio.createGain();
-      wet.gain.value = 0.25 + 0.55 * call.distance;
+      wet.gain.value = (0.25 + 0.55 * call.distance) * echoes;
       song.connect(air);
       air.connect(level);
       level.connect(wet);
