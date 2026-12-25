@@ -3,8 +3,10 @@
 
 import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
+import type { Vibration } from './vibration';
 import type { PredatorSpecies } from './data/species';
 import type { StemMarker } from './stemMarker';
+import { WELL_COVERED } from './game/cover';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
 import type { GameSimulation, RunStats } from './game/simulation';
@@ -12,6 +14,7 @@ import type { GameSimulation, RunStats } from './game/simulation';
 export interface HudCallbacks {
   quality: Quality;
   fullscreen: FullscreenControl;
+  vibration: Vibration;
   predator: PredatorSpecies;
   onQualityChange(level: Quality): void;
   onStart(): void;
@@ -26,7 +29,8 @@ export interface HudCallbacks {
 }
 
 export interface HudController {
-  sync(sim: GameSimulation): void;
+  /** `cover` is the share of the body under a fern or leaf, from 0 to 1. */
+  sync(sim: GameSimulation, cover: number): void;
   /** Takes the place of sync while the butterfly is flying. */
   syncFlight(flight: FlightSimulation, crawl: Readonly<RunStats> | null): void;
   /** The year going by, with nothing to steer. Null puts the captions away. */
@@ -34,13 +38,15 @@ export interface HudController {
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
+  /** Suggests the view from above to a hatchling that seems lost. */
+  nudgeView(): void;
   /** Call when full screen has been entered or left. */
   syncFullscreen(): void;
   dispose(): void;
 }
 
 export function createHud(callbacks: HudCallbacks): HudController {
-  const { predator, fullscreen } = callbacks;
+  const { predator, fullscreen, vibration } = callbacks;
   const root = document.createElement('div');
   root.id = 'hud-root';
   root.innerHTML = `
@@ -74,6 +80,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
     <button id="view-btn" class="view-btn hidden" type="button" aria-pressed="false" aria-label="View from above" title="View from above (C)">View</button>
 
     <button id="hide-btn" class="hide-btn hidden" type="button" aria-label="Hide under foliage">
+      <svg id="cover-leaf" class="cover-leaf" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 20 C3 10 9 4 20 4 C21 15 14 21 4 20Z" />
+        <path class="cover-leaf-fill" d="M4 20 C3 10 9 4 20 4 C21 15 14 21 4 20Z" />
+      </svg>
       <span class="hide-btn-title">Hide</span>
       <span id="hide-btn-sub" class="hide-btn-sub">Hold to freeze</span>
     </button>
@@ -102,12 +112,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           duck under ferns or fallen oak leaves when a hunting <strong>${predator.shortName}</strong> hums
           close, and climb the sturdy stem to pupate. Then take wing as a butterfly and lay your eggs.
         </p>
-        <div class="controls-hint">
-          <span><strong>Phone:</strong> Left thumb to crawl · Right button to hide</span>
-          <span><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
-          <span><strong>Camera:</strong> View button (C) · Drag the right side to swing</span>
-          <span><strong>Flying:</strong> Tap a wing (Q / E) as the wind reaches it · Let go to land</span>
-        </div>
+        <div class="controls-hint">${CONTROLS}</div>
         <div class="title-btns">
           <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
           <button id="skip-btn" class="secondary-btn" type="button">Try the Butterfly Flight</button>
@@ -124,6 +129,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
           </div>
           <button id="close-guide-btn" class="icon-btn" type="button" aria-label="Close field guide">×</button>
         </div>
+        <div class="controls-hint">
+          ${CONTROLS}
+          <span><strong>Energy:</strong> Land on a lilac or white flower to drink</span>
+        </div>
         <label class="quality-setting">
           Graphics
           <select id="graphics">
@@ -135,6 +144,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div id="fullscreen-setting" class="quality-setting hidden">
           <span>Full screen</span>
           <button id="fullscreen-btn" type="button"></button>
+        </div>
+        <div id="vibration-setting" class="quality-setting hidden">
+          <span>Vibration</span>
+          <button id="vibration-btn" type="button"></button>
         </div>
         <p id="home-screen-note" class="home-screen-note hidden">
           <strong>Playing on an iPhone?</strong> To hide the address bar, open the Share menu, tap
@@ -214,8 +227,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <h2 id="end-title"></h2>
         <p id="end-fact" class="card-body"></p>
         <dl id="end-stats" class="stats-grid"></dl>
-        <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
-        <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
+        <div class="title-btns">
+          <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
+          <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
+        </div>
       </div>
     </section>
   `;
@@ -236,6 +251,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
     fullscreenBtn.textContent = fullscreen.isOn() ? 'Turn off' : 'Turn on';
   };
   syncFullscreen();
+  const vibrationBtn = root.querySelector<HTMLButtonElement>('#vibration-btn')!;
+  const syncVibration = () => {
+    vibrationBtn.textContent = vibration.isOn() ? 'Turn off' : 'Turn on';
+  };
+  vibrationBtn.addEventListener('click', () => {
+    vibration.toggle();
+    syncVibration();
+  });
+  root
+    .querySelector('#vibration-setting')!
+    .classList.toggle('hidden', !vibration.available);
+  syncVibration();
   const topBar = root.querySelector<HTMLElement>('#top-bar')!;
   const instarBadge = root.querySelector<HTMLElement>('#instar-badge')!;
   const goalLabel = root.querySelector<HTMLElement>('#goal-label')!;
@@ -246,6 +273,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const statusPill = root.querySelector<HTMLElement>('#status-pill')!;
   const hideBtn = root.querySelector<HTMLButtonElement>('#hide-btn')!;
   const hideBtnSub = root.querySelector<HTMLElement>('#hide-btn-sub')!;
+  const coverLeaf = root.querySelector<SVGElement>('#cover-leaf')!;
   const viewBtn = root.querySelector<HTMLButtonElement>('#view-btn')!;
   const stemMarker = root.querySelector<HTMLElement>('#stem-marker')!;
   const guideBtn = root.querySelector<HTMLButtonElement>('#guide-btn')!;
@@ -278,6 +306,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   let guideOpen = false;
   let lastPhase = '';
   let overhead = false;
+  let nudging = false;
   let flying = false;
   /** After a finished flight the first button starts the caterpillar again. */
   let nextGoesToCrawl = false;
@@ -334,7 +363,19 @@ export function createHud(callbacks: HudCallbacks): HudController {
     muteBtn.classList.toggle('muted', muted);
   };
 
-  const onViewClick = () => callbacks.onToggleView();
+  // Browsers send no click for a second finger while the first is on the stick,
+  // and that is just when View is wanted. So it answers to the touch itself.
+  let viewPressed = false;
+  const onViewDown = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    viewPressed = true;
+    callbacks.onToggleView();
+  };
+  const onViewClick = (event: MouseEvent) => {
+    // A keyboard or screen reader clicks without pressing.
+    if (event.detail === 0 || !viewPressed) callbacks.onToggleView();
+    viewPressed = false;
+  };
 
   const onHidePointerDown = (event: PointerEvent) => {
     if (hidePointerId !== null) return;
@@ -368,6 +409,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   guideBtn.addEventListener('click', onGuideOpen);
   closeGuideBtn.addEventListener('click', onGuideClose);
   muteBtn.addEventListener('click', onMuteClick);
+  viewBtn.addEventListener('pointerdown', onViewDown);
   viewBtn.addEventListener('click', onViewClick);
   hideBtn.addEventListener('pointerdown', onHidePointerDown);
   hideBtn.addEventListener('pointerup', releaseHide);
@@ -474,6 +516,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
   return {
     showToast,
     syncFullscreen,
+    nudgeView() {
+      nudging = true;
+      showToast('Lost among the leaves? Tap View to look from above.');
+    },
     setView(nextOverhead, marker) {
       if (nextOverhead !== overhead) {
         overhead = nextOverhead;
@@ -488,7 +534,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           `translate(${marker.x}px, ${marker.y}px) rotate(${marker.angle}rad)`;
       }
     },
-    sync(sim) {
+    sync(sim, cover) {
       const { phase, caterpillar, predator: hunter } = sim;
       setFlying(false);
       const inPlay = phase === 'playing' || phase === 'ready_to_pupate';
@@ -497,7 +543,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
       topBar.classList.toggle('hidden', !inPlay);
       hideBtn.classList.toggle('hidden', !inPlay);
       viewBtn.classList.toggle('hidden', !inPlay);
-      viewBtn.classList.toggle('golden', phase === 'ready_to_pupate' && !overhead);
+      if (overhead || caterpillar.isMunching || !inPlay) nudging = false;
+      viewBtn.classList.toggle('golden', !overhead && (nudging || phase === 'ready_to_pupate'));
 
       if (phase !== lastPhase) {
         lastPhase = phase;
@@ -524,7 +571,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
             ? 'Bite paused…'
             : caterpillar.isMunching
               ? 'Munching host plant…'
-              : 'Eat Cuckooflower & Garlic Mustard';
+              : caterpillar.onEatenPlant
+                ? 'All eaten here! Find a fresh plant'
+                : 'Eat Cuckooflower & Garlic Mustard';
 
       renderVitality(caterpillar.vitality, caterpillar.maxVitality);
 
@@ -536,8 +585,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
         hunter.state === 'warning' && !caterpillar.isHidden,
       );
 
+      // The leaf fills from its stem as more of the body goes under.
+      const exposed = cover < WELL_COVERED;
+      coverLeaf.classList.toggle('some', caterpillar.inShelter || cover > 0);
+      coverLeaf.style.setProperty('--cover', `${cover}`);
+
       if (caterpillar.isHidden) {
-        hideBtnSub.textContent = 'Hidden in cover';
+        hideBtnSub.textContent = exposed ? 'Partly covered' : 'Hidden in cover';
       } else if (caterpillar.inShelter) {
         hideBtnSub.textContent = 'Under cover · hold!';
       } else if (caterpillar.isBlending) {
@@ -550,7 +604,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       if (hunter.state === 'warning' || hunter.state === 'strike') {
         statusPill.classList.remove('hidden');
         if (caterpillar.isHidden) {
-          statusPill.textContent = `Hidden — stay still until the ${predator.shortName} leaves`;
+          statusPill.textContent = exposed
+            ? 'Only partly covered. Stay very still!'
+            : `Hidden — stay still until the ${predator.shortName} leaves`;
           statusPill.className = 'status-pill safe';
         } else {
           statusPill.textContent = caterpillar.inShelter
@@ -565,7 +621,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       } else if (caterpillar.inShelter) {
         statusPill.classList.remove('hidden');
         statusPill.textContent = caterpillar.isHidden
-          ? 'Hidden under foliage'
+          ? exposed
+            ? 'Partly hidden under foliage'
+            : 'Hidden under foliage'
           : 'Under shelter foliage';
         statusPill.className = 'status-pill safe';
       } else if (caterpillar.isBlending) {
@@ -673,6 +731,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       guideBtn.removeEventListener('click', onGuideOpen);
       closeGuideBtn.removeEventListener('click', onGuideClose);
       muteBtn.removeEventListener('click', onMuteClick);
+      viewBtn.removeEventListener('pointerdown', onViewDown);
       viewBtn.removeEventListener('click', onViewClick);
       hideBtn.removeEventListener('pointerdown', onHidePointerDown);
       hideBtn.removeEventListener('pointerup', releaseHide);
@@ -685,6 +744,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
     },
   };
 }
+
+/** On the title card, and again in the Field Guide for anyone who missed it. */
+const CONTROLS = `
+          <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to hide</span>
+          <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
+          <span><strong>Camera:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
+          <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>`;
 
 function clockLabel(seconds: number): string {
   const minutes = Math.floor(seconds / 60);

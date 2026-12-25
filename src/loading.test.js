@@ -75,6 +75,45 @@ it('starts with the built-in model when a download stops part way', async () => 
   expect(assets.hasCustomModel('other')).toBe(false);
 });
 
+it('asks once more for a list or a model that failed', async () => {
+  serve(
+    {
+      [url('fern')]: { chunks: [[0, fern]] },
+      [url('other')]: { chunks: [[0, fern]] },
+    },
+    vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation(() => Promise.resolve(Response.json(manifest()))),
+  );
+  const answer = globalThis.fetch;
+  const asked = [];
+  vi.stubGlobal('fetch', (input) => {
+    if (input.url) asked.push(input.url);
+    const first = asked.filter((name) => name === url('other')).length === 1;
+    if (input.url === url('other') && first) return Promise.reject(new TypeError('Failed to fetch'));
+    return answer(input);
+  });
+  const assets = createAssetManager();
+  const loading = assets.loadManifest();
+  await vi.advanceTimersByTimeAsync(5000);
+  await loading;
+  expect(asked.filter((name) => name === url('other'))).toHaveLength(2);
+  expect(assets.hasCustomModel('fern')).toBe(true);
+  expect(assets.hasCustomModel('other')).toBe(true);
+});
+
+it('gives up on the list after a second failure', async () => {
+  const listing = vi.fn(() => Promise.resolve(new Response('', { status: 404 })));
+  serve({}, listing);
+  const assets = createAssetManager();
+  const loading = assets.loadManifest();
+  await vi.advanceTimersByTimeAsync(5000);
+  await loading;
+  expect(listing).toHaveBeenCalledTimes(2);
+  expect(assets.hasCustomModel('fern')).toBe(false);
+});
+
 it('waits for a slow download that keeps moving, and reports its progress', async () => {
   const size = Math.ceil(fern.length / 6);
   const chunks = Array.from({ length: 6 }, (_, i) => [

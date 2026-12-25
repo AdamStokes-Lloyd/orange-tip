@@ -17,6 +17,14 @@ export function createBootScreen(): BootScreen {
   const retry = root?.querySelector<HTMLButtonElement>('#boot-retry');
   let finished = false;
 
+  // The script has arrived, so take back the page's own "not loading" message.
+  window.clearTimeout((window as { bootLate?: number }).bootLate);
+  if (retry && !retry.hidden) {
+    retry.hidden = true;
+    if (progress) progress.hidden = false;
+    if (message) message.textContent = 'Waking the woodland…';
+  }
+
   return {
     setProgress(fraction) {
       if (progress) progress.value = fraction;
@@ -34,7 +42,7 @@ export function createBootScreen(): BootScreen {
       if (progress) progress.hidden = true;
       if (retry) {
         retry.hidden = false;
-        retry.addEventListener('click', () => window.location.reload());
+        retry.onclick = () => window.location.reload();
       }
     },
   };

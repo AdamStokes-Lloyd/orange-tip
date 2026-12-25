@@ -14,10 +14,10 @@ import {
   type WorldCollider,
 } from './collision';
 import { planClimb, type Climb } from './climb';
+import { isUnder } from './cover';
 import { createWasp, type PredatorSimState } from './wasp';
 import {
   createWorldLayout,
-  OAK_OPENING_HALF_WIDTH,
   type PlantInstance,
   type PupationStem,
   type ShelterInstance,
@@ -68,6 +68,8 @@ export interface CaterpillarState {
   isMunching: boolean;
   munchProgress: number;
   munchTargetId: string | null;
+  /** True beside a host plant with nothing left on it, and nothing else to eat in reach. */
+  onEatenPlant: boolean;
   vitality: number;
   maxVitality: number;
   /** Invulnerability countdown after taking a hit, in seconds. */
@@ -335,21 +337,11 @@ export function createGameSimulation(
     hideHeld: boolean,
     events: GameEvent[],
   ) {
-    let insideCover = false;
     // Slight rim forgiveness when actively holding Hide right at a fern/leaf edge.
     const grace = hideHeld ? SHELTER_FRINGE_GRACE : 0;
-    for (const shelter of layout.shelters) {
-      const dx = caterpillar.x - shelter.x;
-      const dz = caterpillar.z - shelter.z;
-      if (Math.hypot(dx, dz) > shelter.coverRadius + grace) continue;
-      if (shelter.kind === 'oak_leaf') {
-        // The closed ends block entry even when Hide grants extra reach.
-        const across = dx * Math.cos(shelter.rotation) - dz * Math.sin(shelter.rotation);
-        if (Math.abs(across) > OAK_OPENING_HALF_WIDTH + grace) continue;
-      }
-      insideCover = true;
-      break;
-    }
+    const insideCover = layout.shelters.some((shelter) =>
+      isUnder(shelter, caterpillar.x, caterpillar.z, grace),
+    );
 
     caterpillar.inShelter = insideCover;
     caterpillar.isHidden = insideCover && hideHeld;
@@ -401,10 +393,12 @@ export function createGameSimulation(
     let nearestHostDist = Infinity;
     let nearestDistractor: PlantInstance | null = null;
     let nearestDistractorDist = Infinity;
+    let besideEaten = false;
 
     for (const plant of layout.plants) {
       const dist = Math.hypot(caterpillar.x - plant.x, caterpillar.z - plant.z);
       if (plant.isHost) {
+        if (plant.bitesRemaining === 0 && dist <= plant.radius) besideEaten = true;
         if (
           plant.bitesRemaining > 0 &&
           dist <= plant.radius &&
@@ -419,6 +413,7 @@ export function createGameSimulation(
       }
     }
 
+    caterpillar.onEatenPlant = besideEaten && !nearestHost;
     if (nearestHost) {
       if (caterpillar.munchTargetId !== nearestHost.id) {
         caterpillar.munchTargetId = nearestHost.id;
@@ -647,6 +642,7 @@ function createInitialCaterpillar(species: SpeciesConfig): CaterpillarState {
     isMunching: false,
     munchProgress: 0,
     munchTargetId: null,
+    onEatenPlant: false,
     vitality: species.maxVitality,
     maxVitality: species.maxVitality,
     graceTimer: 0,

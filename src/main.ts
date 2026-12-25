@@ -21,13 +21,18 @@ import { REGROW_AT, ramp, type SeasonName } from './game/seasons';
 import { createFullscreen } from './fullscreen';
 import type { FlightEvent } from './game/flight';
 import { createGameSimulation, type GameEvent } from './game/simulation';
+import { coverOf, WELL_COVERED } from './game/cover';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { quality, readQuality } from './quality';
 import { createSeasonsStage, type SeasonsStage } from './seasonsStage';
 import { placeStemMarker } from './stemMarker';
+import { createVibration } from './vibration';
 import { createWaspVisual, humLevel } from './wasp';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
+
+/** Seconds without food before a small caterpillar counts as lost. */
+const LOST_AFTER = 14;
 
 function readLayoutSeed(): number {
   const raw = new URLSearchParams(window.location.search).get('seed');
@@ -197,10 +202,12 @@ async function boot() {
     hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
   }
 
+  const vibration = createVibration();
   const fullscreen = createFullscreen(() => hud.syncFullscreen());
   const hud = createHud({
     quality: level,
     fullscreen,
+    vibration,
     predator: sim.species.predator,
     onQualityChange(next) {
       level = next;
@@ -292,7 +299,7 @@ async function boot() {
   caterpillar.update(0, 0, sim.caterpillar, 0);
   follow.snap(caterpillar, sim.layout.gladeRadius);
   syncInputOverlayState();
-  hud.sync(sim);
+  hud.sync(sim, 0);
 
   // The silk and the chrysalis are hidden until the end of the crawl. Get them
   // ready now, while the loading screen is still up.
@@ -316,6 +323,7 @@ async function boot() {
       switch (event.type) {
         case 'munch':
           audio.playMunch();
+          vibration.play('bite');
           break;
         case 'wrong_plant':
           audio.playWrongPlant();
@@ -327,12 +335,15 @@ async function boot() {
           break;
         case 'predator_warning':
           audio.playPredatorWarning();
+          vibration.play('wasp');
           break;
         case 'predator_dodged':
           audio.playPredatorDodged();
           hud.showToast(
             sim.caterpillar.isHidden
-              ? 'The wasp moved on — well hidden!'
+              ? cover() < WELL_COVERED
+                ? 'The wasp moved on — just! Next time, crawl right under.'
+                : 'The wasp moved on — well hidden!'
               : 'The wasp missed — keep moving!',
             'good',
           );
@@ -383,6 +394,7 @@ async function boot() {
           break;
         case 'caught':
           audio.playCatch(event.chain, event.clean);
+          vibration.play('wind');
           break;
         case 'flutter':
           audio.playFlutter();
@@ -403,6 +415,7 @@ async function boot() {
           break;
         case 'laid': {
           audio.playEggLaid();
+          vibration.play('egg');
           const left = flight!.sim.goals.length;
           if (left > 0) {
             hud.showToast(
@@ -424,6 +437,25 @@ async function boot() {
           break;
       }
     }
+  }
+
+  /** How much of the caterpillar is under one fern or leaf. */
+  function cover() {
+    return coverOf(sim.shelters, caterpillar.groundTrail);
+  }
+
+  // A hatchling is tiny among the leaves. Once a visit, if it has gone hungry
+  // for a while, point out the view from above.
+  let hungryFor = 0;
+  let viewKnown = false;
+  function nudgeView(dt: number) {
+    if (follow.isOverhead()) viewKnown = true;
+    if (viewKnown || sim.phase !== 'playing' || sim.caterpillar.instar > 2) return;
+    hungryFor = sim.caterpillar.isMunching ? 0 : hungryFor + dt;
+    if (hungryFor < LOST_AFTER || sim.predator.state === 'warning') return;
+    if (sim.predator.state === 'strike') return;
+    viewKnown = true;
+    hud.nudgeView();
   }
 
   function syncHum() {
@@ -514,7 +546,8 @@ async function boot() {
           )
         : null,
     );
-    hud.sync(sim);
+    nudgeView(dt);
+    hud.sync(sim, cover());
   }
 
   function tickSeasons(stage: SeasonsStage, dt: number) {

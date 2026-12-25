@@ -74,8 +74,16 @@ export function createInput(
   stick.append(knob);
   document.body.append(stick);
 
+  // Until the stick has been used, a faint one rests where the left thumb goes.
+  // Otherwise "push the stick" is asking for something that is not there.
+  let stickUsed = !window.matchMedia('(pointer: coarse)').matches;
+
   function hideStick() {
-    stick.style.display = 'none';
+    const resting = !stickUsed && !overlayActive;
+    stick.classList.toggle('resting', resting);
+    stick.style.left = '';
+    stick.style.top = '';
+    stick.style.display = resting ? 'block' : 'none';
     knob.style.transform = 'translate(-50%, -50%)';
     stickX = 0;
     stickY = 0;
@@ -125,6 +133,7 @@ export function createInput(
     if (activePointer !== null) return;
 
     activePointer = event.pointerId;
+    stick.classList.remove('resting');
     originX = event.clientX;
     originY = event.clientY;
     stickX = 0;
@@ -168,6 +177,7 @@ export function createInput(
       stickX = 0;
       stickY = 0;
     } else {
+      stickUsed = true;
       stickX = dx / STICK_RADIUS;
       // Screen y grows downwards, but "up the screen" should be positive.
       stickY = -dy / STICK_RADIUS;
@@ -273,8 +283,10 @@ export function createInput(
       return pressed;
     },
     setOverlayActive(active) {
+      const changed = overlayActive !== active;
       overlayActive = active;
       if (active) clearActiveInputs();
+      else if (changed && activePointer === null) hideStick();
     },
     clearActiveInputs,
     takeSwing(out) {

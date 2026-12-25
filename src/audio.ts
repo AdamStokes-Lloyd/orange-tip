@@ -55,9 +55,7 @@ export function createNatureAudio(): NatureAudio {
       masterGain.gain.value = 0.55;
       masterGain.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') {
-      void ctx.resume();
-    }
+    wake(ctx);
     if (!ambienceStarted && ctx && masterGain) {
       ambienceStarted = true;
       startWoodlandBreeze(ctx, masterGain);
@@ -247,8 +245,8 @@ export function createNatureAudio(): NatureAudio {
       if (!ctx) return;
       if (paused) {
         if (ctx.state === 'running') void ctx.suspend();
-      } else if (!muted && ctx.state === 'suspended') {
-        void ctx.resume();
+      } else if (!muted) {
+        wake(ctx);
       }
     },
     isMuted: () => muted,
@@ -337,4 +335,12 @@ export function createNatureAudio(): NatureAudio {
       tone(392, 294, 0.5, 'triangle', 0.1);
     },
   };
+}
+
+/** An iPhone reports 'interrupted' after a call or a locked screen, where others say 'suspended'. */
+function wake(audio: AudioContext) {
+  if (audio.state === 'running' || audio.state === 'closed') return;
+  audio.resume().catch(() => {
+    // Not allowed yet. The next sound tries again.
+  });
 }

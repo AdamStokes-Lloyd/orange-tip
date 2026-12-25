@@ -150,22 +150,20 @@ Playtesters, including Adam, found flight the most fun part of the level. They s
 
 If those wind-chain flights get hard, an assist mode can be revisited then. It is not needed yet.
 
-## To revisit: Hide feedback
+## To revisit: how safe is a half-hidden caterpillar?
 
-From the same playtest review, 24 December 2026. This is not decided.
+From the playtest review of 24 December 2026. The message is fixed. The odds are not decided.
 
-Shelter under foliage alone is often enough without pressing Hide. Pressing Hide while only partly under shelter can still show “Well hidden!” while the caterpillar looks exposed. The intended design is that pressing Hide near foliage gives a chance of not being spotted, rather than a guarantee.
+Only the head has to be under a fern or leaf for Hide to work. A grown caterpillar could stop at the rim with its whole body in the open and still be told “Well hidden!”. Since 25 December 2026 a small leaf on the Hide button fills as more of the body goes under, and the words match it (`src/game/cover.ts`). Below `WELL_COVERED` they say “partly covered”.
 
-A suggested fix: show a visible cover level, for example a small leaf icon that fills, and base the message on that level so the chance feels fair.
-
-The hatchling can also get lost in foliage early on. Prompt the overhead View earlier than at fully grown.
+The rules themselves have not changed: 400 identical games played out the same before and after. Adam's intended design is that hiding while partly covered gives a chance of not being spotted, not a guarantee. Now that the player can see how covered they are, that could be fair. Try it with real players before deciding.
 
 ## Small notes from the 24 December 2026 playtest
 
-These are parked beside the later ideas above. None of them is a change for Version 1.
+The first two are done. The rest are parked beside the later ideas above.
 
-- **Left and Right in flight.** The Left and Right flight buttons may sit too close to Android's gesture bar. Check the safe-area spacing.
-- **Haptics.** A short vibration on a bite, a wasp approach, a wind catch and an egg laid, with a mute toggle, is welcome if it stays simple. `navigator.vibrate` has no effect on iPhone browsers.
+- **Left and Right in flight.** Raised by 20 px on 25 December 2026, clear of Android's gesture bar. Not yet tried on a phone.
+- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). It has a switch in the Field Guide. iPhones do not offer it to web pages, so the switch is not shown there.
 - **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
@@ -204,6 +202,15 @@ These three fixes are easy to undo by accident. The tests cover them.
 **The first bite meets a low pod.** Cuckooflower and garlic mustard keep their tall recognising flowers, and add three bowed fruiting stems whose pods sit near hatchling mouth height. While munching, the front segments lift toward the active pod, the jaws close, and that stem recoils. Host feeding radius is `HOST_FEED_RADIUS` (0.95), down from 1.2, so the bite starts inside a short lean rather than a body-length stretch. Hide still pauses the bite and eases out of the pose; walking away cancels both at once.
 
 **Full screen comes with the first tap.** Browsers only allow it from a tap, so Begin and Try the Butterfly Flight ask for it on a phone (`src/fullscreen.ts`). It asks once a visit, so leaving full screen is respected, and turning it off in the Field Guide is remembered. iPhones do not offer it to web pages. There the Field Guide explains Add to Home Screen, which opens the game with no address bar. The icon is drawn in `art/orange-tip/app-icon.svg`.
+
+**A first-time player is never left guessing.** From the review of 25 December 2026, where each problem had to be reproduced before it was fixed.
+
+- View answers to the touch, not the click. Browsers send no click for a second finger while the first is on the stick, so View seemed broken just when it was needed.
+- On a sideways phone the cards use the width, so their buttons are always on screen.
+- A faint stick rests at the bottom left until it is first used. “Push the stick” used to ask for something that was not there.
+- The goal line says when a plant has been eaten. The Field Guide lists the controls.
+- A hatchling that goes 14 seconds without food is shown the View button, once a visit.
+- A failed model download is tried once more. If the game's own script never arrives, the loading screen says so and offers another try (`index.html`).
 
 **Messages stay off the middle of the view.** In portrait the status line lifts above the Hide button. It used to do the same on a phone held sideways, but Adam found on 24 December 2026 that the messages then sat in the centre and hid the view, more so with a browser address bar taking height. Sideways, field notes now fill the gap in the top row and the status line sits at the bottom beside the buttons. Phones under 700 px wide have no such gap, so there the notes go under the goal on the left.
 
