@@ -16,6 +16,8 @@ import {
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
+import { wearEmperorCoat } from './caterpillarCoat';
+import type { SpeciesConfig } from './data/species';
 import type { BitePoint } from './floraBite';
 import { isLarvaVisible, type CaterpillarState } from './game/simulation';
 import { createStrideAnimator, isStrideRig } from './stride';
@@ -75,11 +77,13 @@ export interface CaterpillarVisual {
 export function createCaterpillarVisual(
   scene: Scene,
   assets: AssetManager,
+  coat?: SpeciesConfig['coat'],
 ): CaterpillarVisual {
   const root = new Group();
   scene.add(root);
 
   const customModel = assets.instantiate('caterpillar.orange_tip');
+  const paint = customModel && coat === 'emperor' ? wearEmperorCoat(customModel) : null;
   const motion = customModel && isStrideRig(customModel) ? createStrideAnimator(customModel) : null;
   let customPivot: Group | null = null;
   const segments: Group[] = [];
@@ -167,6 +171,7 @@ export function createCaterpillarVisual(
 
   const showThrough = addShowThrough(root);
   ownedDisposables.push(showThrough.material);
+  if (paint) ownedDisposables.push(paint);
 
   const shadowGeo = new CircleGeometry(1.0, 20);
   const shadowMat = createShadowMaterial();
@@ -182,6 +187,7 @@ export function createCaterpillarVisual(
   let yaw = 0;
   let sideReach = 0;
   let smoothScale = 0.72;
+  let coatAge = 0;
   let hideBlend = 0;
   let feedBlend = 0;
   let crawlPhase = 0;
@@ -208,6 +214,7 @@ export function createCaterpillarVisual(
     hideBlend = 0;
     feedBlend = 0;
     crawlPhase = 0;
+    coatAge = 0;
     motion?.reset();
     motion?.animate(0, 0, smoothScale, 0, null);
     root.visible = true;
@@ -440,6 +447,10 @@ export function createCaterpillarVisual(
       headZ = state.z;
       yaw = state.yaw;
       biteProgress = state.munchProgress;
+
+      // It moults into each new coat, rather than changing by the bite.
+      coatAge += ((state.instar - 1) / 4 - coatAge) * (1 - Math.exp(-2.5 * dt));
+      paint?.setAge(coatAge);
 
       const scaleEase = 1 - Math.exp(-5 * dt);
       smoothScale += (state.bodyScale - smoothScale) * scaleEase;

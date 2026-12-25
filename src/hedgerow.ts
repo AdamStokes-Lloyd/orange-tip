@@ -41,7 +41,13 @@ function showThroughHaze(material: MeshLambertMaterial) {
 }
 
 /** Keep the original low-poly boundary if the optional model didn't load. */
-export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetManager) {
+export function addHedgerow(
+  scene: Scene,
+  layout: WorldLayout,
+  assets?: AssetManager,
+  /** Scattered scrub with a wide view between, instead of a wood's edge. */
+  open = false,
+) {
   const model = assets?.instantiate('habitat.hedgerow');
   const sources = shrubs.map((name) =>
     parts.slice(0, name === 'Thicket' ? 2 : 4).map((part) => {
@@ -82,11 +88,12 @@ export function addHedgerow(scene: Scene, layout: WorldLayout, assets?: AssetMan
     });
   }
 
-  for (const b of layout.bushes) {
+  for (const [i, b] of layout.bushes.entries()) {
+    if (open && i % 3) continue;
     const group = authored ? groups[Math.floor(random() * 3)] : groups[0];
     place(group, b.x, b.z, b.rotation, b.scaleXZ, b.scaleY);
   }
-  if (authored) {
+  if (authored && !open) {
     // Scenery beyond the colliders, just inside the painted tree line.
     for (let i = 0; i < 40; i++) {
       const angle = ((i + random() * 0.54) * 2 * Math.PI) / 40;

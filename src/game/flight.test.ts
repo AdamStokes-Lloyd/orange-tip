@@ -162,7 +162,7 @@ describe('flight', () => {
     run(sim, 20, catcher);
     expect(sim.hint).toBeNull();
     run(sim, 40, (s) => (s.butterfly.weary === null ? catcher(s) : LET_GO));
-    if (sim.phase === 'flying') expect(sim.hint?.egg).toBeNull();
+    if (sim.phase === 'flying') expect(sim.goals).toContain(sim.hint);
   });
 
   it('warns before running out of energy, and a flower rescues her', () => {

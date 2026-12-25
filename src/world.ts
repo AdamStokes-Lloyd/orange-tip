@@ -36,15 +36,24 @@ import { quality, type Quality } from './quality';
 import { followSeasons, seasonUniforms } from './seasonShade';
 import { addUnderstory, canopyLight } from './understory';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
+import type { HabitatConfig } from './data/species';
+import { addHeath, buildMoorSkyline, moorTone } from './moor';
+import { paintMoorFloor } from './moorPlants';
 
 /** How big one copy of the leaf mould tile is, in world units. */
 const TILE_SIZE = 8.2;
 
 const BARE_GROUND = 0x5d6b3c;
 
-const HAZE = new Color(0xabc192);
-const HAZE_NEAR = 6.8;
-const HAZE_FAR = 26;
+/** The air of each kind of place, how near it starts to hide things, and how big the floor is. */
+const AIR = {
+  woodland: { haze: new Color(0xabc192), near: 6.8, far: 26, floor: 54, cells: 96 },
+  moor: { haze: new Color(0xb0a898), near: 18, far: 92, floor: 264, cells: 120 },
+};
+/** Past this the camera would not draw the hills at all. */
+const SKYLINE = 82;
+/** How far off heather is drawn, for each unit of drawing distance. */
+const HEATH_REACH = 3.1;
 const HAZE_AUTUMN = new Color(0xdcb06a);
 const HAZE_WINTER = new Color(0xc3cfda);
 const HAZE_NIGHT = new Color(0x27344b);
@@ -69,7 +78,7 @@ export interface WorldTextures {
 }
 
 /** Starts the floor downloads. Play can begin before they finish. */
-export function loadWorldTextures(): WorldTextures {
+export function loadWorldTextures(scenery: HabitatConfig['scenery'] = 'woodland'): WorldTextures {
   const loader = new TextureLoader();
   const load = (url: string) =>
     loader.loadAsync(url).catch((error: unknown) => {
@@ -77,7 +86,8 @@ export function loadWorldTextures(): WorldTextures {
       return null;
     });
   return {
-    ground: load('./models/woodland-floor.jpg'),
+    // The moor's is painted on the spot, which saves a download.
+    ground: scenery === 'moor' ? Promise.resolve(paintMoorFloor()) : load('./models/woodland-floor.jpg'),
     floorDetail: load('./models/floor-detail.png'),
   };
 }
@@ -89,6 +99,8 @@ export interface World {
   rebuildEnvironment(layout: WorldLayout): void;
   /** Lights and colours the clearing for a moment of the year, or for play with null. */
   setSeason(look: Readonly<SeasonLook> | null): void;
+  /** Clears the ground cover from round next year's plants, and takes the flowers off the heather. */
+  setPlants(layout: WorldLayout, spring: boolean): void;
   /** Gently drifts pollen motes each frame. */
   update(
     dt: number,
@@ -104,8 +116,11 @@ export function createWorld(
   initialLayout: WorldLayout,
   textures: WorldTextures,
   assets?: AssetManager,
+  scenery: HabitatConfig['scenery'] = 'woodland',
 ): World {
   const scene = new Scene();
+  const { haze: HAZE, near: HAZE_NEAR, far: HAZE_FAR, floor: FLOOR, cells: CELLS } = AIR[scenery];
+  const open = scenery === 'moor';
   const air = HAZE.clone();
   scene.background = air;
   const haze = new Fog(HAZE, HAZE_NEAR, HAZE_FAR);
@@ -135,12 +150,18 @@ export function createWorld(
   scene.add(sun, sun.target);
 
   // Large patches of canopy shade break up the repeat of the fine moss tile.
-  const groundGeo = new PlaneGeometry(54, 54, 96, 96);
+  const groundGeo = new PlaneGeometry(FLOOR, FLOOR, CELLS, CELLS);
   const groundPositions = groundGeo.getAttribute('position');
   const tones = new Float32Array(groundPositions.count * 3);
+  const tone: [number, number, number] = [0, 0, 0];
   for (let i = 0; i < groundPositions.count; i++) {
     const x = groundPositions.getX(i),
       y = groundPositions.getY(i);
+    if (open) {
+      moorTone(x, -y, tone);
+      tones.set(tone, 3 * i);
+      continue;
+    }
     const f = canopyLight(x, -y);
     const depth = Math.max(0, Math.hypot(x, y) - initialLayout.gladeRadius - 1.5);
     const light = 1 - Math.min(0.87, depth * 0.16);
@@ -179,7 +200,11 @@ export function createWorld(
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const treesVisual = buildWoodlandTrees(scene, initialLayout.gladeRadius);
+  const heath = open ? addHeath(scene, initialLayout) : null;
+  const moorline = open ? buildMoorSkyline(scene, SKYLINE) : null;
+  const treesVisual = moorline ?? buildWoodlandTrees(scene, initialLayout.gladeRadius);
+  /** Next spring has come, so last summer's flowers are over. */
+  let spring = false;
   const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
 
   let radius = quality.high.detailRadius;
@@ -187,14 +212,14 @@ export function createWorld(
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
   let grassVisual = addUnderstory(scene, initialLayout, atlas, assets);
-  let bushesVisual = addHedgerow(scene, initialLayout, assets);
+  let bushesVisual = addHedgerow(scene, initialLayout, assets, open);
 
   void textures.ground.then((texture) => {
     if (!texture) return;
     if (disposed) return texture.dispose();
     texture.colorSpace = SRGBColorSpace;
     texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.set(54 / TILE_SIZE, 54 / TILE_SIZE);
+    texture.repeat.set(FLOOR / TILE_SIZE, FLOOR / TILE_SIZE);
     texture.anisotropy = 4;
     groundTexture = texture;
     groundMat.map = texture;
@@ -226,10 +251,19 @@ export function createWorld(
       grassVisual.dispose();
       bushesVisual.dispose();
       grassVisual = addUnderstory(scene, layout, atlas, assets);
-      bushesVisual = addHedgerow(scene, layout, assets);
+      bushesVisual = addHedgerow(scene, layout, assets, open);
       shadeBushes(layout);
+      spring = false;
+      heath?.setPlants(layout);
+      heath?.setSeason(null, spring);
+    },
+    setPlants(layout, nextSpring) {
+      spring = nextSpring;
+      heath?.setPlants(layout);
+      heath?.setSeason(null, spring);
     },
     setSeason(look) {
+      heath?.setSeason(look, spring);
       bushesVisual.setSeason(look);
       const light = look?.light ?? 1;
       const autumn = look?.autumn ?? 0;
@@ -266,6 +300,10 @@ export function createWorld(
       haze.near = HAZE_NEAR + rise * 1.25;
       haze.far = HAZE_FAR + rise * 1.6;
       bushesVisual.focus(camera);
+      if (camera) {
+        heath?.focus(camera, radius * HEATH_REACH);
+        moorline?.follow(camera);
+      }
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera, time);
       pollenVisual.update(dt, time);
     },
@@ -280,6 +318,7 @@ export function createWorld(
       grassVisual.dispose();
       bushesVisual.dispose();
       treesVisual.dispose();
+      heath?.dispose();
       pollenVisual.dispose();
     },
   };

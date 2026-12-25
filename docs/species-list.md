@@ -9,7 +9,7 @@ The full record for each species, with its habitat, months, predators, pupation 
 - Every species was read on its own [Butterfly Conservation](https://butterfly-conservation.org) page. Months, broods and pupation sites for the butterflies come mostly from [UK Butterflies](https://www.ukbutterflies.co.uk).
 - Ten of the species were then checked again against their Butterfly Conservation pages, and everything compared matched.
 - **Predators are the thinnest part.** Seventeen species have no predator named for them in any page that was opened. Those are marked `general` or `group`.
-- **“Does not feed” is certain for Poplar Hawk-moth, Lappet and Goat Moth**, where Butterfly Conservation says so. For the Emperor it rests on lesser sources, so find a better one before it goes in a field note. For the Vapourer it is weaker still. Oak Eggar, Puss Moth, Garden Tiger, Peppered Moth and Cinnabar are left as not known.
+- **“Does not feed” is certain for Poplar Hawk-moth, Lappet and Goat Moth**, where Butterfly Conservation says so. For the Emperor it rests on lesser sources, including a UK breeder's care page that says the adults have no working mouthparts. For the Vapourer it is weaker still. Oak Eggar, Puss Moth, Garden Tiger, Peppered Moth and Cinnabar are left as not known.
 - Some food plants’ scientific names were filled in from general knowledge. Check each before it is shown to players.
 - The new rules are ideas. Where one goes further than the facts, the record says so under `unsure`.
 
@@ -85,4 +85,4 @@ Suggested for a gentle rise, starting with insects most people know:
 9. **Holly Blue**: two generations on two plants.
 10. **Elephant Hawk-moth**: a gentle first night, and a false snake.
 
-The Emperor Moth is planned as the rough second level, because it tests the most at once: day flight, no feeding and following a scent. It need not stay second in the finished order. Large Blue, Purple Emperor, Marsh Fritillary and Goat Moth suit late, harder levels.
+The Emperor Moth is the rough second level, because it tests the most at once: day flight, no feeding and following a scent. It need not stay second in the finished order. Large Blue, Purple Emperor, Marsh Fritillary and Goat Moth suit late, harder levels.

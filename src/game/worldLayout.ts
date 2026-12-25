@@ -73,6 +73,15 @@ export interface WorldLayout {
 
 type PlacedCircle = { x: number; z: number; r: number };
 
+const STALK_HEIGHT: Record<PlantKind, number> = {
+  cuckooflower: 1.65,
+  garlic_mustard: 1.85,
+  buttercup: 1.25,
+  heather: 1.4,
+  bramble: 1.2,
+  bog_asphodel: 1.25,
+};
+
 const FERN_COVER_RADIUS = 1.85;
 const OAK_COVER_RADIUS = 1.65;
 const OAK_END_OFFSET = 1.37;
@@ -184,7 +193,7 @@ export function createWorldLayout(
   if (stemShelterPos) {
     const sh = makeShelter(
       `shelter-${shelters.length}`,
-      'oak_leaf',
+      habitat.fallenShelter,
       stemShelterPos.x,
       stemShelterPos.z,
       rand() * Math.PI * 2,
@@ -201,7 +210,7 @@ export function createWorldLayout(
     const isOuter = i % 2 === 1;
     const minR = isOuter ? 8.2 : 4.2;
     const maxR = isOuter ? habitat.gladeRadius - 2.4 : 8.2;
-    const kind: ShelterKind = i % 2 === 0 ? 'oak_leaf' : 'fern';
+    const kind: ShelterKind = i % 2 === 0 ? habitat.fallenShelter : 'fern';
     const coverR = kind === 'fern' ? FERN_COVER_RADIUS : OAK_COVER_RADIUS;
 
     const pos = placeNearAngle(
@@ -355,6 +364,56 @@ export function createWorldLayout(
   };
 }
 
+/**
+ * The same clearing with the open country round it, for a flight that goes
+ * farther. Everything the caterpillar knew is still where it was.
+ */
+export function openOut(
+  layout: WorldLayout,
+  species: SpeciesConfig,
+  { radius, plants, shelters }: NonNullable<HabitatConfig['range']>,
+): WorldLayout {
+  const rand = mulberry32(layout.seed ^ 0x3007);
+  const occupied: PlacedCircle[] = [];
+  const inner = layout.gladeRadius + 4;
+  const wide: WorldLayout = {
+    ...layout,
+    gladeRadius: radius,
+    plants: [...layout.plants],
+    shelters: [...layout.shelters],
+  };
+  // A turn of the golden angle at a time spreads them evenly, with no rows.
+  const spot = (i: number, count: number, r: number) => {
+    const angle = i * 2.39996 + rand() * 0.5;
+    const out = Math.sqrt(inner ** 2 + ((i + 0.5) / count) * ((radius - 3) ** 2 - inner ** 2));
+    return placeNearAngle(rand, angle, out - 1.5, out + 1.5, r, radius - 3, occupied);
+  };
+  for (let i = 0; i < plants; i++) {
+    const kind = species.hostPlants[i % species.hostPlants.length];
+    const at = spot(i, plants, 1.6);
+    if (!at) continue;
+    occupied.push({ ...at, r: 1.6 });
+    wide.plants.push({
+      id: `far-plant-${i}`,
+      kind: kind.id,
+      isHost: true,
+      ...at,
+      rotation: rand() * Math.PI * 2,
+      radius: HOST_FEED_RADIUS,
+      solidRadius: kind.stalkRadius,
+      bitesTotal: kind.bites,
+      bitesRemaining: kind.bites,
+    });
+  }
+  for (let i = 0; i < shelters; i++) {
+    const at = spot(i + 0.5, shelters, 2.2);
+    if (!at) continue;
+    occupied.push({ ...at, r: 2.2 });
+    wide.shelters.push(makeShelter(`far-shelter-${i}`, 'fern', at.x, at.z, rand() * Math.PI * 2));
+  }
+  return wide;
+}
+
 function makeShelter(
   id: string,
   kind: ShelterKind,
@@ -409,7 +468,7 @@ function buildColliders(
       x: plant.x,
       z: plant.z,
       radius: plant.solidRadius,
-      height: plant.kind === 'garlic_mustard' ? 1.85 : plant.kind === 'cuckooflower' ? 1.65 : 1.25,
+      height: STALK_HEIGHT[plant.kind],
     });
   }
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { Matrix4, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
+import { Box3, Matrix4, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
 import { PUPATION_CHRYSALIS } from './game/simulation';
 import { createCaterpillarVisual } from './caterpillar';
@@ -61,6 +61,52 @@ beforeAll(async () => {
   await assets.loadLater();
 });
 afterAll(() => vi.unstubAllGlobals());
+
+it.each([
+  ['male', 2.1],
+  ['female', 2.625],
+])('loads the %s Emperor at flight scale with independent combs and blades', (sex, span) => {
+  const root = assets.instantiate('moth.emperor_' + sex);
+  const box = new Box3().setFromObject(root);
+  expect(box.max.x - box.min.x).toBeCloseTo(span, 3);
+  expect(root.getObjectByName('Proboscis')).toBeUndefined();
+  expect(root.getObjectByName('Legs').morphTargetDictionary.Perch).toBe(0);
+  const maps = new Set();
+  for (const hand of ['Left', 'Right']) {
+    const side = hand === 'Left' ? -1 : 1;
+    const wing = root.getObjectByName('Wing' + hand);
+    expect(wing.getWorldPosition(new Vector3()).y).toBeCloseTo(0, 4);
+    const antenna = root.getObjectByName('Antenna' + hand);
+    expect(antenna.position.x * side).toBeCloseTo(.036, 4);
+    expect(antenna.position.z).toBeCloseTo(-.212, 4);
+    for (const part of ['Fore', 'Hind']) {
+      const blade = root.getObjectByName(part + hand);
+      expect(blade.parent).toBe(wing);
+      expect(blade.position.length()).toBe(0);
+      expect(blade.morphTargetDictionary.Flex).toBe(0);
+      expect(blade.material.map).toBeTruthy();
+      maps.add(blade.material.map);
+    }
+  }
+  expect(maps.size).toBe(1);
+});
+
+it('keeps the heather crown on the ground in one shared mesh', () => {
+  const root = assets.instantiate('plant.heather');
+  const bush = root.getObjectByName('Heather');
+  expect(bush.userData.firstLight).toBe(true);
+  expect(bush.getWorldPosition(new Vector3()).length()).toBe(0);
+  expect(bush.geometry).toBe(assets.instantiate('plant.heather').getObjectByName('Heather').geometry);
+  const meshes = [];
+  root.traverse(node => { if (node.isMesh) meshes.push(node); });
+  expect(meshes).toHaveLength(1);
+  expect(bush.geometry.index.count / 3).toBeLessThan(3000);
+  const bounds = new Box3().setFromObject(root);
+  expect(bounds.min.y).toBeCloseTo(0, 1);
+  expect(bounds.max.y).toBeCloseTo(1.7, 1);
+  expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.35);
+  expect(bounds.max.x - bounds.min.x).toBeLessThan(1.65);
+});
 
 it('flies both adult models and folds only the visiting male onto his swaying flower', () => {
   const scene = new Scene();

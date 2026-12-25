@@ -20,14 +20,21 @@ import { createButterflyVisual, type ButterflyPose } from './butterfly';
 import { createChaseCamera } from './chaseCamera';
 import type { HabitatConfig, SpeciesConfig } from './data/species';
 import {
+  BESIDE,
   createFlightSimulation,
   type FlightEvent,
   type FlightInput,
   type FlightSimulation,
 } from './game/flight';
 import { ramp } from './game/seasons';
+import { heathClump, paintHeath } from './moorPlants';
+import { createScentVisual } from './scentStage';
+import type { ScentTrail } from './game/scent';
 import type { PhotoSubject } from './viewfinder';
 import { createWindVisual } from './wind';
+
+const SEE_HER = 34;
+const HEATHER_TOP = 1.66;
 
 export interface FlightStage {
   readonly sim: FlightSimulation;
@@ -61,9 +68,15 @@ export function createFlightStage(
   const stemFacing = Math.atan2(-Math.cos(side), Math.sin(side));
   const chase = createChaseCamera(camera);
   const wind = createWindVisual(scene);
-  const female = createButterflyVisual(scene, assets, species.adult.femaleModelKey, 'female');
+  const { adult } = species;
+  const kind = adult.scent ? 'emperor' : 'butterfly';
+  const player = adult.scent
+    ? createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 0, kind)
+    : createButterflyVisual(scene, assets, adult.femaleModelKey, 'female');
+  const scent = adult.scent ? createScentVisual(scene) : null;
+  const waiting = adult.scent ? createWaitingFemales(scene, assets, adult, camera) : null;
   const males = sim.males.map((_, i) =>
-    createButterflyVisual(scene, assets, species.adult.maleModelKey, 'male', 1.7 * (i + 1)),
+    createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 1.7 * (i + 1)),
   );
   const eggs = createEggs(scene, sim);
   const perchRing = createPerchRing(scene);
@@ -96,9 +109,10 @@ export function createFlightStage(
       soar: butterfly.glide > 0 ? 1 : 0,
       rest: resting ? 1 : 0,
       drinking: butterfly.drinking,
+      smelling: sim.scent?.strength ?? 0,
       bloom: resting ? flowerCentre(butterfly.plantId) : undefined,
     });
-    female.update(dt, time, pose);
+    player.update(dt, time, pose);
     shade.place(0, butterfly.x, butterfly.y, butterfly.z);
     sim.males.forEach((male, i) => {
       const feeding = male.feedingAt !== null;
@@ -110,11 +124,16 @@ export function createFlightStage(
       males[i].root.visible = camera.position.distanceTo(males[i].root.position) > (male.landing ? 0.65 : 2);
       shade.place(i + 1, male.x, male.y, male.z);
     });
+    if (sim.scent) {
+      scent?.update(dt, time, sim.scent, butterfly);
+      waiting?.update(dt, time, sim.scent.trail);
+    }
     eggs.update(time);
     perchRing.update(time, sim.inReach);
     wind.update(
       dt,
-      sim.gust,
+      // The view of a pair stays clear.
+      sim.scent && butterfly.mode !== 'flying' ? { ...sim.gust, active: false } : sim.gust,
       butterfly.y,
       butterfly,
       Math.min(1, butterfly.glide),
@@ -143,11 +162,12 @@ export function createFlightStage(
       climb: (Math.PI / 2) * (1 - over),
       spread: ramp(progress, 0.6, 0.94),
     });
-    female.update(dt, time, pose);
-    female.root.visible = progress > 0.12;
-    female.root.scale.setScalar(0.55 + 0.45 * out);
+    player.update(dt, time, pose);
+    player.root.visible = progress > 0.12;
+    player.root.scale.setScalar(0.55 + 0.45 * out);
     shade.show(progress > 0.68);
     eggs.show(progress > 0.62);
+    scent?.show(progress > 0.7);
     for (const male of males) if (progress < 0.75) male.root.visible = false;
   }
 
@@ -161,10 +181,11 @@ export function createFlightStage(
     sim,
     subject() {
       const folded = pose.rest > 0.5;
-      const centre = female.root.position.clone();
+      const centre = player.root.position.clone();
       // Folded wings stand tall. Open ones reach wide.
-      centre.y += folded ? 0.42 : 0.05;
-      return { centre, yaw: pose.yaw, size: folded ? 1.6 : 2.35 };
+      const upright = folded && kind === 'butterfly';
+      centre.y += upright ? 0.42 : 0.05;
+      return { centre, yaw: pose.yaw, size: upright ? 1.6 : 2.35 };
     },
     emerge(dt, time, progress) {
       drawEmerging(dt, time, progress);
@@ -177,22 +198,112 @@ export function createFlightStage(
     update(dt, time, input) {
       const events = sim.step(dt, input);
       for (const event of events) {
-        if (event.type === 'caught') female.beat(event.side === 'left' ? -1 : 1);
+        if (event.type === 'caught') player.beat(event.side === 'left' ? -1 : 1);
         if (event.type === 'flutter' && input.press) {
-          female.beat(input.press === 'left' ? -1 : 1);
+          player.beat(input.press === 'left' ? -1 : 1);
         }
       }
       draw(dt, time);
-      chase.update(dt, sim.phase, sim.butterfly);
+      const { mode, plantId } = sim.butterfly;
+      const pair =
+        sim.scent && mode !== 'flying' ? sim.flowers.find(({ id }) => id === plantId) : null;
+      chase.update(dt, sim.phase, sim.butterfly, pair);
       return events;
     },
     dispose() {
-      female.dispose();
+      player.dispose();
       for (const male of males) male.dispose();
       wind.dispose();
       eggs.dispose();
+      scent?.dispose();
+      waiting?.dispose();
       perchRing.dispose();
       shade.dispose();
+    },
+  };
+}
+
+/** The females at the end of each trail, and the males who beat him to all but the last. */
+function createWaitingFemales(
+  scene: Scene,
+  assets: AssetManager,
+  adult: SpeciesConfig['adult'],
+  camera: PerspectiveCamera,
+) {
+  const pairs = Array.from({ length: adult.eggsToLay }, (_, i) => ({
+    her: createButterflyVisual(scene, assets, adult.femaleModelKey, 'female', 1.3 * i, 'emperor'),
+    rival:
+      i + 1 < adult.eggsToLay
+        ? createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 2.1 * i, 'emperor')
+        : null,
+    trail: null as ScentTrail | null,
+  }));
+  const pose: ButterflyPose = {
+    x: 0, y: 0, z: 0, yaw: 0, turnRate: 0, bank: 0, soar: 0, rest: 1, climb: 0, spread: 1,
+  };
+  // More heather to either side of her, for the males to sit on.
+  const leaves = heathClump();
+  const sprays = paintHeath(false);
+  const heather = new MeshLambertMaterial({ map: sprays, alphaTest: 0.42, side: DoubleSide });
+  const seats = new Group();
+  for (const side of [-1, 1]) {
+    const seat = new Mesh(leaves, heather);
+    seat.position.x = side;
+    seat.rotation.y = side * 1.3;
+    seat.scale.set(1.15, HEATHER_TOP / 0.74, 1.15);
+    seat.castShadow = seat.receiveShadow = true;
+    seats.add(seat);
+  }
+  scene.add(seats);
+  function hide() {
+    seats.visible = false;
+    for (const { her, rival } of pairs) {
+      her.root.visible = false;
+      if (rival) rival.root.visible = false;
+    }
+  }
+  hide();
+  return {
+    update(dt: number, time: number, now: ScentTrail) {
+      pairs[now.index].trail = now;
+      hide();
+      let closest = SEE_HER;
+      for (const { her, rival, trail } of pairs) {
+        if (!trail) continue;
+        const { source, windX, windZ } = trail;
+        const away = Math.hypot(camera.position.x - source.x, camera.position.z - source.z);
+        if (away >= SEE_HER) continue;
+        her.root.visible = true;
+        if (away < closest) {
+          closest = away;
+          seats.visible = true;
+          seats.position.set(source.x + windX * BESIDE.down, 0, source.z + windZ * BESIDE.down);
+          seats.rotation.y = Math.atan2(windX, windZ);
+          for (const seat of seats.children) seat.position.x = Math.sign(seat.position.x) * BESIDE.across;
+        }
+        // She sits facing down the wind, towards whoever follows it to her.
+        Object.assign(pose, {
+          x: source.x, y: HEATHER_TOP, z: source.z, yaw: Math.atan2(windX, -windZ),
+        });
+        her.update(dt, time, pose);
+        if (!rival) continue;
+        // The other male has the side that is left free by the player.
+        rival.root.visible = true;
+        pose.x = source.x + windX * BESIDE.down - windZ * BESIDE.across;
+        pose.z = source.z + windZ * BESIDE.down + windX * BESIDE.across;
+        pose.yaw += Math.PI;
+        rival.update(dt, time, pose);
+      }
+    },
+    dispose() {
+      for (const { her, rival } of pairs) {
+        her.dispose();
+        rival?.dispose();
+      }
+      scene.remove(seats);
+      leaves.dispose();
+      sprays.dispose();
+      heather.dispose();
     },
   };
 }

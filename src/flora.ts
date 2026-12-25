@@ -41,7 +41,10 @@ import {
   PUPATION_CHRYSALIS,
   PUPATION_CLIMB_END,
 } from './game/simulation';
+import { bogAsphodel, brambleBush, heatherBush } from './moorPlants';
+import { buildCocoon } from './cocoon';
 import { followSeasons } from './seasonShade';
+import type { SpeciesConfig } from './data/species';
 import type {
   PlantInstance,
   PupationStem,
@@ -104,6 +107,9 @@ export function createFloraVisuals(
   scene: Scene,
   layout: WorldLayout,
   assets: AssetManager,
+  pupa: SpeciesConfig['pupa'] = 'chrysalis',
+  /** Heather is not in flower in spring. */
+  spring = false,
 ): FloraVisuals {
   const container = new Group();
   scene.add(container);
@@ -170,10 +176,48 @@ export function createFloraVisuals(
     vertexColors: true,
     side: DoubleSide,
   });
+  // The same arch as the oak leaf, in white bark.
+  const birchBarkMat = new MeshLambertMaterial({
+    color: 0xc9c2b3,
+    vertexColors: false,
+    side: DoubleSide,
+    map: paintBirchBark(),
+  });
   const woodyStemMat = new MeshLambertMaterial({
     color: 0x6f5737,
     flatShading: true,
   });
+
+  // The moor's plants are each a single coloured mesh, made the first time one is needed.
+  const coloured = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
+  const bellMat = new MeshLambertMaterial({ vertexColors: true, emissive: 0x3c1c38, emissiveIntensity: 0.3 });
+  const moorGeos = new Map<string, BufferGeometry[]>();
+  function moorPlant(kind: PlantInstance['kind']): BufferGeometry[] {
+    let shapes = moorGeos.get(kind);
+    if (!shapes) {
+      if (kind === 'heather') {
+        const { leaves, flowers } = heatherBush(!spring);
+        shapes = spring ? [leaves] : [leaves, flowers];
+      } else shapes = [kind === 'bramble' ? brambleBush() : bogAsphodel()];
+      moorGeos.set(kind, shapes);
+    }
+    return shapes;
+  }
+
+  /** Last summer's bells, faded to brown. One copy serves every plant. */
+  let faded: BufferGeometry | null = null;
+  function overBloom(geo: BufferGeometry): BufferGeometry {
+    if (faded) return faded;
+    faded = geo.clone();
+    const ink = faded.getAttribute('color');
+    for (let i = 0; ink && i < ink.count; i++) {
+      const light = ink.getX(i);
+      if (light > ink.getY(i) * 1.3 && ink.getZ(i) > ink.getY(i)) {
+        ink.setXYZ(i, light * 0.42, light * 0.27, light * 0.16);
+      }
+    }
+    return faded;
+  }
 
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
@@ -188,6 +232,11 @@ export function createFloraVisuals(
     const modelKey = `plant.${plant.kind}`;
     const custom = assets.instantiate(modelKey);
     const edibleParts: Group[] = [];
+    if (custom && plant.kind === 'heather' && spring) {
+      custom.traverse((part) => {
+        if (part instanceof Mesh) part.geometry = overBloom(part.geometry);
+      });
+    }
 
     const arm = custom?.getObjectByName('SiliqueArm');
     if (custom) {
@@ -233,6 +282,12 @@ export function createFloraVisuals(
         fruitMat,
         podMat,
       );
+    } else if (plant.kind !== 'buttercup') {
+      moorPlant(plant.kind).forEach((geo, part) => {
+        const mesh = new Mesh(geo, part ? bellMat : coloured);
+        mesh.castShadow = mesh.receiveShadow = true;
+        root.add(mesh);
+      });
     } else {
       buildButtercup(
         root,
@@ -267,6 +322,7 @@ export function createFloraVisuals(
     });
   }
 
+  const deadFronds = new Map<MeshLambertMaterial, MeshLambertMaterial>();
   // Shelters: stationary shade disc on the moss + high-clearance swaying foliage canopy.
   const shelterSwayGroups: {
     canopy: Group;
@@ -301,14 +357,25 @@ export function createFloraVisuals(
         fernMat,
       );
     } else {
-      const leaf = new Mesh(oakCanopyGeo, oakLeafMat);
-      leaf.name = 'OakCurl';
+      const bark = shelter.kind === 'birch_bark';
+      const leaf = new Mesh(oakCanopyGeo, bark ? birchBarkMat : oakLeafMat);
+      leaf.name = bark ? 'BirchCurl' : 'OakCurl';
       canopy.add(leaf);
     }
     canopy.traverse((obj) => {
       if (obj instanceof Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
+        if (shelter.kind === 'fern' && pupa === 'cocoon' && spring) {
+          // On the open moor last year's bracken is still brown in April.
+          let dead = deadFronds.get(obj.material);
+          if (!dead) {
+            dead = obj.material.clone() as MeshLambertMaterial;
+            dead.userData.bracken = true;
+            deadFronds.set(obj.material, dead);
+          }
+          obj.material = dead;
+        }
         obj.material.userData.shelter = true;
       }
     });
@@ -326,6 +393,7 @@ export function createFloraVisuals(
     woodyStemMat,
     darkLeafMat,
     assets,
+    pupa,
   );
   container.add(stemVisual.root);
 
@@ -346,7 +414,7 @@ export function createFloraVisuals(
         }`,
       );
     };
-    followSeasons(obj.material);
+    followSeasons(obj.material, false, obj.material.userData.bracken ? { uAutumn: { value: 1 } } : {});
   });
 
   const tip = new Vector3();
@@ -549,6 +617,13 @@ export function createFloraVisuals(
       fernCrownGeo.dispose();
       fernFrondGeo.dispose();
       oakCanopyGeo.dispose();
+      for (const geo of [...moorGeos.values()].flat()) geo.dispose();
+      faded?.dispose();
+      for (const material of deadFronds.values()) material.dispose();
+      coloured.dispose();
+      bellMat.dispose();
+      birchBarkMat.map?.dispose();
+      birchBarkMat.dispose();
       stemMat.dispose();
       fruitMat.dispose();
       podMat.dispose();
@@ -861,6 +936,7 @@ function buildFernShelter(
 function oakBlade() {
   const positions: number[] = [],
     colours: number[] = [],
+    uv: number[] = [],
     indices: number[] = [];
   const c = new Color();
   for (let i = 0; i <= 40; i++) {
@@ -874,6 +950,7 @@ function oakBlade() {
       const fold = 0.07 * Math.sin(31 * t + 3 * s) * s;
       const y = arch * (1.3 - 0.16 * s * s - 0.05 * x + fold) - 0.012;
       positions.push(x, y, s * span);
+      uv.push(t, j / 8);
       c.setHex(j === 4 ? 0xb98550 : 0x935836).multiplyScalar(
         0.48 + 0.36 * arch + 0.15 * Math.cos(39 * t + s),
       );
@@ -885,6 +962,7 @@ function oakBlade() {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -900,6 +978,7 @@ function buildPupationStem(
   woodyMat: MeshLambertMaterial,
   leafMat: MeshLambertMaterial,
   assets: AssetManager,
+  pupa: SpeciesConfig['pupa'],
 ) {
   const root = new Group();
   root.position.set(stem.x, 0, stem.z);
@@ -966,13 +1045,17 @@ function buildPupationStem(
   chrysalis.rotation.z = CHRYSALIS_LEAN;
   chrysalis.visible = false;
 
-  const customChrysalis = assets.instantiate('chrysalis.orange_tip');
+  const cocoon = pupa === 'cocoon' ? buildCocoon() : null;
+  const customChrysalis = cocoon ? null : assets.instantiate('chrysalis.orange_tip');
   let lid: Mesh | null = null;
 
   const cap = customChrysalis?.getObjectByName('CaseLid');
   const thorn = customChrysalis?.getObjectByName('ThornCase');
   if (cap instanceof Mesh) lid = cap;
-  if (customChrysalis) {
+  if (cocoon) {
+    chrysalis.add(cocoon.root);
+    owned.push(cocoon);
+  } else if (customChrysalis) {
     chrysalis.add(customChrysalis);
   } else {
     const chrysalisMat = new MeshLambertMaterial({
@@ -996,10 +1079,12 @@ function buildPupationStem(
     owned.push(upperGeo, lowerGeo, chrysalisMat);
   }
   // Its own copies, so ageing one chrysalis never stains the loaded model.
+  // A cocoon is built afresh each time and looks after its own.
   const skins: { material: MeshLambertMaterial; base: Color; glow: Color; glowLevel: number }[] = [];
   chrysalis.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     obj.castShadow = true;
+    if (cocoon) return;
     const material = obj.material.clone();
     obj.material = material;
     owned.push(material);
@@ -1038,6 +1123,13 @@ function buildPupationStem(
      */
     form(progress: number) {
       const soft = (1 - progress) ** 2;
+      if (cocoon) {
+        // Spun round the caterpillar where it clings, from a thin veil to a tough case.
+        this.lean = -0.06;
+        cocoon.thicken(progress);
+        chrysalis.position.set(CHRYSALIS_OUT + 0.06, 1.05, 0);
+        return;
+      }
       if (thorn) {
         // Stride ends upright, centred 0.265 from the axis, between 0.56 and 1.59.
         // Lean out only after the switch. The tail pad then meets the bark.
@@ -1054,13 +1146,14 @@ function buildPupationStem(
     },
     spin(progress: number) {
       nest.rotation.y = -stem.side;
-      silk.visible = progress > 0;
+      silk.visible = progress > 0 && !cocoon;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
       silk.scale.x = thorn ? 1 + 0.35 * (1 - Math.min(1, progress)) : 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.
       silkGeo.setDrawRange(0, Math.floor((silkLength / 24) * Math.min(1, progress)) * 24);
     },
     age(brown: number, hatched: number) {
+      if (cocoon) return cocoon.open(hatched);
       for (const { material, base, glow, glowLevel } of skins) {
         material.color.copy(base);
         if (thorn) material.color.lerp(DRY_CASE, brown);
@@ -1118,6 +1211,26 @@ class SilkLoop extends Curve<Vector3> {
       Math.sin(angle) * 0.215,
     );
   }
+}
+
+/** White bark with dark cracks across it. */
+function paintBirchBark(): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not paint the bark');
+  ctx.fillStyle = '#d9d2c4';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 70; i++) {
+    // A fixed scatter: every curl of bark may look the same.
+    const x = (i * 53) % 128;
+    const y = (i * 89 + (i % 7) * 11) % 128;
+    ctx.fillStyle = i % 4 ? 'rgba(92,80,68,0.5)' : 'rgba(255,252,244,0.75)';
+    ctx.fillRect(x, y, 8 + ((i * 31) % 34), i % 5 ? 1.4 : 3.2);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
 
 function createDappledShadeMaterial(): MeshBasicMaterial {

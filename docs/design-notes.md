@@ -76,6 +76,32 @@ A level is one species, the place it lives, and the words that go with them. The
 - Choosing another level loads the page afresh with `?level=…`. That gives a phone back all the memory the last one used, and models it has already fetched come from its cache.
 - Never change a level's `id`. Players' journals are saved under it.
 
+## The Emperor Moth level
+
+A rough second level, built on 25 December 2026 to test the most at once: a new place, a day flight with no feeding, and following a scent. It need not stay second in the finished order.
+
+**The caterpillar half** follows the same rules as the Orange-tip, on a moor. In 400 simulated crawls on each level, the time taken and the hits from the wasp were almost the same.
+
+**The flight** is new:
+
+- A resting female sends a stream of scent down the wind (`src/game/scent.ts`). It is narrow beside her, spreads as it goes, and wavers. The player sees it as five glowing strands, violet far off and gold near her, with pulses running down the wind from her. They fade as he leaves the stream, and a soft chord fades with them.
+- Four females, one after another, 34 to 72 units apart. Another male has reached the first three already. Each time the wind turns and brings a new trail. The first trail blows straight to the player, to show what it is.
+- On the scent the winds come close together, and each one caught in a row carries him a little faster. That is the longer wind chain Adam asked for. Off the scent they are rare.
+- Nothing gives strength back. He cannot feed, so landing on flowers is no use and is not offered.
+- After four seconds without the scent on the first trail, or ten on the others, an arrow points back to it.
+- He always settles on the same side of her, facing the wind, and the camera draws back to show the group.
+
+Sixty simulated flights each, 25 December 2026: following the stream wins every time, even without catching one wind (34% of his strength left). Players who steer by smell alone and zigzag when they lose it win 60 of 60 catching most winds, 55 of 60 catching half, and 24 of 60 catching none. Not yet tried by a real player.
+
+**Made of code or borrowed until it has models:** the caterpillar is the Orange-tip's, recoloured in `src/caterpillarCoat.ts`. It has no tufts of hair. The cocoon, bramble, bog asphodel, birch bark, gorse, birches, boulders and heather carpet are all built or painted in code. The two moths and the flowering heather are Astra's models.
+
+**Not certain:**
+
+- No source names a predator for this species. The wasp is our inference.
+- Whether a female stops giving off scent once she has paired. The game does not claim it: another male is simply there already.
+- The adults cannot feed. [A UK breeder's care page](https://bugsandbutterflies.uk/pages/emperor-moth-care) says they have no working mouthparts, which agrees with the sources in the species list. Butterfly Conservation does not say either way.
+- The falling leaves in autumn are the woodland's oak leaves.
+
 ## Weather, seasons, and wet levels
 
 Later levels can follow the real UK season and weather for that species, the way this first clearing is a spring woodland. A Small Heath day on the hills wants bright upland light. A high-summer Cinnabar verge wants a warmer sky of its own.
@@ -112,7 +138,7 @@ Alongside day-flying moths like the Cinnabar, explore a **night-flying UK moth**
 - **Gameplay.** The moon could help with navigation or guidance, echoing how real moths orient themselves by moonlight.
 
 - **Two steps up in challenge.** Adam's idea, 24 December 2026, for a full game. First a day-flying moth that cannot feed: landing on flowers gives nothing back, so it is a race against the clock. Later a night-flying one: the same race, in the dark, finding the way by the moon. Each level adds one new thing to what the player already knows.
-- **Possible species: the Emperor moth.** The males fly by day and the females by night, and the adults do not feed. One species could cover both steps. Check the feeding claim against a strong source before it goes in a field note.
+- **The Emperor moth covers the first step** ([see above](#the-emperor-moth-level)). The males fly by day and the females by night, so a female could one day be the second.
 
 This is an idea to explore beside the other later levels. Version 1 stays the spring woodland clearing.
 
@@ -141,13 +167,14 @@ Every player's photos are their own, rather than the same butterfly on the same 
 - **A soft requirement.** One prompt a visit for each stage, in a calm moment, and only while that space is empty. A missed photo never fails anything.
 - **The macro look is only in the photo.** Background blur and darker corners are worked out once, when the shutter is pressed (`src/lens.ts`), so play costs nothing extra. The scene is drawn for the photo as if for a headset. That sounds odd, but it reuses the shaders that play has already built. Without it the phone would stop to build them all again.
 - **The journal is also the level menu.** One page for each species, with **Play** on it. There is no separate level screen to learn. Every finished level is open; nothing is locked.
-- **Photos stay on the player's own device,** in the browser's database (`src/photos.ts`). Nothing is uploaded. Clearing the browser's data clears them, and an iPhone may do that itself if the game goes unopened for a while in Safari, so each photo can be saved as a postcard with its name and date.
+- **Photos stay on the player's own device,** in the browser's database (`src/photos.ts`). Nothing is uploaded. Clearing the browser's data clears them, and an iPhone may do that itself if the game goes unopened for a while in Safari, so each photo can be saved to the device or shared, as a postcard with its name and date.
+- **A book beside the other buttons opens it.** It was only on the menus at first, and in the Field Guide behind the **?**. Adam had not guessed that it was there. The book also glows after a photo is kept.
 
 A possible extra: the first time the player touches a plant, the field-note card could show one of Adam's reference photos.
 
 ## Later: flight as a strength — longer wind-chain flights
 
-From the same playtest review, 24 December 2026. Parked for later levels.
+From the same playtest review, 24 December 2026. First tried in [the Emperor Moth level](#the-emperor-moth-level).
 
 Playtesters, including Adam, found flight the most fun part of the level. They sometimes landed by accident, or forgot to land and drink. Treat that as a strength. Later levels can have longer, more complex flights: catching a set number of air currents in succession to reach a distant destination or host plant. That adds variety and a sense of progression, without changing the calm first clearing.
 
@@ -166,7 +193,7 @@ The rules themselves have not changed: 400 identical games played out the same b
 The first two are done. The rest are parked beside the later ideas above.
 
 - **Left and Right in flight.** Raised by 20 px on 25 December 2026, clear of Android's gesture bar. Not yet tried on a phone.
-- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). It has a switch in the Field Guide. iPhones do not offer it to web pages, so the switch is not shown there.
+- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam did not notice it on his phone. The buzzes were as short as 14 milliseconds, so on the same day they were made two to three times longer, and a moult, a hit and finding a female were added. It has a switch in the Field Guide, and turning it on plays the strongest buzz as a check. A phone on silent may not vibrate at all. iPhones do not offer it to web pages, so the switch is not shown there.
 - **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.

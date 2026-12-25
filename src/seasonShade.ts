@@ -13,13 +13,14 @@ export const seasonUniforms = {
 /**
  * Call straight after setting the material's own onBeforeCompile and cache key.
  * `far` is for the painted backdrop, which has no surface for snow to lie on.
+ * `own` holds a plant to a season of its own.
  */
-export function followSeasons(material: Material, far = false) {
+export function followSeasons(material: Material, far = false, own: Partial<typeof seasonUniforms> = {}) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey.call(material);
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
-    Object.assign(shader.uniforms, seasonUniforms);
+    Object.assign(shader.uniforms, seasonUniforms, own);
     const at = far ? '#include <color_fragment>' : '#include <normal_fragment_maps>';
     shader.fragmentShader =
       'uniform float uAutumn;\nuniform float uSnow;\nuniform float uCold;\n' +

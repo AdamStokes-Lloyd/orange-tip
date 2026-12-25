@@ -7,6 +7,7 @@ import type { Vibration } from './vibration';
 import type { GuideNote, Level } from './data/levels';
 import type { StemMarker } from './stemMarker';
 import { WELL_COVERED } from './game/cover';
+import { flightStatus, isTired } from './flightWords';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
 import type { GameSimulation, RunStats } from './game/simulation';
@@ -42,6 +43,8 @@ export interface HudController {
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
+  /** Points out the journal, once there is a new photo in it. */
+  nudgeJournal(): void;
   /** Points out the camera, once there is a photo worth taking. */
   nudgePhoto(message: string): void;
   /** Puts every button and message out of sight while the camera is up. */
@@ -80,6 +83,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div id="vitality-pips" class="panel vitality-panel" aria-label="Vitality"></div>
         <button id="guide-btn" class="icon-btn" type="button" aria-label="Field guide" title="Field guide">?</button>
         <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound">♪</button>
+        <button id="book-btn" class="icon-btn book-btn journal-btn" type="button" aria-label="Field Journal" title="Field Journal">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6.6C10 5 7 4.4 3.6 4.6v13.2c3.4-.2 6.4.4 8.4 2 2-1.6 5-2.2 8.4-2V4.6C17 4.4 14 5 12 6.6Zm0 0v13.2" />
+          </svg>
+        </button>
       </div>
     </div>
 
@@ -122,7 +130,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
     <section id="title-overlay" class="overlay">
       <div class="journal-card" data-scrollable="true">
-        <p class="eyebrow">UK Butterfly Life Cycle · ${level.place}</p>
+        <p class="eyebrow">UK ${level.wings} Life Cycle · ${level.place}</p>
         <h1>${species.commonName}</h1>
         <p class="latin">${species.scientificName}</p>
         <p class="card-body">${level.intro}</p>
@@ -130,7 +138,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div class="title-btns">
           <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
           <div class="btn-row">
-            <button id="skip-btn" class="secondary-btn" type="button">${FLIGHT_BUTTON}</button>
+            <button id="skip-btn" class="secondary-btn" type="button">${level.wings} Flight</button>
             <button class="secondary-btn journal-btn" type="button">Field Journal</button>
           </div>
         </div>
@@ -148,7 +156,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
         </div>
         <div class="controls-hint">
           ${CONTROLS}
-          <span><strong>Energy:</strong> Land on ${words.flowers} to drink</span>
+          ${
+            species.adult.scent
+              ? '<span><strong>Scent:</strong> Fly into the wind, along the glowing strands</span>'
+              : `<span><strong>Energy:</strong> Land on ${level.flight.flowers} to drink</span>`
+          }
         </div>
         <div class="quality-setting">
           <span>Photos and levels</span>
@@ -186,7 +198,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div id="end-prints" class="prints small"></div>
         <dl id="end-stats" class="stats-grid"></dl>
         <div class="title-btns">
-          <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
+          <button id="next-btn" class="primary-btn" type="button">Fly as a ${level.wings}</button>
           <div class="btn-row">
             <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
             <button class="secondary-btn journal-btn" type="button">Field Journal</button>
@@ -237,6 +249,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const coverLeaf = root.querySelector<SVGElement>('#cover-leaf')!;
   const viewBtn = root.querySelector<HTMLButtonElement>('#view-btn')!;
   const cameraBtn = root.querySelector<HTMLButtonElement>('#camera-btn')!;
+  const bookBtn = root.querySelector<HTMLButtonElement>('#book-btn')!;
   const endPrints = root.querySelector<HTMLElement>('#end-prints')!;
   const stemMarker = root.querySelector<HTMLElement>('#stem-marker')!;
   const guideBtn = root.querySelector<HTMLButtonElement>('#guide-btn')!;
@@ -385,6 +398,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   for (const button of root.querySelectorAll('.journal-btn')) {
     button.addEventListener('click', () => {
       setGuideOpen(false);
+      bookBtn.classList.remove('golden');
       callbacks.onJournal();
     });
   }
@@ -455,7 +469,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     endEyebrow.textContent = won
       ? 'Field Journal · Life Cycle Complete'
       : 'Field Journal · Worn Out';
-    endTitle.textContent = won ? 'The Cycle Begins Again' : 'Too Tired to Fly On';
+    endTitle.textContent = won ? level.flight.wonTitle : 'Too Tired to Fly On';
     endFact.textContent = won ? adult.layingFact : adult.exhaustedNote;
     nextGoesToCrawl = won;
     showEndButtons(
@@ -463,7 +477,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       won ? 'Fly Again' : 'Start from the Caterpillar',
     );
     showEndStats([
-      ['Eggs laid', `${stats.eggsLaid} / ${adult.eggsToLay}`],
+      [level.flight.counted, `${stats.eggsLaid} / ${adult.eggsToLay}`],
       ['Currents caught', stats.currentsCaught],
       ['Most in a row', stats.bestChain],
       ['Time in the air', clockLabel(stats.elapsedSeconds)],
@@ -495,11 +509,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
     syncFullscreen,
     setFlightWaiting(waiting) {
       skipBtn.disabled = waiting;
-      skipBtn.textContent = waiting ? 'Fetching…' : FLIGHT_BUTTON;
+      skipBtn.textContent = waiting ? 'Fetching…' : `${level.wings} Flight`;
     },
     nudgeView() {
       nudging = true;
       showToast('Lost among the leaves? Tap View to look from above.');
+    },
+    nudgeJournal() {
+      bookBtn.classList.add('golden');
     },
     nudgePhoto(message) {
       cameraBtn.classList.add('golden');
@@ -639,7 +656,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       seasonText.classList.add('arriving');
     },
     syncFlight(flight, crawl) {
-      const { phase, butterfly, gust, stats, adult } = flight;
+      const { phase, butterfly, gust } = flight;
       const inPlay = phase === 'waiting' || phase === 'flying';
       setFlying(true);
       releaseHide();
@@ -663,17 +680,12 @@ export function createHud(callbacks: HudCallbacks): HudController {
         return;
       }
 
-      const energy = Math.round(butterfly.energy);
-      instarBadge.textContent = `Eggs ${stats.eggsLaid}/${adult.eggsToLay}`;
-      growthPct.textContent = `Energy ${energy}%`;
-      growthFill.style.width = `${energy}%`;
-      growthFill.classList.toggle('low', energy < 30);
-      goalLabel.textContent =
-        butterfly.mode === 'laying'
-          ? 'Laying an egg…'
-          : butterfly.drinking
-            ? 'Drinking nectar…'
-            : 'Find plants with no egg';
+      const status = flightStatus(flight, level.flight);
+      instarBadge.textContent = status.badge;
+      growthPct.textContent = status.meter;
+      growthFill.style.width = `${Math.round(butterfly.energy)}%`;
+      growthFill.classList.toggle('low', isTired(flight));
+      goalLabel.textContent = status.goal;
 
       for (const side of ['left', 'right'] as const) {
         const coming = gust.active && gust.side === side && butterfly.mode === 'flying';
@@ -682,36 +694,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         wings[side].style.setProperty('--gap', coming ? `${1 - gust.approach}` : '1');
       }
 
-      if (phase === 'waiting') {
-        setPill('Push the stick to fly', 'golden');
-      } else if (butterfly.weary !== null && butterfly.mode === 'flying') {
-        setPill(`Worn out! Land on a flower: ${Math.ceil(butterfly.weary)}`, 'danger');
-      } else if (butterfly.mode === 'laying') {
-        setPill('Laying a single egg…', 'golden');
-      } else if (butterfly.mode !== 'flying') {
-        setPill(butterfly.drinking ? 'Drinking nectar' : 'Push the stick to fly on');
-      } else if (energy < 30) {
-        setPill('Tired: let go above a host plant to drink', 'danger');
-      } else if (gust.active && stats.currentsCaught < 3) {
-        // Only until the idea is clear. After that the wing itself is enough.
-        setPill(
-          gust.ripe
-            ? `Now! Tap ${gust.side === 'left' ? 'Left' : 'Right'}`
-            : `Wind from the ${gust.side}: get ready`,
-          gust.ripe ? 'golden' : 'safe',
-        );
-      } else if (butterfly.glide > 0) {
-        setPill(
-          butterfly.chain > 1 ? `Riding the wind ×${butterfly.chain}` : 'Riding the wind',
-          'golden',
-        );
-      } else if (flight.inReach && stats.flowersVisited < 4) {
-        setPill('Let go of the stick to land', 'golden');
-      } else if (stats.flowersVisited < 1) {
-        setPill(`Fly over ${words.flowers}`);
-      } else {
-        setPill(null);
-      }
+      setPill(status.pill?.text ?? null, status.pill?.tone);
     },
     dispose() {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
@@ -744,8 +727,6 @@ const CONTROLS = `
           <span><strong>Looking:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
           <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>
           <span><strong>Photos:</strong> Camera button · One of each stage</span>`;
-
-const FLIGHT_BUTTON = 'Butterfly Flight';
 
 function guideLine({ swatch, name, scientificName, text }: GuideNote): string {
   return `

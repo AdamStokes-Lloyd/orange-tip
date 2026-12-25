@@ -9,6 +9,9 @@ const GLIDE_BACK = 6.3;
 const REST_BACK = 3.5;
 const REST_RISE = 1.15;
 const REST_DROP = 0.1;
+/** Far enough back to hold two moths, or three, side by side. */
+const PAIR_BACK = { upright: 6.7, sideways: 5.7 };
+const PAIR_RISE = 2.7;
 const TURN_CATCH_UP = 2.8;
 const CATCH_UP = 6.5;
 const END_ORBIT = 0.3;
@@ -20,7 +23,13 @@ export interface ChaseCamera {
    * says where that view is, so that another camera can finish its move there.
    */
   ready(butterfly: Readonly<ButterflyState>): { eye: Vector3; look: Vector3 };
-  update(dt: number, phase: FlightPhase, butterfly: Readonly<ButterflyState>): void;
+  /** `pair` is the place to look at while he rests beside a female. */
+  update(
+    dt: number,
+    phase: FlightPhase,
+    butterfly: Readonly<ButterflyState>,
+    pair?: Readonly<{ x: number; z: number }> | null,
+  ): void;
 }
 
 export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
@@ -35,6 +44,9 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
   let roll = 0;
   /** 0 in the air, 1 at rest on a flower. */
   let settled = 0;
+  /** Moves the view from him to the pair of them. */
+  let shiftX = 0;
+  let shiftZ = 0;
 
   function place(butterfly: Readonly<ButterflyState>) {
     // A tall phone shows less to each side, so stand further off.
@@ -44,14 +56,14 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
     const forwardX = Math.sin(yaw);
     const forwardZ = -Math.cos(yaw);
     eye.set(
-      butterfly.x - forwardX * distance,
+      butterfly.x + shiftX - forwardX * distance,
       butterfly.y + rise,
-      butterfly.z - forwardZ * distance,
+      butterfly.z + shiftZ - forwardZ * distance,
     );
     lookGoal.set(
-      butterfly.x + forwardX * ahead,
+      butterfly.x + shiftX + forwardX * ahead,
       butterfly.y - drop,
-      butterfly.z + forwardZ * ahead,
+      butterfly.z + shiftZ + forwardZ * ahead,
     );
   }
 
@@ -77,7 +89,7 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
       look.copy(lookGoal);
       return { eye, look: lookGoal };
     },
-    update(dt, phase, butterfly) {
+    update(dt, phase, butterfly, pair) {
       const resting = butterfly.mode !== 'flying' || phase === 'waiting';
       const ended = phase === 'laid' || phase === 'exhausted';
       if (ended) yaw += END_ORBIT * dt;
@@ -87,12 +99,15 @@ export function createChaseCamera(camera: PerspectiveCamera): ChaseCamera {
           Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-TURN_CATCH_UP * dt));
       }
       const settle = 1 - Math.exp(-2.6 * dt);
-      const goal = resting ? REST_BACK : butterfly.glide > 0 ? GLIDE_BACK : BACK;
+      const pairBack = camera.aspect < 0.75 ? PAIR_BACK.upright : PAIR_BACK.sideways;
+      const goal = pair ? pairBack : resting ? REST_BACK : butterfly.glide > 0 ? GLIDE_BACK : BACK;
       settled += ((resting ? 1 : 0) - settled) * settle;
       back += (goal - back) * settle;
-      rise += ((resting ? REST_RISE : 1.8) - rise) * settle;
+      rise += ((pair ? PAIR_RISE : resting ? REST_RISE : 1.8) - rise) * settle;
       ahead += ((resting ? 0 : 2.2) - ahead) * settle;
       drop += ((resting ? REST_DROP : 0.5) - drop) * settle;
+      shiftX += ((pair ? pair.x - butterfly.x : 0) - shiftX) * settle;
+      shiftZ += ((pair ? pair.z - butterfly.z : 0) - shiftZ) * settle;
       place(butterfly);
       const follow = 1 - Math.exp(-CATCH_UP * dt);
       camera.position.lerp(eye, follow);
