@@ -33,6 +33,19 @@ export interface AssetManager {
   hasCustomModel(key: string): boolean;
 }
 
+/** Long enough for a phone to finish changing from Wi-Fi to mobile data. */
+const RETRY_AFTER_MS = 800;
+
+/** One hiccup should not leave the plain built-in models up for the whole visit. */
+async function tryTwice<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    return load();
+  }
+}
+
 /** Stop waiting once nothing at all has arrived for this long. */
 const STALL_MS = 15000;
 
@@ -84,11 +97,12 @@ export function createAssetManager(
     try {
       const loaded = await guard.watch(
         // Always check for a newer list. A saved one would leave out new models.
-        fetch(manifestUrl, { cache: 'no-cache' }).then((response) =>
-          response.ok ? (response.json() as Promise<AssetManifest>) : null,
-        ),
+        tryTwice(async () => {
+          const response = await fetch(manifestUrl, { cache: 'no-cache' });
+          if (!response.ok) throw new Error(`The model list answered ${response.status}`);
+          return (await response.json()) as AssetManifest;
+        }),
       );
-      if (!loaded) return;
       manifest = loaded;
     } catch {
       // Running offline or manifest unavailable — procedural fallbacks handle everything.
@@ -106,13 +120,15 @@ export function createAssetManager(
     const downloads = entries.map(async ([key, entry], index) => {
       try {
         const gltf = await guard.watch(
-          loader.loadAsync(entry.glb!, (event) => {
-            guard.alive();
-            // Compressed responses can report more bytes than their stated total.
-            if (event.lengthComputable) {
-              report(index, Math.min(0.95, event.loaded / event.total));
-            }
-          }),
+          tryTwice(() =>
+            loader.loadAsync(entry.glb!, (event) => {
+              guard.alive();
+              // Compressed responses can report more bytes than their stated total.
+              if (event.lengthComputable) {
+                report(index, Math.min(0.95, event.loaded / event.total));
+              }
+            }),
+          ),
         );
         gltf.scene.animations = gltf.animations;
         const normalised = normaliseModel(gltf.scene, entry);

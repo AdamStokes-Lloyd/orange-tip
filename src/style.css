@@ -108,6 +108,32 @@ body {
   pointer-events: none;
 }
 
+/* Where the left thumb goes, until it has been there. */
+#stick.resting {
+  left: calc(max(18px, env(safe-area-inset-left)) + 84px);
+  top: auto;
+  bottom: calc(max(40px, env(safe-area-inset-bottom)) + 6px);
+  margin: 0 0 0 -74px;
+  opacity: 0.45;
+  scale: 0.8;
+  transform-origin: 50% 100%;
+}
+
+#stick.resting #knob {
+  animation: stick-hint 2.4s ease-in-out infinite;
+}
+
+@keyframes stick-hint {
+  0%,
+  35%,
+  100% {
+    translate: 0 0;
+  }
+  65% {
+    translate: 0 -26px;
+  }
+}
+
 #knob {
   position: absolute;
   left: 50%;
@@ -348,6 +374,9 @@ body {
     bottom: calc(max(22px, env(safe-area-inset-bottom)) + 106px);
     max-width: min(72vw, 28rem);
   }
+  .in-flight .status-pill {
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 126px);
+  }
 }
 
 /* From above the caterpillar is mid-screen, where the lifted line would cover it.
@@ -389,6 +418,32 @@ body {
   letter-spacing: 0.01em;
 }
 
+/* How much of the caterpillar is under cover: an outline that fills from the stem. */
+.cover-leaf {
+  position: absolute;
+  top: 11px;
+  width: 15px;
+  height: 15px;
+  overflow: visible;
+  fill: none;
+  stroke: rgba(255, 253, 246, 0.6);
+  stroke-width: 1.6;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.cover-leaf.some {
+  opacity: 0.9;
+}
+
+.cover-leaf-fill {
+  fill: #d6f5c9;
+  stroke: none;
+  transform: scale(var(--cover, 0));
+  transform-origin: 4px 20px;
+  transition: transform 0.2s ease;
+}
+
 .hide-btn-sub {
   font-size: 10px;
   opacity: 0.88;
@@ -416,8 +471,9 @@ body {
 /* One button for each wing, both within reach of the right thumb. */
 .wing-btns {
   position: fixed;
-  right: max(10px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  /* Quick taps here must not catch Android's swipe-up bar in full screen. */
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 20px);
   display: flex;
   gap: 6px;
 }
@@ -756,21 +812,82 @@ body {
   cursor: pointer;
 }
 
-/* Keep Begin on screen when the card has to scroll on a sideways phone. */
+/* Keep the buttons on screen when a card has to scroll. They reach over the
+   card's bottom edge, so no stray line of text shows beneath them. */
 .title-btns {
   position: sticky;
-  bottom: 0;
+  bottom: -22px;
+  margin-bottom: -22px;
+  padding: 8px 0 22px;
   background: var(--parchment-solid);
 }
 
-/* Side by side when there is little height to spare. */
+/* Keys are no use to a phone. */
+@media (hover: none) and (pointer: coarse) {
+  .for-keyboard {
+    display: none;
+  }
+}
+
+/* A sideways phone has width to spare, but very little height. */
 @media (max-height: 520px) {
+  .journal-card {
+    width: min(92vw, 660px);
+    max-height: calc(100dvh - 20px);
+    padding: 14px 20px 12px;
+  }
+  .overlay {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .journal-card .eyebrow {
+    margin-bottom: 2px;
+  }
+  .journal-card h1,
+  .journal-card h2 {
+    font-size: 23px;
+  }
+  .latin {
+    display: none;
+  }
+  .card-body {
+    margin: 6px 0 8px;
+    font-size: 13.5px;
+    line-height: 1.42;
+  }
+  .controls-hint {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 2px 14px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+  }
+  .journal-card .stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 6px;
+    margin: 8px 0;
+  }
+  /* Six sit better as two rows of three than as five and a leftover. */
+  .journal-card .stats-grid:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .journal-card .stats-grid > div {
+    padding: 5px 9px;
+  }
   .title-btns {
     display: flex;
     gap: 8px;
+    bottom: -12px;
+    margin-bottom: -12px;
+    padding: 6px 0 12px;
   }
   .title-btns .secondary-btn {
     margin-top: 0;
+  }
+  .journal-card .guide-header {
+    top: -14px;
+    margin-top: -14px;
+    padding-top: 14px;
   }
 }
 

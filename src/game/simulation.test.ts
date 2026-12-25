@@ -197,6 +197,10 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
     expect(bites).toEqual([1, 2, 3].map((n) => Math.ceil((n - paused) * fps * 5 / 6 - 1e-9)));
     expect(host.bitesRemaining).toBe(0);
     expect(sim.caterpillar.munchProgress).toBe(0);
+    // The goal line says to move on, until it does.
+    expect(sim.caterpillar.onEatenPlant).toBe(true);
+    expect(crawlTowards(sim, 0, 0, 0.2).arrived).toBe(true);
+    expect(sim.caterpillar.onEatenPlant).toBe(false);
   });
 
   it('stays in title phase until start() and clamps movement to the glade', () => {

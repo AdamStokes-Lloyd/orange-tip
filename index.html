@@ -6,6 +6,24 @@
       name="viewport"
       content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
+    <script>
+      // The game explains its own problems, but not if its script never arrives.
+      (function () {
+        function late() {
+          if (!document.querySelector('#boot-retry')) return;
+          document.querySelector('#boot-message').textContent =
+            'The woodland is not loading. Check your connection, then try again.';
+          document.querySelector('#boot-progress').hidden = true;
+          var retry = document.querySelector('#boot-retry');
+          retry.hidden = false;
+          retry.onclick = function () { location.reload(); };
+        }
+        window.bootLate = setTimeout(late, 40000);
+        addEventListener('error', function (event) {
+          if (event.target instanceof HTMLScriptElement && document.querySelector('#boot')) late();
+        }, true);
+      })();
+    </script>
     <meta name="theme-color" content="#e4cba6" />
     <link
       rel="icon"
