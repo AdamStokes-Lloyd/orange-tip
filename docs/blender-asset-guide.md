@@ -70,3 +70,7 @@ Change the matching `"glb"` field from `null` to its relative path:
 ```
 
 For unmarked assets, the loader automatically scales your mesh to match `targetHeight`, sits its base cleanly on `y = 0`, applies `yOffset` and `rotationY`, and falls back to the built-in procedural mesh if a file is missing or fails to load.
+
+### Emperor moths
+
+Keep the [Emperor](../art/orange-tip/README.md#emperor-moths) wings open at rest. Use the butterfly hinges, blade pivots, `Flex` and `Perch`. Each comb mesh pivots at its own base on the head (`AntennaLeft` and `AntennaRight`). Adults have no feeding rig. Leave off `firstLight` so the manifest can size the moth and place the wing roots at group height zero. Recheck the open span after editing any part, including the antennae, as the loader measures the full bounding box with morph targets.

@@ -76,21 +76,21 @@
       "rotationY": 0
     },
     "moth.emperor_male": {
-      "glb": null,
-      "targetHeight": 0.45,
+      "glb": "./models/emperor-male.glb",
+      "targetHeight": 0.356797,
       "later": true,
-      "yOffset": -0.2,
+      "yOffset": -0.216104,
       "rotationY": 0
     },
     "moth.emperor_female": {
-      "glb": null,
-      "targetHeight": 0.5,
+      "glb": "./models/emperor-female.glb",
+      "targetHeight": 0.445996,
       "later": true,
-      "yOffset": -0.2,
+      "yOffset": -0.270129,
       "rotationY": 0
     },
     "plant.heather": {
-      "glb": null,
+      "glb": "./models/heather.glb",
       "targetHeight": 1.7,
       "yOffset": 0,
       "rotationY": 0

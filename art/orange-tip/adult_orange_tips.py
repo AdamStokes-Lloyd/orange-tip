@@ -23,7 +23,7 @@ def pose(obj, name, coords):
         p.co = q
 
 
-def wings(male):
+def wings(male, atlas=atlas, outline=outline, label='Orange-tip scales'):
     # Two single-sided faces share the same outline but sample different
     # areas of one packed texture. The two hinges stay on the thorax.
     texture = atlas(male)
@@ -66,7 +66,7 @@ def wings(male):
                 obj = painted(name,geo,uv,texture,.83)
                 paper = obj.data.materials[0]
                 paper.use_backface_culling = True
-                paper.name = 'Orange-tip scales'
+                paper.name = label
                 obj.data.uv_layers.active.name = 'Scales'
             else:
                 obj = geo.build(name,paper)
@@ -182,23 +182,24 @@ def tongue(pigment):
     return obj
 
 
-for male in (False,True):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.preferences.filepaths.save_version = 0
-    forms.coll = bpy.context.scene.collection
-    pigment = mat('Fur and cuticle',rough=.62)
-    parts = [body(male,pigment),legs(pigment),tongue(pigment),*wings(male)]
-    sex = 'male' if male else 'female'
-    for obj in parts:
-        obj['firstLight'] = True
-    bpy.ops.export_scene.gltf(filepath=str(models/('orange-tip-'+sex+'.glb')),
-        export_animations=False, export_extras=True, export_vertex_color='ACTIVE')
-    bpy.ops.object.select_all(action='DESELECT')
-    for area in bpy.context.screen.areas:
-        if area.type == 'VIEW_3D':
-            view = area.spaces.active
-            view.overlay.show_overlays = False
-            view.shading.type = 'MATERIAL'
-            view.region_3d.view_distance = 2.25
-            view.region_3d.view_rotation = V((0,.49,-1)).to_track_quat('-Z','Y')
-    bpy.ops.wm.save_as_mainfile(filepath=str(here/('Orange-tip '+sex+'.blend')),compress=True)
+if __name__ == '__main__':
+    for male in (False,True):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.preferences.filepaths.save_version = 0
+        forms.coll = bpy.context.scene.collection
+        pigment = mat('Fur and cuticle',rough=.62)
+        parts = [body(male,pigment),legs(pigment),tongue(pigment),*wings(male)]
+        sex = 'male' if male else 'female'
+        for obj in parts:
+            obj['firstLight'] = True
+        bpy.ops.export_scene.gltf(filepath=str(models/('orange-tip-'+sex+'.glb')),
+            export_animations=False, export_extras=True, export_vertex_color='ACTIVE')
+        bpy.ops.object.select_all(action='DESELECT')
+        for area in bpy.context.screen.areas:
+            if area.type == 'VIEW_3D':
+                view = area.spaces.active
+                view.overlay.show_overlays = False
+                view.shading.type = 'MATERIAL'
+                view.region_3d.view_distance = 2.25
+                view.region_3d.view_rotation = V((0,.49,-1)).to_track_quat('-Z','Y')
+        bpy.ops.wm.save_as_mainfile(filepath=str(here/('Orange-tip '+sex+'.blend')),compress=True)
