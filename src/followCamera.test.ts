@@ -24,6 +24,7 @@ function stubLarva(x = 0, z = 0, yaw = 0) {
     position: new Vector3(x, 0.15, z),
     getYaw: () => state.yaw,
     getSideReach: () => 0,
+    subject: () => ({ centre: new Vector3(), yaw: 0, size: 1 }),
     setShowThrough: () => {},
     resetTrail: () => {},
     update: () => {},

@@ -21,8 +21,9 @@ interface AssetManifest {
 }
 
 export interface AssetManager {
-  /** Preload the .glb models in manifest.json, except those marked for later. */
+  /** Preload the .glb models that `wanted` names, except those marked for later. */
   loadManifest(
+    wanted: ReadonlySet<string>,
     onProgress?: (fraction: number) => void,
     /** Called once every model has been asked for, so later downloads queue behind them. */
     onRequested?: () => void,
@@ -95,6 +96,7 @@ export function createAssetManager(
   let laterDownload: Promise<void> | null = null;
 
   async function loadManifest(
+    wanted: ReadonlySet<string>,
     onProgress?: (fraction: number) => void,
     onRequested?: () => void,
   ): Promise<void> {
@@ -116,7 +118,7 @@ export function createAssetManager(
     }
 
     const entries = Object.entries(manifest.assets ?? {}).filter(
-      ([, entry]) => entry.glb,
+      ([key, entry]) => entry.glb && wanted.has(key),
     );
     later = entries.filter(([, entry]) => entry.later);
     const downloads = download(

@@ -32,6 +32,7 @@ export interface NatureAudio {
   playSip(): void;
   playEggLaid(): void;
   playWeary(): void;
+  playShutter(): void;
 }
 
 export function createNatureAudio(): NatureAudio {
@@ -333,6 +334,10 @@ export function createNatureAudio(): NatureAudio {
     },
     playWeary() {
       tone(392, 294, 0.5, 'triangle', 0.1);
+    },
+    playShutter() {
+      noiseBurst(0.03, 3200, 0.16);
+      setTimeout(() => noiseBurst(0.045, 2100, 0.12), 85);
     },
   };
 }

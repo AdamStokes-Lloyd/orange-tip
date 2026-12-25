@@ -57,7 +57,7 @@ beforeAll(async () => {
       }),
     }),
   });
-  await assets.loadManifest();
+  await assets.loadManifest(new Set(Object.keys(manifest.assets)));
   await assets.loadLater();
 });
 afterAll(() => vi.unstubAllGlobals());

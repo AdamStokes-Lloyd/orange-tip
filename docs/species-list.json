@@ -1,0 +1,3129 @@
+[
+ {
+  "id": "peacock",
+  "commonName": "Peacock",
+  "scientificName": "Aglais io",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Small Nettle",
+    "scientific": "Urtica urens",
+    "main": false
+   },
+   {
+    "name": "Hop",
+    "scientific": "Humulus lupulus",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Nettle bed: upright herb stems, feeding in a shared silk web near the top",
+  "habitat": "A wide range of habitats; often sheltered woodland clearings, rides and edges, and gardens",
+  "ukRange": "Throughout Britain and Ireland, spreading in the north",
+  "status": "Common. GB Red List 2022: Least Concern. Distribution up 36% (1975-2019), abundance down 3% (1976-2019).",
+  "caterpillarMonths": "May to July",
+  "adultMonths": "New adults July to August; hibernating adults fly again from late March or April",
+  "broodsPerYear": "1 (a small second brood in good years)",
+  "overwintersAs": "adult",
+  "pupationSite": "Hangs head-down from a branch or leaf stalk of a bush or tree, usually some distance from the nettles; sometimes on the nettles",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Buddleja, thistles, brambles, dandelions, Bluebell, Wild Teasel and others",
+  "predators": [
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "Woodland Trust lists birds. In a Stockholm University trial with Blue Tits, 1 of 34 Peacocks with eyespots was eaten against 13 of 20 with the eyespots blacked out (UPI report of the study)."
+   },
+   {
+    "name": "Mice (Apodemus) and other small mammals",
+    "evidence": "species",
+    "note": "Infrared cameras recorded mice attacking hibernating Peacocks and Small Tortoiseshells; Peacocks often survived by wing-flicking."
+   },
+   {
+    "name": "Parasitic wasps and flies",
+    "evidence": "species",
+    "note": "Attack the caterpillars; UK Butterflies names the wasp Phobocampe confusa."
+   }
+  ],
+  "standoutFacts": [
+   "Flicks its wings open to flash four eyespots, and hisses by rubbing its wings together, when a predator comes close.",
+   "Caterpillars live together in a silk web, jerk their bodies in unison when disturbed, bring up green fluid, then curl up and drop to the ground.",
+   "Spends the winter as an adult in outbuildings, hollow trees and woodpiles; the closed wings look like dead leaves."
+  ],
+  "playIdea": "Startle: keep the wings shut to look like a dead leaf, then flash the eyespots at exactly the right moment to scare off a bird or a mouse.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/peacock",
+   "https://www.ukbutterflies.co.uk/species.php?species=io",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/peacock/",
+   "https://www.upi.com/Science_News/2005/06/16/Butterfly-bluffs-with-eye-spots/78991118961207/",
+   "https://czaw.org/keyword/aglais-urticae"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "The two predator studies were read as a news report and an abstract listing, not as the full papers; both studies were made in Sweden."
+  ]
+ },
+ {
+  "id": "small-tortoiseshell",
+  "commonName": "Small Tortoiseshell",
+  "scientificName": "Aglais urticae",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Small Nettle",
+    "scientific": "Urtica urens",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Nettle bed: shared silk webs at the tops of nettles, moving from plant to plant",
+  "habitat": "A wide variety of habitats, including gardens and towns",
+  "ukRange": "Widespread across England, Scotland, Wales and Ireland",
+  "status": "Common but falling. GB Red List 2022: Least Concern. Abundance down 79% (1976-2019).",
+  "caterpillarMonths": "April to September in dated photographs (UK Butterflies); May to June given by Discover Wildlife",
+  "adultMonths": "Can be seen all year; leaves hibernation in late March or early April, familiar in late summer",
+  "broodsPerYear": "2 (usually 1 in the north)",
+  "overwintersAs": "adult",
+  "pupationSite": "Wanders away from the nettles and hangs head-down from a ledge, fence paling or coping stone",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Buddleja, brambles, dandelions, thistles, knapweeds, Ivy, sedums and others",
+  "predators": [
+   {
+    "name": "Mice (Apodemus) and other small mammals",
+    "evidence": "species",
+    "note": "Infrared cameras recorded attacks on hibernating adults."
+   },
+   {
+    "name": "Parasitic flies: Sturmia bella, Phryxe vulgaris, Phryxe nemea",
+    "evidence": "species",
+    "note": "Sturmia bella lays eggs on nettle leaves, which the caterpillars swallow; suspected of adding to the decline."
+   },
+   {
+    "name": "Parasitic wasps",
+    "evidence": "species",
+    "note": "Pictured attacking caterpillars on UK Butterflies, not named."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   }
+  ],
+  "standoutFacts": [
+   "Caterpillars build a trail of communal silk webs at the tops of nettles, then split up after the fourth moult.",
+   "A disturbed group jerks side to side in unison to put off attackers.",
+   "One batch can hold up to 80 eggs, laid on the underside of a nettle leaf."
+  ],
+  "playIdea": "Strength in numbers: lead a whole group of caterpillars, keep them together on the web, and make them all twitch at once when a hunter approaches.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/small-tortoiseshell",
+   "https://www.ukbutterflies.co.uk/species.php?species=urticae",
+   "https://czaw.org/keyword/aglais-urticae",
+   "https://www.discoverwildlife.com/how-to/identify-wildlife/how-to-identify-common-caterpillars/",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Sources differ on the caterpillar season: dated photographs run April to September, Discover Wildlife says May to June (which would fit only the first brood).",
+   "No source opened names a bird species that takes the caterpillars."
+  ]
+ },
+ {
+  "id": "red-admiral",
+  "commonName": "Red Admiral",
+  "scientificName": "Vanessa atalanta",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Small Nettle",
+    "scientific": "Urtica urens",
+    "main": false
+   },
+   {
+    "name": "Pellitory-of-the-wall",
+    "scientific": "Parietaria judaica",
+    "main": false
+   },
+   {
+    "name": "Hop",
+    "scientific": "Humulus lupulus",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Nettle bed: one caterpillar alone inside a nettle leaf folded and tied with silk",
+  "habitat": "Almost any habitat, from gardens and sea-shores to town centres and mountain tops",
+  "ukRange": "Common throughout Britain and Ireland",
+  "status": "Common migrant and breeder. GB Red List 2022: Least Concern. Abundance up 234% (1976-2019).",
+  "caterpillarMonths": "Most active May to September",
+  "adultMonths": "All year possible; migrants build in May and June, fresh adults from about July, flying into October or November",
+  "broodsPerYear": "1 (UK Butterflies)",
+  "overwintersAs": "migrates; a few adults survive the winter, mainly in the far south of England",
+  "pupationSite": "Hangs head-down inside a tent of several leaves drawn together with silk",
+  "adultFeeds": true,
+  "adultFood": "Nectar (Buddleja, Ivy, brambles, thistles), rotting fruit and tree sap",
+  "predators": [
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "Listed as the predator by the Woodland Trust."
+   },
+   {
+    "name": "Parasitic wasps",
+    "evidence": "species",
+    "note": "UK Butterflies shows parasitised caterpillars; wasp not named."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   }
+  ],
+  "standoutFacts": [
+   "Each caterpillar folds a nettle leaf into a silk-tied tent, comes out only to feed, and builds a bigger tent as it grows.",
+   "If repeatedly disturbed the caterpillar turns, touches the intruder and lets out a drop of dark green liquid.",
+   "Arrives each spring and summer from North Africa and mainland Europe; most start back south at the end of summer."
+  ],
+  "playIdea": "Build a shelter: fold and tie a leaf into a tent that hides you, and choose when it is worth leaving it to feed or to make a bigger one.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/red-admiral",
+   "https://www.ukbutterflies.co.uk/species.php?species=atalanta",
+   "https://woodlandtrust.org.uk/blog/2020/04/red-admiral-identification/",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "How often British-born adults survive the winter is described differently: Butterfly Conservation says overwintering occurs in the far south; UK Butterflies says most do not survive."
+  ]
+ },
+ {
+  "id": "painted-lady",
+  "commonName": "Painted Lady",
+  "scientificName": "Vanessa cardui",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Thistles",
+    "scientific": "Cirsium and Carduus species",
+    "main": true
+   },
+   {
+    "name": "Mallows",
+    "scientific": "Malva species",
+    "main": false
+   },
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": false
+   },
+   {
+    "name": "Viper's-bugloss",
+    "scientific": "Echium vulgare",
+    "main": false
+   },
+   {
+    "name": "Burdocks",
+    "scientific": "Arctium species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Spiny upright herb (thistle): a silk tent over one or more leaves",
+  "habitat": "Dry open areas, but anywhere in a good year",
+  "ukRange": "Recorded throughout Britain and Ireland; numbers vary greatly from year to year",
+  "status": "Regular migrant. GB Red List 2022: Least Concern. Abundance up 141% (1976-2019).",
+  "caterpillarMonths": null,
+  "adultMonths": "First seen late March; builds in May and June; next generation peaks in early August",
+  "broodsPerYear": "1 or more in Britain, depending on weather; breeds continuously on the continent",
+  "overwintersAs": "does not survive the British winter in any stage; migrates",
+  "pupationSite": "Hangs head-down in a loose silk tent of leaves on the food plant or a nearby shrub",
+  "adultFeeds": true,
+  "adultFood": "Nectar: thistles, brambles, Buddleja, knapweeds, Devil's-bit Scabious, Ivy and others",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Spreads north each year from the desert fringes of North Africa, the Middle East and central Asia, reaching Britain and Ireland.",
+   "The caterpillar lives alone in a silk tent over thistle leaves and enlarges it as it grows.",
+   "Some adults may attempt the return journey south in autumn; no stage can live through a British winter."
+  ],
+  "playIdea": "Long-distance flight: cross the sea in stages by choosing which wind to ride and where to come down and refuel.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/painted-lady",
+   "https://www.ukbutterflies.co.uk/species.php?species=cardui",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Main caterpillar months not stated; dated photographs on UK Butterflies run from March to December.",
+   "No predator of this species is named in the sources opened."
+  ]
+ },
+ {
+  "id": "comma",
+  "commonName": "Comma",
+  "scientificName": "Polygonia c-album",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Hop",
+    "scientific": "Humulus lupulus",
+    "main": false
+   },
+   {
+    "name": "Elms",
+    "scientific": "Ulmus species",
+    "main": false
+   },
+   {
+    "name": "Currants",
+    "scientific": "Ribes species",
+    "main": false
+   },
+   {
+    "name": "Willows",
+    "scientific": "Salix species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Nettle bed or climbing hop; also low branches of elm and willow",
+  "habitat": "Open woodland and wood edges; also gardens before hibernating",
+  "ukRange": "Widespread in England and Wales, spreading quickly in Scotland, occasional in Northern Ireland",
+  "status": "Common and increasing. GB Red List 2022: Least Concern. Abundance up 203% (1976-2019).",
+  "caterpillarMonths": "Late April to mid-September",
+  "adultMonths": "All year; leaves hibernation in March, new adults late June to early July and again in late summer",
+  "broodsPerYear": "2",
+  "overwintersAs": "adult",
+  "pupationSite": "Hangs head-down from the food plant or nearby plants, often under a stalk or leaf midrib; looks like a withered leaf",
+  "adultFeeds": true,
+  "adultFood": "Nectar (sallow, Blackthorn, brambles, thistles, Ivy), ripe blackberries and fallen or rotting fruit",
+  "predators": [
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "Listed as the predator by the Woodland Trust."
+   },
+   {
+    "name": "Parasitoids: the fly Sturmia bella and an ichneumon wasp (Pimpla)",
+    "evidence": "species",
+    "note": "Sturmia bella reared from caterpillars, Pimpla recorded on the chrysalis (UK Butterflies)."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar has a white saddle and looks like a bird dropping.",
+   "The ragged wing edge makes the closed butterfly look like a withered leaf among dead leaves in winter.",
+   "Early summer adults may be a pale form (hutchinsoni) that breeds again at once, while darker ones go on to hibernate."
+  ],
+  "playIdea": "Lie still and be a bird dropping: rest in the open on top of the leaf, where only movement gives you away.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/comma",
+   "https://www.ukbutterflies.co.uk/species.php?species=c-album",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/comma/",
+   "https://www.discoverwildlife.com/how-to/identify-wildlife/how-to-identify-common-caterpillars/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source."
+  ]
+ },
+ {
+  "id": "brimstone",
+  "commonName": "Brimstone",
+  "scientificName": "Gonepteryx rhamni",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Buckthorn",
+    "scientific": "Rhamnus cathartica",
+    "main": true
+   },
+   {
+    "name": "Alder Buckthorn",
+    "scientific": "Frangula alnus",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Shrub or small tree: single caterpillars along the midribs of leaves",
+  "habitat": "Scrubby grassland and woodland, hedgerows and road verges",
+  "ukRange": "Common in England and Wales, less so in Ireland, very rare in Scotland",
+  "status": "Common. GB Red List 2022: Least Concern. Abundance up 22% (1976-2019).",
+  "caterpillarMonths": "May to June (dated photographs; the stage lasts about a month)",
+  "adultMonths": "Most months; peaks April to May and August",
+  "broodsPerYear": "1",
+  "overwintersAs": "adult",
+  "pupationSite": "Under a leaf or stem, usually away from the food plant, held by a silk girdle",
+  "adultFeeds": true,
+  "adultFood": "Nectar: thistles, Devil's-bit Scabious, Teasel, knapweeds, Bluebell, Primrose, dandelions and others",
+  "predators": [
+   {
+    "name": "Birds and predatory invertebrates",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "Folded wings copy the shape and veins of a leaf so well that a roosting Brimstone is hard to tell from the foliage.",
+   "Adults can live for as long as a year and pass the winter among Ivy, Holly or Bramble leaves.",
+   "The caterpillar rests along the leaf midrib with the front of its body lifted off the leaf."
+  ],
+  "playIdea": "Hang up as a leaf: choose a roost whose leaf shape, colour and angle match your wings before the cold or a bird arrives.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/brimstone",
+   "https://www.ukbutterflies.co.uk/species.php?species=rhamni",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/brimstone/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Caterpillar months are taken from dated photographs, not from a stated range."
+  ]
+ },
+ {
+  "id": "holly-blue",
+  "commonName": "Holly Blue",
+  "scientificName": "Celastrina argiolus",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Holly",
+    "scientific": "Ilex aquifolium",
+    "main": true
+   },
+   {
+    "name": "Ivy",
+    "scientific": "Hedera helix",
+    "main": true
+   },
+   {
+    "name": "Spindle",
+    "scientific": "Euonymus europaeus",
+    "main": false
+   },
+   {
+    "name": "Dogwood",
+    "scientific": "Cornus sanguinea",
+    "main": false
+   },
+   {
+    "name": "Gorse",
+    "scientific": "Ulex europaeus",
+    "main": false
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Evergreen shrub in spring (holly), woody climber in summer (ivy): feeds on the flower buds",
+  "habitat": "Gardens, parks, churchyards, hedgerows and woodland rides",
+  "ukRange": "Widespread in England and Wales, spreading north; rarer in Ireland",
+  "status": "Common. GB Red List 2022: Least Concern. Abundance up 109% (1976-2019), but numbers swing widely from year to year.",
+  "caterpillarMonths": "June to September (dated photographs)",
+  "adultMonths": "April to May, then late July to August or later",
+  "broodsPerYear": "2 (1 at some northern sites, occasionally 3 in the south)",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "On or near the ground, away from the food plant, held by a fine silk girdle",
+  "adultFeeds": true,
+  "adultFood": "Mostly honeydew; also nectar (Holly, Ivy, brambles, forget-me-nots). Males take salts from damp mud.",
+  "predators": [
+   {
+    "name": "The parasitoid wasp Listrodomus nycthemerus",
+    "evidence": "species",
+    "note": "Its only host is the Holly Blue; one wasp emerges from each chrysalis. Wasp and butterfly numbers rise and fall together (Butterfly Conservation)."
+   },
+   {
+    "name": "Birds and spiders",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "Spring caterpillars eat holly buds; the summer generation switches to ivy buds.",
+   "The caterpillar bores a hole in the side of a flower bud and scoops out the inside.",
+   "One wasp lives only on this butterfly, and the two rise and fall in number together."
+  ],
+  "playIdea": "Two generations, two plants: finish a spring life on holly, then start again in summer when only ivy buds will do.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/holly-blue",
+   "https://www.ukbutterflies.co.uk/species.php?species=argiolus",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/holly-blue/",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Spelling of the wasp differs: Listrodomus (Butterfly Conservation) or Listrodromus (UK Butterflies).",
+   "Sources differ on adult food: UK Butterflies says honeydew is preferred to nectar; the Woodland Trust lists nectar, sap, fruit and carrion juices.",
+   "Butterfly Conservation pictures an ant attending a caterpillar but gives no detail."
+  ]
+ },
+ {
+  "id": "common-blue",
+  "commonName": "Common Blue",
+  "scientificName": "Polyommatus icarus",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Bird's-foot-trefoil",
+    "scientific": "Lotus corniculatus",
+    "main": true
+   },
+   {
+    "name": "Greater Bird's-foot-trefoil",
+    "scientific": "Lotus pedunculatus",
+    "main": false
+   },
+   {
+    "name": "Black Medick",
+    "scientific": "Medicago lupulina",
+    "main": false
+   },
+   {
+    "name": "Common Restharrow",
+    "scientific": "Ononis repens",
+    "main": false
+   },
+   {
+    "name": "Lesser Trefoil",
+    "scientific": "Trifolium dubium",
+    "main": false
+   },
+   {
+    "name": "White Clover",
+    "scientific": "Trifolium repens",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low creeping herb in short grass",
+  "habitat": "Sunny, sheltered grassy places: downland, dunes, road verges, woodland clearings, waste ground, cemeteries",
+  "ukRange": "Throughout Britain and Ireland",
+  "status": "Common but declining. GB Red List 2022: Least Concern. Abundance down 17% (1976-2019), distribution down 37% (1972-2019).",
+  "caterpillarMonths": "Most of the year: summer caterpillars take about six weeks; the autumn brood overwinters and feeds again to April or later",
+  "adultMonths": "South: mid-May to June, then mid-July to August or later. North: June to July",
+  "broodsPerYear": "2 in the south, 1 in the north",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "On the ground or at the base of the food plant, held by a few silk strands; ants may bury it in earth",
+  "adultFeeds": true,
+  "adultFood": "Nectar: bird's-foot-trefoil, clovers, knapweeds, Wild Marjoram, Wild Thyme and others",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Fully grown caterpillars and chrysalises attract ants.",
+   "Adults roost head-down on grass stems, several together, sometimes sharing one stem.",
+   "The overwintering caterpillar turns olive in the leaf litter and green again in spring."
+  ],
+  "playIdea": "Ant guards: stay close to the ants and keep them interested, and they will stay around you while you feed.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/common-blue",
+   "https://www.ukbutterflies.co.uk/species.php?species=icarus",
+   "https://www.ukbutterflies.co.uk/species.php?species=rubi",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "That ants protect Common Blue caterpillars is NOT stated in the pages opened, only that ants are attracted; UK Butterflies does say it of hairstreaks and blues as a family on its Green Hairstreak page.",
+   "Caterpillar months pieced together from the stated life cycle and photograph dates."
+  ]
+ },
+ {
+  "id": "large-white",
+  "commonName": "Large White",
+  "scientificName": "Pieris brassicae",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Cabbage and Brussels sprouts",
+    "scientific": "Brassica oleracea",
+    "main": true
+   },
+   {
+    "name": "Oil-seed Rape",
+    "scientific": "Brassica napus",
+    "main": true
+   },
+   {
+    "name": "Nasturtium",
+    "scientific": "Tropaeolum majus",
+    "main": false
+   },
+   {
+    "name": "Wild Mignonette",
+    "scientific": "Reseda lutea",
+    "main": false
+   },
+   {
+    "name": "Sea-kale",
+    "scientific": "Crambe maritima",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Broad-leaved garden vegetable: large open cabbage leaves, mostly the outer ones",
+  "habitat": "Many habitats, especially gardens and allotments with cabbages",
+  "ukRange": "Widespread throughout Britain and Ireland",
+  "status": "Common. GB Red List 2022: Least Concern. Abundance down 32% (1976-2019).",
+  "caterpillarMonths": "June to September (Discover Wildlife); photographs also from May and October",
+  "adultMonths": "April to May, then July to early September",
+  "broodsPerYear": "2, sometimes 3",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Off the plant on a fence, tree trunk or under the eaves of a building, held by a silk girdle",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Buddleja, thistles, knapweeds, dandelions, scabious, Ragged-Robin and others",
+  "predators": [
+   {
+    "name": "The parasitoid wasp Cotesia glomerata",
+    "evidence": "species",
+    "note": "Lays eggs inside caterpillars; its grubs feed inside for about two weeks, then come out and spin cocoons, which the dying caterpillar guards (Butterfly Conservation)."
+   },
+   {
+    "name": "Chalcid wasps and the fly Compsilura concinnata",
+    "evidence": "species",
+    "note": "Recorded as parasites on UK Butterflies; Pteromalus puparum possibly from the chrysalis."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   }
+  ],
+  "standoutFacts": [
+   "Caterpillars store poisonous mustard oils from cabbage, and their spotted bodies warn predators of the foul taste.",
+   "Eggs are laid in conspicuous yellow batches; one female can lay up to 600.",
+   "Strong fliers that also arrive from the continent and add to the resident population."
+  ],
+  "playIdea": "Taste bad: the more mustard-rich leaf you eat the more birds leave you alone, but that does nothing against the little wasp that hunts young caterpillars.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/large-white",
+   "https://www.ukbutterflies.co.uk/species.php?species=brassicae",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://www.discoverwildlife.com/how-to/identify-wildlife/how-to-identify-common-caterpillars/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "No page opened names a bird that eats, or refuses, this caterpillar.",
+   "Discover Wildlife also lists lettuce as a food plant; not supported by the other two sources, so left out."
+  ]
+ },
+ {
+  "id": "speckled-wood",
+  "commonName": "Speckled Wood",
+  "scientificName": "Pararge aegeria",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "False Brome",
+    "scientific": "Brachypodium sylvaticum",
+    "main": true
+   },
+   {
+    "name": "Cock's-foot",
+    "scientific": "Dactylis glomerata",
+    "main": true
+   },
+   {
+    "name": "Yorkshire-fog",
+    "scientific": "Holcus lanatus",
+    "main": true
+   },
+   {
+    "name": "Common Couch",
+    "scientific": "Elytrigia repens",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Grass tuft in dappled shade",
+  "habitat": "Woodland rides and glades, gardens, parks and hedgerows; slightly damp, shady places with tall grass",
+  "ukRange": "England except the far north, Wales, Ireland and northern Scotland",
+  "status": "Common and increasing. GB Red List 2022: Least Concern. Abundance up 108% (1976-2019).",
+  "caterpillarMonths": "Dated photographs run from January to October; overwintering caterpillars rest at the base of the grass",
+  "adultMonths": "April to September, a few in March and October",
+  "broodsPerYear": "2 or 3",
+  "overwintersAs": "caterpillar or chrysalis (both; only third-stage caterpillars are thought to survive winter)",
+  "pupationSite": "Head-down on a grass stem or in nearby leaf litter",
+  "adultFeeds": true,
+  "adultFood": "Mostly honeydew in the treetops; flowers such as ragwort and bramble when honeydew is scarce",
+  "predators": [
+   {
+    "name": "Birds and small mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "Males hold a sunlit patch and spiral up into the air with any rival that enters it.",
+   "It can overwinter either as a caterpillar or as a chrysalis, unlike other native UK butterflies (Woodland Trust).",
+   "A female met by a male drops to the ground or a nearby leaf."
+  ],
+  "playIdea": "Hold the sunbeam: claim a moving patch of sunlight, spiral up to see off rivals, and return to your perch before it is taken.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/speckled-wood",
+   "https://www.ukbutterflies.co.uk/species.php?species=aegeria",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/speckled-wood/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source."
+  ]
+ },
+ {
+  "id": "purple-hairstreak",
+  "commonName": "Purple Hairstreak",
+  "scientificName": "Favonius quercus",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Pedunculate Oak",
+    "scientific": "Quercus robur",
+    "main": true
+   },
+   {
+    "name": "Sessile Oak",
+    "scientific": "Quercus petraea",
+    "main": true
+   },
+   {
+    "name": "Turkey Oak",
+    "scientific": "Quercus cerris",
+    "main": false
+   },
+   {
+    "name": "Evergreen Oak",
+    "scientific": "Quercus ilex",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tree canopy: oak buds and shoots",
+  "habitat": "Oak trees in woods, hedgerows and parks, even a single isolated oak",
+  "ukRange": "Widespread in England and Wales, less common in Scotland and Ireland",
+  "status": "Fairly common but declining. GB Red List 2022: Least Concern. Abundance down 30% (1976-2019), distribution down 57% (1981-2019).",
+  "caterpillarMonths": "Late March to May (dated photographs)",
+  "adultMonths": "Late June to August, some into September",
+  "broodsPerYear": "1",
+  "overwintersAs": "egg",
+  "pupationSite": "Usually in a loose cocoon just under soil, moss or leaf litter; also found in ants' nests",
+  "adultFeeds": true,
+  "adultFood": "Mainly honeydew in the canopy; occasionally bramble nectar",
+  "predators": [
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "The only predator listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar is fully formed in its egg within about three weeks but waits inside until spring.",
+   "It burrows into a developing oak bud, then after its first moult hides under a loose silk web that collects debris.",
+   "Adults spend nearly all their time in the treetops and are often seen flying on warm summer evenings."
+  ],
+  "playIdea": "Time the bud: hatch when the oak bud is just opening, because too early finds it shut and too late finds the leaf gone tough.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/purple-hairstreak",
+   "https://www.ukbutterflies.co.uk/species.php?species=quercus",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/purple-hairstreak/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Hatching as the buds break is sourced; a penalty for hatching early or late is a game reading, not a stated fact."
+  ]
+ },
+ {
+  "id": "marbled-white",
+  "commonName": "Marbled White",
+  "scientificName": "Melanargia galathea",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Red Fescue",
+    "scientific": "Festuca rubra",
+    "main": true
+   },
+   {
+    "name": "Sheep's-fescue",
+    "scientific": "Festuca ovina",
+    "main": false
+   },
+   {
+    "name": "Yorkshire-fog",
+    "scientific": "Holcus lanatus",
+    "main": false
+   },
+   {
+    "name": "Tor-grass",
+    "scientific": "Brachypodium rupestre",
+    "main": false
+   },
+   {
+    "name": "Cock's-foot",
+    "scientific": "Dactylis glomerata",
+    "main": false
+   },
+   {
+    "name": "Timothy",
+    "scientific": "Phleum pratense",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tall grass tufts",
+  "habitat": "Unimproved tall grassland, strongest on chalk and limestone; also rides, verges, embankments and coast",
+  "ukRange": "Southern and central England north to Yorkshire, and south-west Wales",
+  "status": "Common within its range. GB Red List 2022: Least Concern. Abundance up 70% (1976-2019).",
+  "caterpillarMonths": "Hatches in summer, hibernates without feeding, then feeds to late June (photographs February to June)",
+  "adultMonths": "Late June and July, peaking early July",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "Loose on the ground, or under soil or moss, not attached to anything",
+  "adultFeeds": true,
+  "adultFood": "Nectar, preferring purple flowers: Wild Marjoram, Field Scabious, thistles, knapweeds",
+  "predators": [
+   {
+    "name": "Red mites (Trombidium breei)",
+    "evidence": "species",
+    "note": "Parasites often seen on the adult; they appear to do no harm."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "The female scatters her eggs, dropping them while perched or in flight instead of sticking them to a plant.",
+   "The nearly grown caterpillar hides head-down at the base of the grass by day and feeds at night.",
+   "If disturbed it curls into a hook, falls and rolls into a tight ring."
+  ],
+  "playIdea": "Day and night: hide head-down at the base of the grass while the sun is up, then climb and feed in the dark, getting back down before dawn.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/marbled-white",
+   "https://www.ukbutterflies.co.uk/species.php?species=galathea",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "The end of the flight season is not stated in the pages opened.",
+   "UK Butterflies treats all the grasses as primary; Butterfly Conservation says Red Fescue is thought to be essential.",
+   "No caterpillar predator is named for this species."
+  ]
+ },
+ {
+  "id": "green-hairstreak",
+  "commonName": "Green Hairstreak",
+  "scientificName": "Callophrys rubi",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Rock-rose",
+    "scientific": "Helianthemum nummularium",
+    "main": true
+   },
+   {
+    "name": "Common Bird's-foot-trefoil",
+    "scientific": "Lotus corniculatus",
+    "main": true
+   },
+   {
+    "name": "Gorse",
+    "scientific": "Ulex europaeus",
+    "main": true
+   },
+   {
+    "name": "Broom",
+    "scientific": "Cytisus scoparius",
+    "main": true
+   },
+   {
+    "name": "Bilberry",
+    "scientific": "Vaccinium myrtillus",
+    "main": true
+   },
+   {
+    "name": "Dyer's Greenweed",
+    "scientific": "Genista tinctoria",
+    "main": true
+   },
+   {
+    "name": "Dogwood",
+    "scientific": "Cornus sanguinea",
+    "main": false
+   },
+   {
+    "name": "Buckthorn",
+    "scientific": "Rhamnus cathartica",
+    "main": false
+   },
+   {
+    "name": "Cross-leaved Heath",
+    "scientific": "Erica tetralix",
+    "main": false
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low shrub or herb, varying by place: gorse and broom on heath, bilberry on moorland, rock-rose on chalk",
+  "habitat": "Chalk grassland, heath, moorland, bogs, woodland rides and old quarries, always near scrub",
+  "ukRange": "Widespread across Britain and Ireland",
+  "status": "Local and declining. GB Red List 2022: Least Concern. Abundance down 38% (1976-2019).",
+  "caterpillarMonths": "Mid-May to early July (dated photographs)",
+  "adultMonths": "Mid-April to end of June",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "On the ground among moss or litter; some found deep in ants' nests",
+  "adultFeeds": true,
+  "adultFood": "Nectar: bird's-foot-trefoil, Gorse, Bluebell, hawthorn, Holly and others",
+  "predators": [
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   },
+   {
+    "name": "Tachinid flies",
+    "evidence": "species",
+    "note": "Eggs found on a fourth-stage caterpillar (UK Butterflies)."
+   }
+  ],
+  "standoutFacts": [
+   "The chrysalis makes a sound that attracts ants, loud enough to hear with the bare ear when it is disturbed.",
+   "It is protected by ants, and that lasts into the chrysalis stage (UK Butterflies).",
+   "It keeps its wings shut whenever it lands, so only the green underside shows."
+  ],
+  "playIdea": "Call for help: as a chrysalis you cannot move, but you can squeak to bring ants when danger comes near.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/green-hairstreak",
+   "https://www.ukbutterflies.co.uk/species.php?species=rubi",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/green-hairstreak/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "The Woodland Trust wording has caterpillars wintering in leaf litter; UK Butterflies says clearly it winters as a chrysalis, which is used here."
+  ]
+ },
+ {
+  "id": "large-skipper",
+  "commonName": "Large Skipper",
+  "scientificName": "Ochlodes sylvanus",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Cock's-foot",
+    "scientific": "Dactylis glomerata",
+    "main": true
+   },
+   {
+    "name": "Purple Moor-grass",
+    "scientific": "Molinia caerulea",
+    "main": false
+   },
+   {
+    "name": "False Brome",
+    "scientific": "Brachypodium sylvaticum",
+    "main": false
+   },
+   {
+    "name": "Tor-grass",
+    "scientific": "Brachypodium pinnatum",
+    "main": false
+   },
+   {
+    "name": "Wood Small-reed",
+    "scientific": "Calamagrostis epigejos",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tall grass tuft: inside a tube of grass blades spun together with silk",
+  "habitat": "Tall uncut grass, often sheltered and damp: rides, verges, hedgerows, heath, parks and churchyards",
+  "ukRange": "Throughout England and in south-west Scotland (Dumfries and Galloway); not in Ireland",
+  "status": "Common but declining. GB Red List 2022: Least Concern. Abundance down 23% (1976-2019).",
+  "caterpillarMonths": "July to May (shut in its tube from mid-September to mid-March)",
+  "adultMonths": "June and July, some into August",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "Inside a tent of several grass blades spun together",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Bramble is a favourite; also thistles and other flowers",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar lives in a tube of grass blades held together by silk and builds a new one as it grows or food runs short.",
+   "It flicks its droppings two and a half to three feet from the tube with a comb-like structure on its rear.",
+   "Males guard a sunny perch and chase off passing butterflies."
+  ],
+  "playIdea": "Keep a clean house: flick your droppings well away from your grass tube, because a mess near home gives you away.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/large-skipper",
+   "https://www.ukbutterflies.co.uk/species.php?species=sylvanus",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Wales is not mentioned in the distribution text returned from Butterfly Conservation; check the map.",
+   "UK Butterflies explains the flicked droppings as keeping the tube clean. That a mess attracts hunters is NOT sourced for this species.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "silver-washed-fritillary",
+  "commonName": "Silver-washed Fritillary",
+  "scientificName": "Argynnis paphia",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Common Dog-violet",
+    "scientific": "Viola riviniana",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Low herb on the shady woodland floor, reached by climbing down a tree trunk",
+  "habitat": "Broadleaved woodland, especially oak, with sunny rides and glades",
+  "ukRange": "Southern England and Wales, more local in northern England; throughout Ireland",
+  "status": "Local, increasing. GB Red List 2022: Least Concern. Abundance up 248% (1976-2019).",
+  "caterpillarMonths": "Hatches about August, winters in bark, feeds from spring to about late May or June",
+  "adultMonths": "Late June to end of August",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar (first stage, in a bark crevice)",
+  "pupationSite": "Head-down beneath a leaf, twig or stem of a tree or shrub",
+  "adultFeeds": true,
+  "adultFood": "Honeydew in the canopy; nectar from Bramble, thistles, knapweeds and others",
+  "predators": [
+   {
+    "name": "Birds and mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "Eggs are laid not on the violet but in cracks in tree bark, often one to two metres up the mossy north side.",
+   "The tiny caterpillar winters in the bark and climbs down to the ground in spring to feed on violets.",
+   "In courtship the female flies dead straight while the male loops under, in front of and over her."
+  ],
+  "playIdea": "Find your own dinner: wake in tree bark in spring and cross the woodland floor to reach violets before your strength runs out.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/silver-washed-fritillary",
+   "https://www.ukbutterflies.co.uk/species.php?species=paphia",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/silver-washed-fritillary/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "The Woodland Trust says the caterpillar winters in a silk cocoon; UK Butterflies says it rests on a silk pad in a bark crevice.",
+   "Butterfly Conservation describes Ireland both as \"throughout\" and \"more locally\"."
+  ]
+ },
+ {
+  "id": "white-admiral",
+  "commonName": "White Admiral",
+  "scientificName": "Limenitis camilla",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Honeysuckle",
+    "scientific": "Lonicera periclymenum",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Woody climber: honeysuckle in shade",
+  "habitat": "Shady mature woodland with sunny glades and Bramble",
+  "ukRange": "Southern and central England, and Wales",
+  "status": "Threatened. GB Red List 2022: Vulnerable. Abundance and distribution both down 57-60% (1976-2019).",
+  "caterpillarMonths": "July to early June (in a winter shelter until spring)",
+  "adultMonths": "Mid or late June to mid-August",
+  "broodsPerYear": "1 (a partial second in some years)",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "Hanging head-down under a honeysuckle leaf or stem; looks like a shrivelled leaf with dew on it",
+  "adultFeeds": true,
+  "adultFood": "Bramble nectar and honeydew; salts from damp earth and droppings",
+  "predators": [
+   {
+    "name": "Birds, lizards, frogs and toads",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The young caterpillar covers itself with its own droppings as camouflage.",
+   "For winter it fixes a honeysuckle leaf to the twig with silk, folds the edges and shuts itself in.",
+   "Adults fly with short bursts of wingbeats and then long glides along woodland rides."
+  ],
+  "playIdea": "Prepare for winter: tie your leaf to the twig with enough silk before autumn, or it falls with you inside.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/white-admiral",
+   "https://www.ukbutterflies.co.uk/species.php?species=camilla",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/white-admiral/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "UK Butterflies lists snowberries as a secondary food plant; Butterfly Conservation says Honeysuckle is the only one, which is used here."
+  ]
+ },
+ {
+  "id": "brown-hairstreak",
+  "commonName": "Brown Hairstreak",
+  "scientificName": "Thecla betulae",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": true
+   },
+   {
+    "name": "Bullace and other Prunus",
+    "scientific": "Prunus domestica and others",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Thorny hedge shrub: young outer growth",
+  "habitat": "Hedges, scrub and wood edges with Blackthorn not flailed every year",
+  "ukRange": "Local in the south: south-west Wales, Devon and Somerset, Surrey and Sussex; small numbers near Oxford and on Salisbury Plain",
+  "status": "Threatened. GB Red List 2022: Vulnerable. Butterfly Conservation priority: high.",
+  "caterpillarMonths": "Late March to June or July",
+  "adultMonths": "Late July or August into autumn",
+  "broodsPerYear": "1",
+  "overwintersAs": "egg",
+  "pupationSite": "In a ground crevice, leaf litter or the base of a plant; ants may bury it in a loose cell of earth",
+  "adultFeeds": true,
+  "adultFood": "Aphid honeydew; also Hemp-agrimony, Common Fleabane and Bramble flowers",
+  "predators": [
+   {
+    "name": "Mice and shrews",
+    "evidence": "species",
+    "note": "Believed to eat large numbers of the chrysalises (UK Butterflies)."
+   },
+   {
+    "name": "Birds",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "Eggs sit on young Blackthorn growth all winter, so yearly hedge flailing destroys them.",
+   "The fully grown caterpillar turns from green to dull purple, matching the leaf litter it is about to walk through.",
+   "Adults gather to mate, sometimes around prominent Ash trees at the wood edge."
+  ],
+  "playIdea": "Lay where the hedge will not be cut: read which stretches of hedge are flailed each year and put your eggs on safe new growth.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/brown-hairstreak",
+   "https://www.ukbutterflies.co.uk/species.php?species=betulae",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/brown-hairstreak/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "The Woodland Trust says eggs winter on Blackthorn leaves; the other two sources say on young growth or shoots, which is used here."
+  ]
+ },
+ {
+  "id": "duke-of-burgundy",
+  "commonName": "Duke of Burgundy",
+  "scientificName": "Hamearis lucina",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Cowslip",
+    "scientific": "Primula veris",
+    "main": true
+   },
+   {
+    "name": "Primrose",
+    "scientific": "Primula vulgaris",
+    "main": true
+   },
+   {
+    "name": "False Oxlip",
+    "scientific": "Primula veris x vulgaris",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low rosette of leaves in rough grass or a woodland clearing",
+  "habitat": "Chalk and limestone grassland sheltered by scrub or slopes, and clearings in ancient woodland",
+  "ukRange": "England only: mostly central-southern, with isolated colonies in the southern Lake District and North York Moors",
+  "status": "Threatened. GB Red List 2022: Vulnerable. Distribution down 89% (1982-2019).",
+  "caterpillarMonths": "Mid-May to early July (dated photographs)",
+  "adultMonths": "End of April to about June, peaking mid-May",
+  "broodsPerYear": "1 (a partial second at a few southern sites)",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Grass tussock or leaf litter near the food plant, held by a silk girdle",
+  "adultFeeds": true,
+  "adultFood": "Nectar, only occasionally: buttercups, hawthorn, Tormentil, Wood Spurge",
+  "predators": [
+   {
+    "name": "Snails",
+    "evidence": "species",
+    "note": "Cause heavy losses of eggs by eating the leaves they are laid on (UK Butterflies)."
+   },
+   {
+    "name": "Shrews",
+    "evidence": "species",
+    "note": "Believed to cause heavy losses of chrysalises (UK Butterflies)."
+   },
+   {
+    "name": "Birds, spiders and other invertebrates",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar hides by day and comes up at dusk to feed.",
+   "Its feeding leaves a patchwork of holes with the main veins untouched.",
+   "Snails destroy many eggs by eating the leaves in spring."
+  ],
+  "playIdea": "Guard against grazers: choose egg leaves that the snails are not already heading for, because they eat the leaf, eggs and all.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/duke-of-burgundy",
+   "https://www.ukbutterflies.co.uk/species.php?species=lucina",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/duke-of-burgundy/"
+  ],
+  "unsure": [
+   "June end of the adult season is inferred from eggs being laid in May and June (Woodland Trust).",
+   "Flight and caterpillar months come from UK Butterflies, not Butterfly Conservation."
+  ]
+ },
+ {
+  "id": "purple-emperor",
+  "commonName": "Purple Emperor",
+  "scientificName": "Apatura iris",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Goat Willow",
+    "scientific": "Salix caprea",
+    "main": true
+   },
+   {
+    "name": "Grey Willow",
+    "scientific": "Salix cinerea",
+    "main": false
+   },
+   {
+    "name": "Crack-willow",
+    "scientific": "Salix x fragilis",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tree or tall shrub: sallow leaves in half-shade, then a bare twig in winter",
+  "habitat": "Large broadleaved woods, or clusters of woods and scrub, with plenty of willow",
+  "ukRange": "Southern and central England only",
+  "status": "Local, increasing. GB Red List 2022: Least Concern. Butterfly Conservation priority: medium. Abundance up 110% (1979-2019).",
+  "caterpillarMonths": "Late July to June (hibernating until about mid-April)",
+  "adultMonths": "Early July to August, peaking mid-July",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "Hanging from the underside of a sallow leaf by a silk pad",
+  "adultFeeds": true,
+  "adultFood": "Tree sap, aphid honeydew, dung and carrion; hardly ever flowers",
+  "predators": [
+   {
+    "name": "Tits",
+    "evidence": "species",
+    "note": "Hibernating caterpillars are heavily predated, \"probably\" by tits (Discover Wildlife guide)."
+   },
+   {
+    "name": "Birds and mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   },
+   {
+    "name": "Tachinid flies",
+    "evidence": "species",
+    "note": "Lay eggs on fifth-stage caterpillars (UK Butterflies)."
+   }
+  ],
+  "standoutFacts": [
+   "The horned caterpillar winters on a silk pad in a twig fork or beside a bud.",
+   "Males come down, usually in mid-morning, to probe for salts in dung and on road surfaces.",
+   "Adults are so bold that they will attack birds as large as a Red Kite."
+  ],
+  "playIdea": "Winter in plain sight: pick a twig fork that matches your winter colour and then keep still while flocks of tits search the branches.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/purple-emperor",
+   "https://www.ukbutterflies.co.uk/species.php?species=iris",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/purple-emperor/",
+   "https://www.discoverwildlife.com/animal-facts/insects-invertebrates/facts-about-purple-emperor-butterflies/"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "That tits take the hibernating caterpillars is described as probable, not proved.",
+   "The Woodland Trust describes a decline; Butterfly Conservation figures show a recent increase."
+  ]
+ },
+ {
+  "id": "marsh-fritillary",
+  "commonName": "Marsh Fritillary",
+  "scientificName": "Euphydryas aurinia",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Devil's-bit Scabious",
+    "scientific": "Succisa pratensis",
+    "main": true
+   },
+   {
+    "name": "Field Scabious",
+    "scientific": "Knautia arvensis",
+    "main": false
+   },
+   {
+    "name": "Small Scabious",
+    "scientific": "Scabiosa columbaria",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low herb rosettes in damp tussocky grass, wrapped in a communal silk web",
+  "habitat": "Damp tussocky grassland, chalk downland and short coastal grassland",
+  "ukRange": "Western Scotland, south and west Wales, Northern Ireland, south-west and central southern England",
+  "status": "Threatened. GB Red List 2022: Vulnerable. Distribution down 43% (1985-2019).",
+  "caterpillarMonths": "June to about May; active and basking again from as early as February",
+  "adultMonths": "Mid-May to June, peaking early June",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar (in a shared silk nest)",
+  "pupationSite": "Hangs head-down from a twig or stem after wandering over open ground",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Bugle, buttercups, dandelions, Tormentil, thistles, knapweeds and others",
+  "predators": [
+   {
+    "name": "The parasitoid wasp Cotesia bignellii",
+    "evidence": "species",
+    "note": "Heavily parasitises the caterpillars (UK Butterflies, which spells it bignelli)."
+   },
+   {
+    "name": "The Spiked Shieldbug, Picromerus bidens",
+    "evidence": "species",
+    "note": "Attacks caterpillars even inside their webs and returns to webs already raided; Czech field study in Entomologica Fennica."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   }
+  ],
+  "standoutFacts": [
+   "Caterpillars spin conspicuous silk webs over scabious, building new ones and moving plants as they grow.",
+   "They bask together on the outside of the web, from as early as February.",
+   "If disturbed they drop, roll into a ring and lie still for a minute or more."
+  ],
+  "playIdea": "Bask to grow: in cold early spring you must sit out on the web to warm up before you can feed well, weighing warmth against being seen.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/marsh-fritillary",
+   "https://www.ukbutterflies.co.uk/species.php?species=aurinia",
+   "https://journal.fi/entomolfennica/article/view/84264",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "That basking is needed for feeding or digestion is NOT in the pages opened, only that they bask; check before telling players so.",
+   "The shieldbug study was made in the Czech Republic; not shown for UK colonies."
+  ]
+ },
+ {
+  "id": "swallowtail",
+  "commonName": "Swallowtail",
+  "scientificName": "Papilio machaon",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Milk-parsley",
+    "scientific": "Peucedanum palustre",
+    "main": true
+   },
+   {
+    "name": "Wild Carrot (continental migrants only)",
+    "scientific": "Daucus carota",
+    "main": false
+   },
+   {
+    "name": "Wild Angelica (continental migrants only)",
+    "scientific": "Angelica sylvestris",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tall upright fen herb standing among sedge and reed",
+  "habitat": "Open fens and marshes with plenty of Milk-parsley, cut from time to time",
+  "ukRange": "Native (British race britannicus) only in the Norfolk Broads; continental migrants turn up elsewhere, most often near the south coast",
+  "status": "Rare but stable. GB Red List 2022: Vulnerable. Fully protected in Great Britain.",
+  "caterpillarMonths": "June to September (dated photographs)",
+  "adultMonths": "Late May to early July; a small second brood in some years, late August to mid-September",
+  "broodsPerYear": "1 (a small second brood in some years)",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Upright and low on a reed or woody stem within about 10 m of the food plant, held by a silk girdle",
+  "adultFeeds": true,
+  "adultFood": "Nectar: thistles, Ragged-Robin, Red Clover, Yellow Iris and others, preferring pink or mauve",
+  "predators": [
+   {
+    "name": "The ichneumon wasp Trogus lapidator",
+    "evidence": "species",
+    "note": "Attacks only swallowtails; the egg is laid in the caterpillar and the wasp comes out of the chrysalis (Discover Wildlife)."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   }
+  ],
+  "standoutFacts": [
+   "When threatened the caterpillar pushes out an orange forked organ behind its head that gives off a strong smell.",
+   "Young caterpillars look like bird droppings; after the third moult they take on bright warning colours.",
+   "The chrysalis, fixed low on a stem, can survive long periods under water."
+  ],
+  "playIdea": "Raise the stink-horn: a burst of scent drives off a hunter that touches you, but leaves you with nothing until it recovers.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/swallowtail",
+   "https://www.ukbutterflies.co.uk/species.php?species=machaon",
+   "https://www.discoverwildlife.com/animal-facts/insects-invertebrates/facts-about-swallowtail-butterfly/",
+   "https://norfolkwildlifetrust.org.uk/wildlife-in-norfolk/species-explorer/terrestrial-invertebrates/swallowtail-butterfly",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "Birds and spiders that eat British Swallowtail caterpillars were searched for and no opened source named them.",
+   "A recovery time for the scent organ is a game idea, not a sourced fact."
+  ]
+ },
+ {
+  "id": "large-blue",
+  "commonName": "Large Blue",
+  "scientificName": "Phengaris arion",
+  "group": "butterfly",
+  "foodPlants": [
+   {
+    "name": "Wild Thyme",
+    "scientific": "Thymus polytrichus",
+    "main": true
+   },
+   {
+    "name": "Wild Marjoram",
+    "scientific": "Origanum vulgare",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Mat of thyme flowerheads for the first weeks, then underground in a red ants' nest",
+  "habitat": "Warm, well-drained, unimproved grassland, usually limestone or acid coastal grassland",
+  "ukRange": "South-west England only, at reintroduction sites",
+  "status": "Very rare. Extinct in Britain in 1979 and reintroduced. GB Red List 2022: Near Threatened; Endangered in Europe. Fully protected in Great Britain.",
+  "caterpillarMonths": "June or July to the following early June (in the ants' nest from about August)",
+  "adultMonths": "Late May to early July, peaking mid-June",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar (inside the ants' nest)",
+  "pupationSite": "Inside the ants' nest, hanging from the roof of a chamber",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Wild Thyme, Wild Marjoram, Selfheal",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "The fourth-stage caterpillar drops to the ground, gives a red ant a droplet to drink, then rears up to pass itself off as an ant grub and is carried home.",
+   "It spends most of the year in the nest eating ant grubs; it survives best with one species, Myrmica sabuleti.",
+   "The new adult walks out through the ant tunnels and climbs a plant before it spreads its wings."
+  ],
+  "playIdea": "Trick the ants: find the right kind of red ant, give it a drink, and pose as a grub so that it carries you into the nest.",
+  "sources": [
+   "https://butterfly-conservation.org/butterflies/large-blue",
+   "https://www.ukbutterflies.co.uk/species.php?species=arion",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation page is silent on timing in its text (its life-cycle chart is an image), so months and life-cycle details come from the second source.",
+   "No predator or parasite is named on either page.",
+   "Young caterpillars are also cannibals and later ones eat ant grubs; decide how to show that."
+  ]
+ },
+ {
+  "id": "emperor-moth",
+  "commonName": "Emperor Moth",
+  "scientificName": "Saturnia pavonia",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Heathers",
+    "scientific": "Calluna and Erica species",
+    "main": true
+   },
+   {
+    "name": "Meadowsweet",
+    "scientific": "Filipendula ulmaria",
+    "main": true
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": true
+   },
+   {
+    "name": "Alder Buckthorn",
+    "scientific": "Frangula alnus",
+    "main": false
+   },
+   {
+    "name": "Hawthorn",
+    "scientific": "Crataegus monogyna",
+    "main": false
+   },
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": false
+   },
+   {
+    "name": "Sallows",
+    "scientific": "Salix species",
+    "main": false
+   },
+   {
+    "name": "Birches",
+    "scientific": "Betula species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low woody shrub, typically heather on open moor or heath",
+  "habitat": "Heathland, moorland bogs, fens, hedgerows, woodland rides, dunes and other scrubby places",
+  "ukRange": "Most of mainland Britain, Orkney, the Hebrides, the Isle of Man and Ireland",
+  "status": "Common. Trend since the 1970s: suspected stable.",
+  "caterpillarMonths": "Late May to August",
+  "adultMonths": "Late March to May",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis (sometimes for two winters)",
+  "pupationSite": "In a papery, pear-shaped brown cocoon fixed to a plant stem near the ground, its opening closed by a ring of upward-pointing spines",
+  "adultFeeds": false,
+  "adultFood": "None: adults do not feed (UK Safari for this species; the Missouri Department of Conservation says the same of the whole family Saturniidae)",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Males fly fast by day following scent that a resting female releases; they pick it up with feathery antennae, possibly from several kilometres away.",
+   "The adult never eats and lives about three to four weeks at most.",
+   "The cocoon has a ready-made exit guarded by a ring of spines."
+  ],
+  "playIdea": "Follow the scent: fly upwind through an invisible trail that grows stronger or fades, with no flowers to refuel you.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/emperor-moth",
+   "https://ukmoths.org.uk/species/saturnia-pavonia/",
+   "https://www.iucn-uk-peatlandprogramme.org/wildlife-explorer/moths/emperor-moth",
+   "https://uksafari.com/emperormoths.htm",
+   "https://mdc.mo.gov/discover-nature/field-guide/giant-silkworm-royal-moths",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation does not say whether adults feed. The species-level statement is from a popular site (UK Safari), backed by a family-level statement from an American state agency.",
+   "Only males fly by day; females fly at night.",
+   "Butterfly Conservation lists the main food plants together without ranking them; the three marked main are a choice supported by the other pages naming heather and bramble, and by list order.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "six-spot-burnet",
+  "commonName": "Six-spot Burnet",
+  "scientificName": "Zygaena filipendulae",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Common Bird's-foot-trefoil",
+    "scientific": "Lotus corniculatus",
+    "main": true
+   },
+   {
+    "name": "Greater Bird's-foot-trefoil",
+    "scientific": "Lotus pedunculatus",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low creeping herb in flowery grassland",
+  "habitat": "Flowery grassland: downland, cliff edges, woodland rides, road verges and dunes",
+  "ukRange": "England, Wales, Scotland (mostly coastal) and Ireland",
+  "status": "Common; the most common and widespread burnet moth in the UK.",
+  "caterpillarMonths": "Hatches in summer, hibernates through at least one winter, finishes the following spring or later (exact months not stated)",
+  "adultMonths": "June to August",
+  "broodsPerYear": "1 at most: caterpillars pass at least one winter",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "In a papery cocoon attached to a grass stem",
+  "adultFeeds": true,
+  "adultFood": "Nectar: knapweeds, thistles, scabious and other grassland flowers",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Its red spots warn that it is poisonous, and it releases hydrogen cyanide when attacked.",
+   "It flies slowly, buzzing in full sunshine, from flower to flower.",
+   "The caterpillar may take more than one winter to grow up."
+  ],
+  "playIdea": "Be seen to be safe: your warning colours only work when a predator gets a clear look at you, so stay in the open rather than hide.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/six-spot-burnet",
+   "https://ukmoths.org.uk/species/zygaena-filipendulae/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/six-spot-burnet-moth",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Which predators are put off by the cyanide is not named in the pages opened; research papers on it could not be opened.",
+   "Broods per year is inferred from the wintering of the caterpillar.",
+   "The Butterfly Conservation page does not mention cyanide; that comes from The Wildlife Trusts."
+  ]
+ },
+ {
+  "id": "cinnabar",
+  "commonName": "Cinnabar",
+  "scientificName": "Tyria jacobaeae",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Common Ragwort",
+    "scientific": "Senecio jacobaea (Jacobaea vulgaris)",
+    "main": true
+   },
+   {
+    "name": "Other ragworts and groundsels",
+    "scientific": "Senecio species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tall upright yellow-flowered herb, eaten from the base up to the flowers",
+  "habitat": "Open grassy places: waste ground, railway banks, gardens, woodland rides, dunes, heath and rabbit-grazed grassland",
+  "ukRange": "Most of England, Wales and Ireland; mainly coastal in northern England and Scotland",
+  "status": "Common. UK BAP priority species (research only).",
+  "caterpillarMonths": "July to early September",
+  "adultMonths": "May to July",
+  "broodsPerYear": null,
+  "overwintersAs": "chrysalis",
+  "pupationSite": "In a thin silk cocoon in soil or leaf litter at ground level",
+  "adultFeeds": null,
+  "adultFood": null,
+  "predators": [
+   {
+    "name": "Birds, wasps and beetles",
+    "evidence": "species",
+    "note": "Named as predators in a University of Bristol report on the stripes of the cinnabar caterpillar. Wild birds learn to avoid the caterpillars, and even the ragwort they live on."
+   },
+   {
+    "name": "Other cinnabar caterpillars",
+    "evidence": "species",
+    "note": "Crowded, hungry caterpillars may turn to cannibalism (Sussex Wildlife Trust)."
+   }
+  ],
+  "standoutFacts": [
+   "Caterpillars take in poison from ragwort, and their black and gold stripes warn predators; the adults stay poisonous too.",
+   "The stripes stand out close up but blend together from a distance and hide the caterpillar.",
+   "Big groups can strip a ragwort plant to a bare stem, and many starve if the food runs out before they are grown."
+  ],
+  "playIdea": "Share or starve: your whole brood is eating the same plants, so spread out before the ragwort is stripped bare.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/cinnabar",
+   "https://ukmoths.org.uk/species/tyria-jacobaeae/",
+   "https://sussexwildlifetrust.org.uk/news/cinnabar-caterpillars",
+   "https://www.discoverwildlife.com/how-to/identify-wildlife/how-to-identify-common-caterpillars/",
+   "https://www.bristol.ac.uk/news/2021/october/birds-avoid-plants-that-host-toxic-insects.html",
+   "https://www.bristol.ac.uk/news/2018/february/caterpillar.html"
+  ],
+  "unsure": [
+   "Whether adults feed is not stated in any page opened.",
+   "Broods per year not stated.",
+   "Day or night: Butterfly Conservation says it flies in sunshine and after dark; UKMoths calls it generally nocturnal but easily disturbed by day.",
+   "The Sussex Wildlife Trust detail on cocoons comes from a reply by the Trust in its page comments."
+  ]
+ },
+ {
+  "id": "hummingbird-hawk-moth",
+  "commonName": "Hummingbird Hawk-moth",
+  "scientificName": "Macroglossum stellatarum",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Lady's Bedstraw",
+    "scientific": "Galium verum",
+    "main": true
+   },
+   {
+    "name": "Hedge Bedstraw",
+    "scientific": "Galium album",
+    "main": true
+   },
+   {
+    "name": "Wild Madder",
+    "scientific": "Rubia peregrina",
+    "main": true
+   },
+   {
+    "name": "Red Valerian (eggs seen)",
+    "scientific": "Centranthus ruber",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low sprawling herb (bedstraw) in grass or against a hedge",
+  "habitat": "Many habitats, from the coast to gardens, woodland rides and towns",
+  "ukRange": "Widespread; most numerous in southern and eastern England, south Wales and the Midlands",
+  "status": "Immigrant, suspected resident; stable since the 1970s.",
+  "caterpillarMonths": "June to October, mostly August",
+  "adultMonths": "May to September; occasional all year",
+  "broodsPerYear": null,
+  "overwintersAs": "adult (in unheated outbuildings and crevices in walls and trees); numbers topped up by migrants from southern Europe and North Africa",
+  "pupationSite": "In a cocoon spun close to the ground, among the food plant or in leaf litter",
+  "adultFeeds": true,
+  "adultFood": "Nectar, taken while hovering, with a long proboscis",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Hovers in front of flowers like a hummingbird and sips nectar without landing.",
+   "Flies in sunshine, not at night like most hawk-moths.",
+   "Arrives from southern Europe and North Africa, in large numbers in some warm summers."
+  ],
+  "playIdea": "Hover to feed: hold your place in mid-air in front of a swaying flower, because you never land to drink.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/humming-bird-hawk-moth",
+   "https://ukmoths.org.uk/species/macroglossum-stellatarum/",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Broods per year not stated.",
+   "No predator is named for this species.",
+   "\"Not at night like most hawk-moths\" is a comparison drawn from the other hawk-moth pages, not a quoted line."
+  ]
+ },
+ {
+  "id": "scarlet-tiger",
+  "commonName": "Scarlet Tiger",
+  "scientificName": "Callimorpha dominula",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Common Comfrey",
+    "scientific": "Symphytum officinale",
+    "main": true
+   },
+   {
+    "name": "Hemp-agrimony",
+    "scientific": "Eupatorium cannabinum",
+    "main": true
+   },
+   {
+    "name": "Hound's-tongue",
+    "scientific": "Cynoglossum officinale",
+    "main": false
+   },
+   {
+    "name": "Green Alkanet",
+    "scientific": "Pentaglottis sempervirens",
+    "main": false
+   },
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": false
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": false
+   },
+   {
+    "name": "Sallows",
+    "scientific": "Salix species",
+    "main": false
+   },
+   {
+    "name": "Honeysuckle",
+    "scientific": "Lonicera periclymenum",
+    "main": false
+   },
+   {
+    "name": "Meadowsweet",
+    "scientific": "Filipendula ulmaria",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Large-leaved lush herb by water; older caterpillars spread to brambles, shrubs and trees",
+  "habitat": "Fens, riverbanks, floodplains, ditches and coast; also gardens and woods",
+  "ukRange": "Mainly south and west England and Wales; two isolated populations in Kent",
+  "status": "Local.",
+  "caterpillarMonths": "August to May (partly grown over winter, feeding again from March)",
+  "adultMonths": "May to July",
+  "broodsPerYear": "1",
+  "overwintersAs": "caterpillar",
+  "pupationSite": "In a silk cocoon on the ground",
+  "adultFeeds": true,
+  "adultFood": "Nectar; unusually for a tiger moth, it has developed mouthparts",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "Young caterpillars start on comfrey; larger ones wander off to brambles, sallows and other shrubs.",
+   "Unlike most tiger moths the adult can feed on nectar.",
+   "Males are most active on sunny late afternoons and early evenings."
+  ],
+  "playIdea": "Widen your diet: start life able to eat only comfrey, and unlock new plants with each stage after winter.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/scarlet-tiger",
+   "https://ukmoths.org.uk/species/callimorpha-dominula/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/scarlet-tiger",
+   "https://www.amentsoc.org/publications/bulletin/articles/rearing-the-scarlet-tiger-moth.html",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Butterfly Conservation and UKMoths give the flight season as May and June; The Wildlife Trusts say May to July, and a breeder reports most in July.",
+   "No defence or predator is stated for this species in the pages opened.",
+   "Hound's-tongue listed by Butterfly Conservation; Green Alkanet and nettle for young caterpillars by The Wildlife Trusts."
+  ]
+ },
+ {
+  "id": "forester",
+  "commonName": "Forester",
+  "scientificName": "Adscita statices",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Common Sorrel",
+    "scientific": "Rumex acetosa",
+    "main": true
+   },
+   {
+    "name": "Sheep's Sorrel",
+    "scientific": "Rumex acetosella",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Low herb: at first inside the sorrel leaf itself, later on the lower leaves",
+  "habitat": "Damp neutral, chalk and limestone grassland, sandy heath, dunes, woodland rides and clearings",
+  "ukRange": "England and Wales, western Scotland and parts of Northern Ireland, absent from wide areas",
+  "status": "Local and declining since the 1970s. UK BAP priority species.",
+  "caterpillarMonths": "July to May",
+  "adultMonths": "June and July (some in May)",
+  "broodsPerYear": null,
+  "overwintersAs": "caterpillar",
+  "pupationSite": "In a cocoon spun near the ground, hidden among vegetation, in May",
+  "adultFeeds": true,
+  "adultFood": "Nectar: Devil's-bit Scabious, Field Scabious, Marsh Thistle",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "The young caterpillar is a leaf miner: it lives and feeds inside a sorrel leaf in July and August.",
+   "Later it comes out and feeds on the lower leaves until May.",
+   "The adult flies in sunshine and visits scabious and thistle flowers."
+  ],
+  "playIdea": "Live inside the leaf: tunnel between the two skins of a sorrel leaf, safe from most hunters but limited to the food in that one leaf.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/forester",
+   "https://ukmoths.org.uk/species/adscita-statices/",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Broods per year not stated.",
+   "That mining protects the caterpillar from hunters is a reasonable reading but not stated in the sources opened.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "narrow-bordered-bee-hawk-moth",
+  "commonName": "Narrow-bordered Bee Hawk-moth",
+  "scientificName": "Hemaris tityus",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Devil's-bit Scabious",
+    "scientific": "Succisa pratensis",
+    "main": true
+   },
+   {
+    "name": "Small Scabious",
+    "scientific": "Scabiosa columbaria",
+    "main": false
+   },
+   {
+    "name": "Field Scabious",
+    "scientific": "Knautia arvensis",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low herb rosette in damp or chalky grassland",
+  "habitat": "Unimproved grassland, damp pasture, bogs, dry heath and chalk downland",
+  "ukRange": "Southern and south-west England; very local in the West Midlands, East Anglia and Wales; more widely in Scotland and parts of Northern Ireland",
+  "status": "Nationally Scarce. UK BAP priority species.",
+  "caterpillarMonths": "Late April to mid-August, depending on season and place",
+  "adultMonths": "May to June",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Just under the soil surface or in leaf litter",
+  "adultFeeds": true,
+  "adultFood": "Nectar while hovering: Bugle, louseworts, Marsh Thistle, Bluebell, Honeysuckle and others",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "A moth that looks almost exactly like a bumblebee.",
+   "Flies in sunshine, most of all in the couple of hours either side of midday.",
+   "Feeds on the wing, hovering at flowers such as Bugle and lousewort."
+  ],
+  "playIdea": "Act the bee: copy the way real bumblebees move from flower to flower, because birds see through the disguise if you fly like a moth.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/narrow-bordered-bee-hawk-moth",
+   "https://ukmoths.org.uk/species/hemaris-tityus/",
+   "https://britishandirishmoths.co.uk/accounts/69.008_hemaris_tityus.htm",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "The sources say it closely resembles a bumblebee; none opened says birds are fooled or watch how it flies.",
+   "Caterpillars from late April are hard to square with adults in May and June; Butterfly Conservation gives late April to mid-August.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "vapourer",
+  "commonName": "Vapourer",
+  "scientificName": "Orgyia antiqua",
+  "group": "day-moth",
+  "foodPlants": [
+   {
+    "name": "Birches",
+    "scientific": "Betula species",
+    "main": true
+   },
+   {
+    "name": "Hawthorn",
+    "scientific": "Crataegus monogyna",
+    "main": true
+   },
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": true
+   },
+   {
+    "name": "Oaks",
+    "scientific": "Quercus species",
+    "main": true
+   },
+   {
+    "name": "Hazel",
+    "scientific": "Corylus avellana",
+    "main": false
+   },
+   {
+    "name": "Elms",
+    "scientific": "Ulmus species",
+    "main": false
+   },
+   {
+    "name": "Limes",
+    "scientific": "Tilia species",
+    "main": false
+   },
+   {
+    "name": "Willows",
+    "scientific": "Salix species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Broadleaved trees and shrubs, including garden and street trees",
+  "habitat": "Woodland, heath, moor, hedgerows, parks and gardens",
+  "ukRange": "Widespread and common across much of the UK, scarcer in some western areas",
+  "status": "Common.",
+  "caterpillarMonths": "May to September (late April to August, RHS)",
+  "adultMonths": "July to September or October, later in the north",
+  "broodsPerYear": "1 (one long-drawn-out generation)",
+  "overwintersAs": "egg (a batch laid on the cocoon the female came out of)",
+  "pupationSite": "In a cocoon, on which the female then sits and lays her eggs; exact position not stated",
+  "adultFeeds": false,
+  "adultFood": "None: adults do not feed (Wikipedia, citing Wagner 2005)",
+  "predators": [
+   {
+    "name": "Birds, hedgehogs and ground beetles",
+    "evidence": "species",
+    "note": "Named by the RHS on its vapourer page as natural enemies to encourage."
+   },
+   {
+    "name": "Cuckoos",
+    "evidence": "group",
+    "note": "Butterfly Conservation: cuckoos eat hairy caterpillars. Not stated for this species by name."
+   }
+  ],
+  "standoutFacts": [
+   "The female has only stubs of wings, cannot fly and never leaves her cocoon.",
+   "She calls males with scent; they fly by day and track it with comb-like antennae.",
+   "She lays all her eggs on her own old cocoon, and they stay there through the winter."
+  ],
+  "playIdea": "Two bodies, one life: as the wingless female you stay put, so where the caterpillar chose to spin its cocoon decides everything.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/vapourer",
+   "https://ukmoths.org.uk/species/orgyia-antiqua/",
+   "https://www.rhs.org.uk/biodiversity/vapourer-moth",
+   "https://www.kentwildlifetrust.org.uk/wildlife-explorer/invertebrates/moths/vapourer",
+   "https://en.wikipedia.org/wiki/Orgyia_antiqua",
+   "https://www.discoverwildlife.com/how-to/identify-wildlife/how-to-identify-common-caterpillars/",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "That adults do not feed rests on Wikipedia citing an American field guide; no British page opened says so.",
+   "Which trees are most used is not ranked in the sources; four are marked main for convenience.",
+   "Only males fly by day (and sometimes at night)."
+  ]
+ },
+ {
+  "id": "elephant-hawk-moth",
+  "commonName": "Elephant Hawk-moth",
+  "scientificName": "Deilephila elpenor",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Rosebay Willowherb",
+    "scientific": "Epilobium angustifolium (Chamaenerion angustifolium)",
+    "main": true
+   },
+   {
+    "name": "Other willowherbs",
+    "scientific": "Epilobium species",
+    "main": true
+   },
+   {
+    "name": "Bedstraws",
+    "scientific": "Galium species",
+    "main": false
+   },
+   {
+    "name": "Enchanter's-nightshade",
+    "scientific": "Circaea lutetiana",
+    "main": false
+   },
+   {
+    "name": "Fuchsias",
+    "scientific": "Fuchsia species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Tall upright herb stem in a stand of willowherb",
+  "habitat": "Rough grassland, waste ground, clearings, hedgerows, heath, dunes, woodland rides and gardens",
+  "ukRange": "Widespread in England, Wales and Ireland, thinly spread in Scotland; moving north",
+  "status": "Common.",
+  "caterpillarMonths": "July to September",
+  "adultMonths": "May to July, into early August",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "In a fragile cocoon at the base of plants, in litter or just below the soil surface",
+  "adultFeeds": true,
+  "adultFood": "Nectar from honeysuckle and other tubular flowers, taken while hovering",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   }
+  ],
+  "standoutFacts": [
+   "When disturbed the caterpillar swells up its front end to show two big eye-marks, looking like a snake's head.",
+   "It is named for the caterpillar, which looks like an elephant's trunk.",
+   "The adult flies from dusk and drinks from honeysuckle on the wing."
+  ],
+  "playIdea": "Puff up and bluff: swell your false eyes and hold still until the hunter backs away, losing feeding time while you do.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/elephant-hawk-moth",
+   "https://ukmoths.org.uk/species/deilephila-elpenor/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/elephant-hawk-moth",
+   "https://www.nhm.ac.uk/discover/uk-moths-british-most-colourful-and-distinctive.html",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "No predator is named for this species; the pages say only that the eye-marks put predators off."
+  ]
+ },
+ {
+  "id": "poplar-hawk-moth",
+  "commonName": "Poplar Hawk-moth",
+  "scientificName": "Laothoe populi",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Poplars and Aspen",
+    "scientific": "Populus species",
+    "main": true
+   },
+   {
+    "name": "Goat Willow, Grey Willow and other willows",
+    "scientific": "Salix species",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Tree canopy and regrowth of poplar and sallow",
+  "habitat": "Heath, moor, fens, woodland, parks and gardens",
+  "ukRange": "Widespread and common wherever its food trees grow",
+  "status": "Common; probably the commonest UK hawk-moth.",
+  "caterpillarMonths": "June to early October",
+  "adultMonths": "May to July, some to August or September",
+  "broodsPerYear": "1, with a partial second in the south",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Under the soil surface",
+  "adultFeeds": false,
+  "adultFood": "None: adults do not feed and live on fat stored as a caterpillar",
+  "predators": [
+   {
+    "name": "Birds, bats and small mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The adult never eats: it runs entirely on fat saved up as a caterpillar.",
+   "At rest its hindwings stick out in front of the forewings.",
+   "If disturbed it flashes reddish-brown patches on the hidden hindwings."
+  ],
+  "playIdea": "Live on your savings: every leaf eaten as a caterpillar becomes the only energy the moth will ever have.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/poplar-hawk-moth",
+   "https://ukmoths.org.uk/species/laothoe-populi/",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/moths/poplar-hawk-moth/"
+  ],
+  "unsure": []
+ },
+ {
+  "id": "privet-hawk-moth",
+  "commonName": "Privet Hawk-moth",
+  "scientificName": "Sphinx ligustri",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Wild and Garden Privet",
+    "scientific": "Ligustrum species",
+    "main": true
+   },
+   {
+    "name": "Lilac",
+    "scientific": "Syringa vulgaris",
+    "main": true
+   },
+   {
+    "name": "Ash saplings",
+    "scientific": "Fraxinus excelsior",
+    "main": true
+   },
+   {
+    "name": "Guelder-rose",
+    "scientific": "Viburnum opulus",
+    "main": false
+   },
+   {
+    "name": "Holly",
+    "scientific": "Ilex aquifolium",
+    "main": false
+   },
+   {
+    "name": "Honeysuckle",
+    "scientific": "Lonicera species",
+    "main": false
+   },
+   {
+    "name": "Snowberry",
+    "scientific": "Symphoricarpos species",
+    "main": false
+   },
+   {
+    "name": "Forsythia",
+    "scientific": "Forsythia species",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Hedge shrub: garden privet and lilac",
+  "habitat": "Open woodland, hedgerows, gardens, downland, fens and coastal scrub, preferring chalky soils",
+  "ukRange": "Common in the southern half of Britain, local in the Midlands, coastal in Wales",
+  "status": "Common in the south; the largest resident UK hawk-moth. Population described as stable (Woodland Trust).",
+  "caterpillarMonths": "July to September",
+  "adultMonths": "June and July",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Deep underground, at least 30 cm down",
+  "adultFeeds": true,
+  "adultFood": "Nectar from strongly scented night flowers such as honeysuckle and jasmine",
+  "predators": [
+   {
+    "name": "Birds, bats and small mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar digs at least 30 cm down into the soil to spend the winter as a chrysalis.",
+   "The caterpillar is bright green with purple and white stripes and a curved black tail horn.",
+   "The adult visits heavily scented flowers at night."
+  ],
+  "playIdea": "Dig deep: tunnel down past stones and roots to a safe depth before you run out of strength to change.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/privet-hawk-moth",
+   "https://ukmoths.org.uk/species/sphinx-ligustri/",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/moths/privet-hawk-moth/"
+  ],
+  "unsure": [
+   "Why it digs so deep is not stated in the sources opened."
+  ]
+ },
+ {
+  "id": "puss-moth",
+  "commonName": "Puss Moth",
+  "scientificName": "Cerura vinula",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Aspen and other poplars",
+    "scientific": "Populus species",
+    "main": true
+   },
+   {
+    "name": "Goat Willow and other willows",
+    "scientific": "Salix species",
+    "main": true
+   }
+  ],
+  "foodPlantStructure": "Low regrowth and suckers of aspen and sallow in sunny spots",
+  "habitat": "Gardens, hedgerows, open woodland, moorland and scrub",
+  "ukRange": "Fairly frequent across most of the British Isles, not Shetland",
+  "status": "Common.",
+  "caterpillarMonths": "June to September (Butterfly Conservation: July to September)",
+  "adultMonths": "May to July",
+  "broodsPerYear": "1",
+  "overwintersAs": "chrysalis (sometimes for two winters)",
+  "pupationSite": "In a very hard cocoon of silk and chewed wood on a tree trunk or post",
+  "adultFeeds": null,
+  "adultFood": null,
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   }
+  ],
+  "standoutFacts": [
+   "Threatened, the caterpillar rears up, shows a red face with false eyes and waves two whip-like tails.",
+   "If the warning is ignored it can squirt formic acid at the attacker.",
+   "It chews bark and mixes it with silk to make a tough cocoon on a tree trunk."
+  ],
+  "playIdea": "Warn, then fire: rear up and whip your tails first, and keep the one squirt of acid for a hunter that will not take the hint.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/puss-moth",
+   "https://ukmoths.org.uk/species/cerura-vinula/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/puss-moth",
+   "https://kentwildlifetrust.org.uk/wildlife-explorer/invertebrates/moths/puss-moth",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Whether adults feed: looked for on six pages, stated by none, so left null.",
+   "\"One squirt\" is a game limit, not a sourced number.",
+   "No predator is named for this species in the pages opened."
+  ]
+ },
+ {
+  "id": "garden-tiger",
+  "commonName": "Garden Tiger",
+  "scientificName": "Arctia caja",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Broad-leaved Dock",
+    "scientific": "Rumex obtusifolius",
+    "main": true
+   },
+   {
+    "name": "Water Dock",
+    "scientific": "Rumex hydrolapathum",
+    "main": false
+   },
+   {
+    "name": "Burdocks",
+    "scientific": "Arctium species",
+    "main": false
+   },
+   {
+    "name": "Hound's-tongue",
+    "scientific": "Cynoglossum officinale",
+    "main": false
+   },
+   {
+    "name": "Many garden plants",
+    "scientific": "various",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Mixed low herbs: nettles, docks and garden plants",
+  "habitat": "Open places: gardens, damp meadows, fens, riverbanks, dunes and open woodland",
+  "ukRange": "Widespread across much of Britain, but greatly reduced since the 1980s, most of all in the south-east",
+  "status": "Still called common, but declining since the 1970s. UK BAP priority species (research only).",
+  "caterpillarMonths": "August to late June",
+  "adultMonths": "July and August",
+  "broodsPerYear": null,
+  "overwintersAs": "caterpillar (young)",
+  "pupationSite": "In a thin cocoon among vegetation on or near the ground",
+  "adultFeeds": null,
+  "adultFood": null,
+  "predators": [
+   {
+    "name": "Cuckoos",
+    "evidence": "group",
+    "note": "Butterfly Conservation: cuckoos eat hairy caterpillars. Not stated for this species by name."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "The very hairy caterpillar, the \"woolly bear\", has irritating hairs and hurries across bare ground when fully grown.",
+   "Disturbed, the moth shows orange hindwings with blue-black spots and lets out clear yellow fluid from behind its head.",
+   "It can also rub its wings together to make a rasping noise."
+  ],
+  "playIdea": "Dash across the open: leave cover and run over bare ground to a new food patch, trusting hair and speed instead of hiding.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/garden-tiger",
+   "https://ukmoths.org.uk/species/arctia-caja/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/garden-tiger-moth",
+   "https://www.amentsoc.org/publications/bulletin/articles/overwintering-the-tigers.html",
+   "https://www.nhm.ac.uk/discover/uk-moths-british-most-colourful-and-distinctive.html",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Whether adults feed is not stated. UKMoths says working mouthparts are unusual among tiger moths (on its Scarlet Tiger page), which hints that they do not.",
+   "That the caterpillar is the wintering stage comes from its August to June season and a breeder's article in the Amateur Entomologists' Society bulletin.",
+   "Research on its warning clicks to bats was found but the paper would not open, so it is left out.",
+   "Broods per year not stated."
+  ]
+ },
+ {
+  "id": "peppered-moth",
+  "commonName": "Peppered Moth",
+  "scientificName": "Biston betularia",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Birches",
+    "scientific": "Betula species",
+    "main": true
+   },
+   {
+    "name": "Oaks",
+    "scientific": "Quercus species",
+    "main": true
+   },
+   {
+    "name": "Hawthorn",
+    "scientific": "Crataegus monogyna",
+    "main": true
+   },
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": true
+   },
+   {
+    "name": "Sallows",
+    "scientific": "Salix species",
+    "main": false
+   },
+   {
+    "name": "Limes",
+    "scientific": "Tilia species",
+    "main": false
+   },
+   {
+    "name": "Poplars",
+    "scientific": "Populus species",
+    "main": false
+   },
+   {
+    "name": "Beech",
+    "scientific": "Fagus sylvatica",
+    "main": false
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": false
+   },
+   {
+    "name": "Broom",
+    "scientific": "Cytisus scoparius",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Trees and shrubs: the caterpillar poses as a twig",
+  "habitat": "Woodland, scrub, hedgerows, parks and gardens",
+  "ukRange": "Most of England, Wales and lowland Scotland; also Ireland",
+  "status": "Common.",
+  "caterpillarMonths": "Early July to late September",
+  "adultMonths": "May to August",
+  "broodsPerYear": null,
+  "overwintersAs": "chrysalis",
+  "pupationSite": "Just below the ground",
+  "adultFeeds": null,
+  "adultFood": null,
+  "predators": [
+   {
+    "name": "Birds: sparrows, Great Tit, Blue Tit, Robin, Blackbird",
+    "evidence": "species",
+    "note": "Named by the University of Exeter as commonly eating peppered moths. Pale model moths had a 21% higher chance of surviving than dark ones on lichen-covered trees."
+   },
+   {
+    "name": "Bats",
+    "evidence": "species",
+    "note": "Take them in flight (Wikipedia); also general for night-flying moths (Butterfly Conservation)."
+   }
+  ],
+  "standoutFacts": [
+   "Pale and black forms exist: black ones took over in sooty industrial areas and are now declining again.",
+   "The caterpillar is a twig copy, with a cleft head like a broken stem and thorn-like legs.",
+   "The caterpillar can sense the colour of its twig through its skin and slowly change to match."
+  ],
+  "playIdea": "Pick your background: rest by day on bark that suits your own wings, pale or dark, in woods where the bark is changing.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/peppered-moth",
+   "https://ukmoths.org.uk/species/biston-betularia/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/peppered-moth",
+   "https://news-archive.exeter.ac.uk/2018/august/title_675775_en.html",
+   "https://en.wikipedia.org/wiki/Peppered_moth",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "Whether adults feed: a search result quoted a line that they do not, but the page could not be identified and opened, so left null.",
+   "Colour sensing through the skin is read from Wikipedia only.",
+   "Broods per year not stated.",
+   "Food plants are listed by Butterfly Conservation without ranking; four are marked main for convenience."
+  ]
+ },
+ {
+  "id": "silver-y",
+  "commonName": "Silver Y",
+  "scientificName": "Autographa gamma",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Bedstraws",
+    "scientific": "Galium species",
+    "main": true
+   },
+   {
+    "name": "Clovers",
+    "scientific": "Trifolium species",
+    "main": true
+   },
+   {
+    "name": "Common Nettle",
+    "scientific": "Urtica dioica",
+    "main": true
+   },
+   {
+    "name": "Garden Pea",
+    "scientific": "Pisum sativum",
+    "main": false
+   },
+   {
+    "name": "Cabbage",
+    "scientific": "Brassica oleracea",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low-growing herbs and field crops",
+  "habitat": "Coastal and inland sites, gardens and farmland, in unshaded places",
+  "ukRange": "Throughout the UK, with large numbers at times on the south and east coasts",
+  "status": "Immigrant; probably the UK's most common immigrant moth. Breeds here but cannot survive the winter.",
+  "caterpillarMonths": "May to July (farming guidance on crops)",
+  "adultMonths": "Mostly May to October, peaking late summer; possible in any month",
+  "broodsPerYear": "At least 1 summer generation bred in the UK",
+  "overwintersAs": "does not survive the UK winter in its early stages; the adults fly back south in autumn",
+  "pupationSite": "On leaves in a loose, web-like cocoon",
+  "adultFeeds": true,
+  "adultFood": "Nectar by day and just before dusk, for example Buddleja and lavender",
+  "predators": [
+   {
+    "name": "Parasitic wasps and flies",
+    "evidence": "species",
+    "note": "Kill caterpillars, as do several general predators (AHDB crop guidance)."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   }
+  ],
+  "standoutFacts": [
+   "In a big spring an estimated 225 to 240 million adults arrive in the UK.",
+   "Spring migrants ride fast winds 200 to 1,000 m up and travel about 300 km north in a night.",
+   "The summer-bred generation flies back in August and September; about 80% reach suitable Mediterranean areas."
+  ],
+  "playIdea": "Climb for the wind: rise through layers of night air to find the one blowing your way, then ride it home.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/silver-y",
+   "https://ukmoths.org.uk/species/autographa-gamma/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/silver-y",
+   "https://warwick.ac.uk/fac/sci/lifesci/wcc/research/croppests/pests/silvery",
+   "https://ahdb.org.uk/knowledge-library/monitoring-and-control-of-the-silver-y-moth-on-field-crops",
+   "https://butterfly-conservation.org/moths/why-moths-matter"
+  ],
+  "unsure": [
+   "It flies by day as well as by night, so could be filed under either group.",
+   "Caterpillar months come from crop guidance; wild ones may be found later.",
+   "Number of UK generations not stated exactly."
+  ]
+ },
+ {
+  "id": "merveille-du-jour",
+  "commonName": "Merveille du Jour",
+  "scientificName": "Griposia aprilina",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Pedunculate Oak",
+    "scientific": "Quercus robur",
+    "main": true
+   },
+   {
+    "name": "Sessile Oak",
+    "scientific": "Quercus petraea",
+    "main": true
+   },
+   {
+    "name": "Turkey Oak (possible)",
+    "scientific": "Quercus cerris",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Oak: inside a bud at first, then leaves by night and a bark crevice on the trunk by day",
+  "habitat": "Broadleaved woodland, parks and hedgerows",
+  "ukRange": "England, Wales and Northern Ireland; local in mainland Scotland",
+  "status": "Common.",
+  "caterpillarMonths": null,
+  "adultMonths": "September and October",
+  "broodsPerYear": null,
+  "overwintersAs": "egg (on branches or in bark crevices)",
+  "pupationSite": "In a tough cocoon deep underground",
+  "adultFeeds": true,
+  "adultFood": "Ivy blossom and overripe berries such as blackberries",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   }
+  ],
+  "standoutFacts": [
+   "An autumn moth: adults fly in September and October and drink from ivy flowers and overripe blackberries.",
+   "The caterpillar starts inside an opening oak bud, then when larger hides in a bark crevice all day and climbs to feed at night.",
+   "It passes the winter as an egg on oak bark."
+  ],
+  "playIdea": "Last orders of the year: fly on cold autumn nights when only ivy flowers and overripe berries are left to feed on.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/merveille-du-jour",
+   "https://ukmoths.org.uk/species/griposia-aprilina/",
+   "https://britishandirishmoths.co.uk/accounts/73.224_griposia_aprilina.htm",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Caterpillar months not stated in any page opened (only that it begins in opening buds, so spring).",
+   "Broods per year not stated.",
+   "Butterfly Conservation uses the older name Dichonia aprilina; UKMoths uses Griposia aprilina.",
+   "Its green lichen-like camouflage is often mentioned but none of the pages opened states it.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "lappet",
+  "commonName": "Lappet",
+  "scientificName": "Gastropacha quercifolia",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": true
+   },
+   {
+    "name": "Hawthorn",
+    "scientific": "Crataegus monogyna",
+    "main": true
+   },
+   {
+    "name": "Crab Apple and cultivated Apple",
+    "scientific": "Malus species",
+    "main": true
+   },
+   {
+    "name": "Sallows",
+    "scientific": "Salix species",
+    "main": false
+   },
+   {
+    "name": "Buckthorn",
+    "scientific": "Rhamnus cathartica",
+    "main": false
+   },
+   {
+    "name": "Alder Buckthorn",
+    "scientific": "Frangula alnus",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Hedgerow shrub: thorny twigs",
+  "habitat": "Hedgerows and open woodland",
+  "ukRange": "England south of the Severn, to the Wash and locally the Humber; occasional in south Wales",
+  "status": "Described as common and well distributed within its southern range.",
+  "caterpillarMonths": "August to late the following May",
+  "adultMonths": "June and July",
+  "broodsPerYear": null,
+  "overwintersAs": "caterpillar (small)",
+  "pupationSite": "In a tough cocoon on the ground",
+  "adultFeeds": false,
+  "adultFood": "None: adults are \"incapable of feeding\" (Butterfly Conservation)",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   }
+  ],
+  "standoutFacts": [
+   "The resting moth looks like a cluster of dried oak leaves, with hindwings poking out in front.",
+   "The adult cannot feed at all.",
+   "The large caterpillar has fleshy flaps, or lappets, along its sides."
+  ],
+  "playIdea": "Lose your outline: lie along a twig that is the right thickness for your body so the flaps at your sides close the gap and leave no edge to see.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/lappet",
+   "https://ukmoths.org.uk/species/gastropacha-quercifolia/",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "That the flaps hide the outline or shadow of the caterpillar is NOT stated in the pages opened; find a source before telling players so.",
+   "Broods per year not stated.",
+   "No predator is named for this species."
+  ]
+ },
+ {
+  "id": "oak-eggar",
+  "commonName": "Oak Eggar",
+  "scientificName": "Lasiocampa quercus",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Heathers",
+    "scientific": "Calluna and Erica species",
+    "main": true
+   },
+   {
+    "name": "Bilberry",
+    "scientific": "Vaccinium myrtillus",
+    "main": true
+   },
+   {
+    "name": "Bramble",
+    "scientific": "Rubus fruticosus agg.",
+    "main": false
+   },
+   {
+    "name": "Blackthorn",
+    "scientific": "Prunus spinosa",
+    "main": false
+   },
+   {
+    "name": "Hawthorn",
+    "scientific": "Crataegus monogyna",
+    "main": false
+   },
+   {
+    "name": "Sallows",
+    "scientific": "Salix species",
+    "main": false
+   },
+   {
+    "name": "Hazel",
+    "scientific": "Corylus avellana",
+    "main": false
+   },
+   {
+    "name": "Sea-buckthorn",
+    "scientific": "Hippophae rhamnoides",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Low moorland shrubs; bramble and hedge shrubs in the south",
+  "habitat": "Heath, moor, hedgerows, woodland edge, downland, fens, dunes and sea cliffs",
+  "ukRange": "Widespread across most of the British Isles; the Northern Eggar form in the north, Wales, Scotland and Ireland",
+  "status": "Common.",
+  "caterpillarMonths": "South: August to June. North: July to September of the following year",
+  "adultMonths": "South: July to August. North: late May to July",
+  "broodsPerYear": "1 in the south; one generation every 2 years in the north",
+  "overwintersAs": "caterpillar in the south; in the north first as a caterpillar, then as a chrysalis",
+  "pupationSite": "In a tough brown acorn-shaped cocoon on the ground among vegetation",
+  "adultFeeds": null,
+  "adultFood": null,
+  "predators": [
+   {
+    "name": "Cuckoos",
+    "evidence": "group",
+    "note": "Butterfly Conservation: cuckoos eat hairy caterpillars. Not stated for this species by name."
+   },
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   }
+  ],
+  "standoutFacts": [
+   "In the north one life takes two years, with two winters; in the south it takes one.",
+   "It does not eat oak: the name comes from its acorn-shaped cocoon.",
+   "Males zig-zag over the heather by day following the scent of newly emerged females, who fly from dusk."
+  ],
+  "playIdea": "A two-year life: get through a first winter as a caterpillar and a second as a chrysalis, so you must plan food and shelter twice.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/oak-eggar/northern-eggar",
+   "https://ukmoths.org.uk/species/lasiocampa-quercus/",
+   "https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/moths/oak-eggar",
+   "https://genent.cals.ncsu.edu/insect-identification/order-lepidoptera/family-lasiocampidae/",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Whether adults feed: no page on this species says. A North Carolina State University page says adults of the whole family (Lasiocampidae) do not feed, and Butterfly Conservation says the same of the related Lappet; very probably false, but left null.",
+   "Males fly by day and females from dusk, so could be filed under either group.",
+   "Cuckoos taking hairy caterpillars is a general statement; hairiness of this one is not described in the pages opened."
+  ]
+ },
+ {
+  "id": "deaths-head-hawk-moth",
+  "commonName": "Death's-head Hawk-moth",
+  "scientificName": "Acherontia atropos",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Potato",
+    "scientific": "Solanum tuberosum",
+    "main": true
+   },
+   {
+    "name": "Deadly Nightshade",
+    "scientific": "Atropa belladonna",
+    "main": false
+   },
+   {
+    "name": "Other nightshade family plants",
+    "scientific": "Solanaceae",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Leafy field and garden crop: potato plants",
+  "habitat": "Allotments, gardens and potato fields",
+  "ukRange": "An immigrant recorded in most years, mainly in south and east England; has reached Shetland and eastern Ireland",
+  "status": "Scarce immigrant from southern Europe; usually several each year.",
+  "caterpillarMonths": null,
+  "adultMonths": "August to October, peaking in September (some from June)",
+  "broodsPerYear": null,
+  "overwintersAs": "does not survive the UK winter",
+  "pupationSite": "Underground, August to October",
+  "adultFeeds": true,
+  "adultFood": "Honey, taken by entering beehives",
+  "predators": [
+   {
+    "name": "Birds (Blue Tit, Great Tit, Robin, Wren, Blackbird)",
+    "evidence": "general",
+    "note": "Butterfly Conservation lists these as eating moths and caterpillars in general; not stated for this species."
+   },
+   {
+    "name": "Spiders, other insects, frogs, toads, lizards, shrews and hedgehogs",
+    "evidence": "general",
+    "note": "Butterfly Conservation list of animals that eat moths and caterpillars in general."
+   },
+   {
+    "name": "Parasitoid wasps",
+    "evidence": "general",
+    "note": "Butterfly Conservation: parasitoid wasps target the caterpillars of butterflies and moths, laying eggs inside them."
+   },
+   {
+    "name": "Bats",
+    "evidence": "group",
+    "note": "Butterfly Conservation: night-flying adult moths form a major part of the diet of bats."
+   }
+  ],
+  "standoutFacts": [
+   "It goes into beehives to steal honey.",
+   "Alarmed, it squeaks loudly by forcing air through its proboscis.",
+   "It cannot live through a UK winter; every one is a migrant or the child of one."
+  ],
+  "playIdea": "Raid the hive: slip past the bees to the honey and leave before they notice, squeaking when caught.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/deaths-head-hawk-moth",
+   "https://ukmoths.org.uk/species/acherontia-atropos/",
+   "https://a-z-animals.com/blog/the-deaths-head-moth-has-4-ways-to-infiltrate-a-beehive/",
+   "https://butterfly-conservation.org/moths/why-moths-matter",
+   "https://butterfly-conservation.org/news-and-blog/beware-of-zombies"
+  ],
+  "unsure": [
+   "Caterpillar months not stated; Butterfly Conservation gives August to October for pupation, so summer.",
+   "How it gets past the bees (scent like a bee, squeaks, thick skin) was read only on a popular site; the 1991 research paper on its chemical camouflage was found but would not open.",
+   "That squeaking helps inside the hive is a suggestion on that popular site, not established.",
+   "Whether it takes flower nectar in the UK is not stated in the pages opened."
+  ]
+ },
+ {
+  "id": "goat-moth",
+  "commonName": "Goat Moth",
+  "scientificName": "Cossus cossus",
+  "group": "night-moth",
+  "foodPlants": [
+   {
+    "name": "Willows and sallows",
+    "scientific": "Salix species",
+    "main": true
+   },
+   {
+    "name": "Poplars",
+    "scientific": "Populus species",
+    "main": true
+   },
+   {
+    "name": "Oaks",
+    "scientific": "Quercus species",
+    "main": false
+   },
+   {
+    "name": "Ash",
+    "scientific": "Fraxinus excelsior",
+    "main": false
+   },
+   {
+    "name": "Birches",
+    "scientific": "Betula species",
+    "main": false
+   },
+   {
+    "name": "Alder",
+    "scientific": "Alnus glutinosa",
+    "main": false
+   },
+   {
+    "name": "Apple and other fruit trees",
+    "scientific": "Malus and others",
+    "main": false
+   }
+  ],
+  "foodPlantStructure": "Inside the trunk of a living broadleaved tree, tunnelling through the wood",
+  "habitat": "Riverbanks, fens, marshes, parkland, hedgerows and woodland edges",
+  "ukRange": "Scattered: eastern England south of the Wash, the south coast, Thames Valley, north-west England, south Wales, and in Scotland the Great Glen and Moray coast",
+  "status": "Nationally Scarce (B). UK BAP priority species.",
+  "caterpillarMonths": "All year inside the tree, for several years (up to five)",
+  "adultMonths": "June and July",
+  "broodsPerYear": "One generation takes about 4 to 5 years",
+  "overwintersAs": "caterpillar three or four times, then once as a chrysalis",
+  "pupationSite": "Leaves its tunnel in August or September and makes a cocoon in the soil",
+  "adultFeeds": false,
+  "adultFood": "None: adults are \"incapable of feeding\" (Butterfly Conservation)",
+  "predators": [
+   {
+    "name": "Birds and small mammals",
+    "evidence": "species",
+    "note": "Listed by the Woodland Trust."
+   }
+  ],
+  "standoutFacts": [
+   "The caterpillar tunnels in living wood for up to five years, because wood takes so long to digest.",
+   "It is named for its strong goaty smell.",
+   "The sap it lets out of the tree draws in other insects, including Red Admirals."
+  ],
+  "playIdea": "Tunnel through years: steer through the inside of a trunk eating slow, poor food while whole seasons pass outside.",
+  "sources": [
+   "https://butterfly-conservation.org/moths/goat-moth",
+   "https://ukmoths.org.uk/species/cossus-cossus/",
+   "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/moths/goat-moth/",
+   "https://butterfly-conservation.org/news-and-blog/everything-you-need-to-know-about-moths"
+  ],
+  "unsure": [
+   "Length of life differs slightly: Butterfly Conservation gives three or four winters as a caterpillar plus one as a chrysalis; others say up to five years as a caterpillar.",
+   "Which tree is most used is not ranked; willow and poplar are marked main because they come first in the list and suit damp places."
+  ]
+ }
+]

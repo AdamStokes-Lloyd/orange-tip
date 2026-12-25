@@ -19,6 +19,7 @@ import type { AssetManager } from './assets/assetManager';
 import type { BitePoint } from './floraBite';
 import { isLarvaVisible, type CaterpillarState } from './game/simulation';
 import { createStrideAnimator, isStrideRig } from './stride';
+import type { PhotoSubject } from './viewfinder';
 
 const BODY_COLOUR = 0x5ecfc0;
 const STRIPE_COLOUR = 0xfff6e8;
@@ -54,6 +55,8 @@ export interface CaterpillarVisual {
   /** Current jaw tip for visual contact with the food. */
   readonly mouth?: Vector3;
   getYaw(): number;
+  /** What a photo taken now would be of. */
+  subject(): PhotoSubject;
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
   resetTrail(x: number, z: number, bodyScale?: number): void;
@@ -419,6 +422,14 @@ export function createCaterpillarVisual(
     groundTrail,
     mouth,
     getYaw: () => yaw,
+    subject() {
+      // It blinks after a sting. Nobody wants a photo of the gap.
+      root.visible = true;
+      const tail = groundTrail[groundTrail.length - 1];
+      const centre = groundTrail[0].clone().lerp(tail, 0.4);
+      centre.y = 0.22 * smoothScale;
+      return { centre, yaw, size: Math.max(1.5, 1.9 * smoothScale) };
+    },
     getSideReach: () => sideReach,
     resetTrail,
     setShowThrough: showThrough.set,
@@ -532,6 +543,7 @@ function addShowThrough(root: Group) {
       copy = new Mesh(body.geometry, material);
     }
     copy.name = 'Show through';
+    copy.userData.playOnly = true;
     copy.frustumCulled = body.frustumCulled;
     copy.visible = false;
     copy.renderOrder = 1;

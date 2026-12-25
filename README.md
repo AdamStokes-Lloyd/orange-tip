@@ -4,7 +4,7 @@ An open-source 3D UK naturalist game where you play through the life cycle of an
 
 [Read Astra’s 3D modelling plan](docs/astra-3d/README.md) for the first caterpillar and cuckooflower scene, the woodland and the adult butterfly.
 
-[Design and engineering notes](docs/design-notes.md) cover the phone-first direction, how later levels can add other UK species, and the simulation/rendering split to keep as the game grows.
+[Design and engineering notes](docs/design-notes.md) cover the phone-first direction, how later levels can add other UK species, and the simulation/rendering split to keep as the game grows. [The species list](docs/species-list.md) has 42 UK butterflies and moths to choose from, with sources.
 
 ## Version 1 — Woodland Edge Caterpillar
 
@@ -15,12 +15,14 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
 - **Wait out the year:** nights fall and lift, leaves come down and snow settles around the chrysalis.
 - **Fly:** next spring you emerge as the female butterfly. Catch side winds with one well-timed press of a wing, drink nectar, and lay three eggs, each on a host plant where no other female has laid.
+- **Keep a Field Journal:** tap the camera at any moment to stop time, look round the animal and take its photo. The journal keeps one of the caterpillar and one of the adult for each species, on your own device, and is where levels are chosen.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
 - **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
+- **Photos:** tap the camera button, drag to look round, pinch or use the slider to move closer, then press the shutter.
 - **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer).
 - **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.
 
@@ -51,6 +53,8 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `docs/design-notes.md` — platform direction, future levels, pacing question, and the simulation/rendering split.
 - `docs/astra-3d/README.md` — Astra’s modelling plan for the first woodland scene.
 - `src/data/species.ts` — UK species and habitat data (structured so Small Heath, Cinnabar moth, Brimstone, and the *Cotesia glomerata* parasitic wasp can be added cleanly).
+- `src/data/levels.ts` — the levels: one species, its place and the words that go with them. Start here to add another.
+- `src/journal.ts`, `src/photoMode.ts`, `src/viewfinder.ts`, `src/lens.ts`, `src/photos.ts`, `src/progress.ts` — the Field Journal, the in-game camera, the blurred-background photo, and what the browser remembers.
 - `src/game/worldLayout.ts` — seeded woodland-edge glade generator.
 - `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, pupation) with unit tests in `src/game/simulation.test.ts`.
 - `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.

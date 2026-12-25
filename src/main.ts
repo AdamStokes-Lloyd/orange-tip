@@ -13,7 +13,7 @@ import { createAssetManager } from './assets/assetManager';
 import { createNatureAudio } from './audio';
 import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
-import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
+import { findLevel, type Level, LEVELS, modelKeys, type Stage } from './data/levels';
 import { createFloraVisuals, type FloraVisuals } from './flora';
 import { createFlightStage, type FlightStage } from './flightStage';
 import { createFollowCamera } from './followCamera';
@@ -24,10 +24,15 @@ import { createGameSimulation, type GameEvent } from './game/simulation';
 import { coverOf, WELL_COVERED } from './game/cover';
 import { createHud } from './hud';
 import { createInput } from './input';
+import { createJournal, printsOf, stageName } from './journal';
+import { createPhotoMode } from './photoMode';
+import { createPhotoAlbum } from './photos';
+import { createProgress, localDay, longDate } from './progress';
 import { quality, readQuality } from './quality';
 import { createSeasonsStage, type SeasonsStage } from './seasonsStage';
 import { placeStemMarker } from './stemMarker';
 import { createVibration } from './vibration';
+import type { Obstacle } from './viewfinder';
 import { createWaspVisual, humLevel } from './wasp';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
@@ -36,12 +41,22 @@ const WINGS_WAIT_MS = 15000;
 
 /** Seconds without food before a small caterpillar counts as lost. */
 const LOST_AFTER = 14;
+/** Seconds of calm before the camera is pointed out. */
+const PHOTO_NUDGE_AFTER = 5;
 
 function readLayoutSeed(): number {
   const raw = new URLSearchParams(window.location.search).get('seed');
   if (!raw) return Date.now();
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed >>> 0 : Date.now();
+}
+
+const progress = createProgress();
+
+/** The level in the address, or else the one played last. */
+function readLevel(): Level {
+  const asked = new URLSearchParams(window.location.search).get('level');
+  return findLevel(asked) ?? findLevel(progress.lastPlayed()) ?? LEVELS[0];
 }
 
 const bootScreen = createBootScreen();
@@ -60,15 +75,17 @@ async function boot() {
 
   // Ask for the floor textures straight after the models. They share the wait,
   // but never hold up a model that play cannot start without.
+  const level = readLevel();
+  const { words } = level;
   let textures: WorldTextures | null = null;
   const assets = createAssetManager('./models/manifest.json');
-  await assets.loadManifest(bootScreen.setProgress, () => {
+  await assets.loadManifest(modelKeys(level), bootScreen.setProgress, () => {
     textures = loadWorldTextures();
   });
 
   const sim = createGameSimulation(
-    ORANGE_TIP_SPECIES,
-    WOODLAND_EDGE_HABITAT,
+    level.species,
+    level.habitat,
     readLayoutSeed(),
   );
   const world = createWorld(sim.layout, textures ?? loadWorldTextures(), assets);
@@ -92,11 +109,11 @@ async function boot() {
   });
   const audio = createNatureAudio();
 
-  let level = readQuality();
+  let detail = readQuality();
   function applyQuality() {
-    const settings = quality[level];
+    const settings = quality[detail];
     renderer.shadowMap.enabled = settings.shadowSize > 0;
-    world.setQuality(level);
+    world.setQuality(detail);
   }
   applyQuality();
   renderer.shadowMap.type = PCFShadowMap;
@@ -107,12 +124,19 @@ async function boot() {
 
   let tabHidden = document.hidden;
   let guideOpen = false;
+  /** The moment is held while the player reads, or looks through the camera. */
+  const isPaused = () => guideOpen || journal.isOpen() || photoMode.isOpen();
+  function onPauseChange() {
+    syncHum();
+    syncInputOverlayState();
+    if (!isPaused()) last = performance.now();
+  }
 
   function syncInputOverlayState() {
     const inPlay = flight
       ? flight.sim.phase === 'waiting' || flight.sim.phase === 'flying'
       : sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
-    input.setOverlayActive(!inPlay || guideOpen);
+    input.setOverlayActive(!inPlay || isPaused());
   }
 
   function endFlight() {
@@ -203,22 +227,42 @@ async function boot() {
     audio.setHum(0, 0);
     input.clearActiveInputs();
     syncInputOverlayState();
-    hud.showToast('Spring again. Your wings are dry, so take to the air!', 'info');
+    hud.showToast(words.takeOff, 'info');
+  }
+
+  function restart() {
+    audio.unlock();
+    guideOpen = false;
+    endFlight();
+    input.clearActiveInputs();
+    sim.reset(readLayoutSeed());
+    world.rebuildEnvironment(sim.layout);
+    flora.dispose();
+    flora = createFloraVisuals(world.scene, sim.layout, assets);
+    caterpillar.resetTrail(
+      sim.caterpillar.x,
+      sim.caterpillar.z,
+      sim.caterpillar.bodyScale,
+    );
+    caterpillar.update(0, 0, sim.caterpillar, 0);
+    follow.snap(caterpillar, sim.layout.gladeRadius);
+    syncInputOverlayState();
+    hud.showToast(sim.species.instarNotes[0], 'info');
   }
 
   const vibration = createVibration();
   const fullscreen = createFullscreen(() => hud.syncFullscreen());
   const hud = createHud({
-    quality: level,
+    level,
+    quality: detail,
     fullscreen,
     vibration,
-    predator: sim.species.predator,
     onQualityChange(next) {
-      level = next;
+      detail = next;
       applyQuality();
       resize();
       try {
-        window.localStorage.setItem('orange-tip.quality', level);
+        window.localStorage.setItem('orange-tip.quality', detail);
       } catch {
         // The current session still uses the chosen settings.
       }
@@ -230,25 +274,7 @@ async function boot() {
       syncInputOverlayState();
       hud.showToast(sim.species.instarNotes[0], 'info');
     },
-    onRestart() {
-      audio.unlock();
-      guideOpen = false;
-      endFlight();
-      input.clearActiveInputs();
-      sim.reset(readLayoutSeed());
-      world.rebuildEnvironment(sim.layout);
-      flora.dispose();
-      flora = createFloraVisuals(world.scene, sim.layout, assets);
-      caterpillar.resetTrail(
-        sim.caterpillar.x,
-        sim.caterpillar.z,
-        sim.caterpillar.bodyScale,
-      );
-      caterpillar.update(0, 0, sim.caterpillar, 0);
-      follow.snap(caterpillar, sim.layout.gladeRadius);
-      syncInputOverlayState();
-      hud.showToast(sim.species.instarNotes[0], 'info');
-    },
+    onRestart: restart,
     onStartFlight() {
       fullscreen.enterOnce();
       audio.unlock();
@@ -281,13 +307,100 @@ async function boot() {
     },
     onGuideToggle(open) {
       guideOpen = open;
-      syncHum();
-      syncInputOverlayState();
-      if (!open) {
-        last = performance.now();
-      }
+      onPauseChange();
+    },
+    onCamera: openCamera,
+    onJournal() {
+      const inPlay = flight
+        ? flight.sim.phase === 'waiting' || flight.sim.phase === 'flying'
+        : sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
+      journal.open(inPlay);
+      onPauseChange();
     },
   });
+
+  const album = createPhotoAlbum();
+  const journal = createJournal({
+    level,
+    progress,
+    album,
+    onPlay(next) {
+      if (next === level) {
+        onPauseChange();
+        if (flight || sim.phase !== 'title') restart();
+        return;
+      }
+      progress.setLastPlayed(next.id);
+      // A fresh page gives back all the memory this level was using.
+      const address = new URL(window.location.href);
+      address.searchParams.set('level', next.id);
+      address.searchParams.delete('seed');
+      window.location.assign(address);
+    },
+    onClose: onPauseChange,
+  });
+
+  const photoMode = createPhotoMode({
+    renderer,
+    scene: world.scene,
+    onShutter: () => audio.playShutter(),
+    async onKeep(image) {
+      const lasting = await album.keep({ levelId: level.id, stage: stage(), takenOn: localDay(), image });
+      hud.showToast(
+        lasting
+          ? 'In your journal!'
+          : 'In your journal, but this browser cannot keep it after you leave.',
+        lasting ? 'good' : 'warn',
+      );
+    },
+    onClose() {
+      hud.setAside(false);
+      onPauseChange();
+    },
+  });
+
+  const stage = (): Stage => (flight ? 'adult' : 'caterpillar');
+
+  function openCamera() {
+    if (isPaused()) return;
+    const now = stage();
+    photoMode.open({
+      subject: flight ? flight.subject() : caterpillar.subject(),
+      eye: follow.camera.position,
+      obstacles: obstacles(),
+      gladeRadius: sim.layout.gladeRadius,
+      title: level.species.commonName,
+      caption: `${stageName(now)}, ${longDate(localDay())}`,
+      replaces: !!album.get(level.id, now),
+    });
+    hud.setAside(true);
+    onPauseChange();
+  }
+
+  /** What could stand in front of the camera, by its rough outline. */
+  function obstacles(): Obstacle[] {
+    const { plants, shelters, bushes, pupationStem } = flight?.sim.layout ?? sim.layout;
+    return [
+      ...plants.map(({ x, z }) => ({ x, z, radius: 0.4, height: 2 })),
+      ...shelters.map(({ x, z }) => ({ x, z, radius: 1.1, height: 1.4 })),
+      ...bushes.map(({ x, z, scaleXZ }) => ({ x, z, radius: scaleXZ, height: 1.6 })),
+      { x: pupationStem.x, z: pupationStem.z, radius: 0.25, height: 2.6 },
+    ];
+  }
+
+  // Once a visit for each stage, in a quiet moment, and only while the journal
+  // still has a gap. Missing it costs nothing.
+  const photoAsked = new Set<Stage>();
+  let calmFor = 0;
+  function nudgePhoto(dt: number, goodMoment: boolean, message: string) {
+    const now = stage();
+    if (photoAsked.has(now) || album.get(level.id, now)) return;
+    calmFor = goodMoment ? calmFor + dt : 0;
+    if (calmFor < PHOTO_NUDGE_AFTER) return;
+    calmFor = 0;
+    photoAsked.add(now);
+    hud.nudgePhoto(message);
+  }
 
   function resize() {
     const width = Math.max(
@@ -298,9 +411,10 @@ async function boot() {
       1,
       Math.round(window.visualViewport?.height ?? window.innerHeight),
     );
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality[level].pixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality[detail].pixelRatio));
     renderer.setSize(width, height);
     follow.resize(width, height);
+    photoMode.resize();
   }
 
   resize();
@@ -335,6 +449,8 @@ async function boot() {
     }
   });
 
+  const predator = level.species.predator.shortName;
+
   function handleEvents(events: GameEvent[]) {
     for (const event of events) {
       switch (event.type) {
@@ -359,9 +475,9 @@ async function boot() {
           hud.showToast(
             sim.caterpillar.isHidden
               ? cover() < WELL_COVERED
-                ? 'The wasp moved on — just! Next time, crawl right under.'
-                : 'The wasp moved on — well hidden!'
-              : 'The wasp missed — keep moving!',
+                ? `The ${predator} moved on — just! Next time, crawl right under.`
+                : `The ${predator} moved on — well hidden!`
+              : `The ${predator} missed — keep moving!`,
             'good',
           );
           break;
@@ -369,7 +485,7 @@ async function boot() {
           audio.playHit();
           if (event.vitalityRemaining > 0) {
             hud.showToast(
-              'Close call! Duck under a fern or fallen oak leaf and hold Hide.',
+              `Close call! Duck under ${words.shelter} and hold Hide.`,
               'warn',
             );
           }
@@ -386,11 +502,12 @@ async function boot() {
           break;
         case 'pupation_complete':
           audio.playPupationComplete();
+          progress.finish(level.id, 'caterpillar');
           startSeasons();
           break;
         case 'open_hide_hint':
           hud.showToast(
-            'No cover here! Crawl beneath a fern or fallen oak leaf, then hold Hide.',
+            `No cover here! Crawl beneath ${words.shelter}, then hold Hide.`,
             'warn',
           );
           break;
@@ -436,9 +553,12 @@ async function boot() {
           const left = flight!.sim.goals.length;
           if (left > 0) {
             hud.showToast(
-              `Egg laid! ${left} more, each on a flower head of its own.`,
+              `Egg laid! ${left} more, each on ${words.eggSite}.`,
               'good',
             );
+          } else {
+            progress.finish(level.id, 'adult');
+            hud.setEndPrints(printsOf(level, album, progress));
           }
           break;
         }
@@ -461,6 +581,9 @@ async function boot() {
     return coverOf(sim.shelters, caterpillar.groundTrail);
   }
 
+  const isHunted = () =>
+    sim.predator.state === 'warning' || sim.predator.state === 'strike';
+
   // A hatchling is tiny among the leaves. Once a visit, if it has gone hungry
   // for a while, point out the view from above.
   let hungryFor = 0;
@@ -469,8 +592,7 @@ async function boot() {
     if (follow.isOverhead()) viewKnown = true;
     if (viewKnown || sim.phase !== 'playing' || sim.caterpillar.instar > 2) return;
     hungryFor = sim.caterpillar.isMunching ? 0 : hungryFor + dt;
-    if (hungryFor < LOST_AFTER || sim.predator.state === 'warning') return;
-    if (sim.predator.state === 'strike') return;
+    if (hungryFor < LOST_AFTER || isHunted()) return;
     viewKnown = true;
     hud.nudgeView();
   }
@@ -478,13 +600,13 @@ async function boot() {
   function syncHum() {
     if (flight) return;
     const inPlay = sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
-    const level = inPlay && !guideOpen ? humLevel(sim.predator, sim.caterpillar) : 0;
+    const loudness = inPlay && !isPaused() ? humLevel(sim.predator, sim.caterpillar) : 0;
     // Which side of the screen it is on, so the ear and the eye agree.
     const right = follow.camera.matrixWorld.elements;
     const dx = sim.predator.x - sim.caterpillar.x;
     const dz = sim.predator.z - sim.caterpillar.z;
     const side = (dx * right[0] + dz * right[2]) / Math.max(1.5, Math.hypot(dx, dz));
-    audio.setHum(level, side * 0.8);
+    audio.setHum(loudness, side * 0.8);
   }
 
   function syncBirds() {
@@ -564,6 +686,11 @@ async function boot() {
         : null,
     );
     nudgeView(dt);
+    nudgePhoto(
+      dt,
+      sim.phase === 'playing' && sim.caterpillar.instar >= 4 && !isHunted(),
+      'Nearly full grown! Tap the camera for a photo to keep in your journal.',
+    );
     hud.sync(sim, cover());
   }
 
@@ -642,6 +769,11 @@ async function boot() {
           )
         : null,
     );
+    nudgePhoto(
+      dt,
+      rules.phase === 'flying' && rules.goals.length === 1 && rules.stats.eggsLaid > 0,
+      'One egg to go. Tap the camera for a photo of her to keep in your journal.',
+    );
     hud.syncFlight(rules, sim.phase === 'complete' ? sim.stats : null);
   }
 
@@ -664,7 +796,8 @@ async function boot() {
     const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
 
-    if (!guideOpen) {
+    const paused = isPaused();
+    if (!paused) {
       elapsed += dt;
       if (flight) tickFlight(flight, dt);
       else if (seasons) tickSeasons(seasons, dt);
@@ -672,14 +805,15 @@ async function boot() {
     }
     syncBirds();
 
+    const view = photoMode.isOpen() ? photoMode.camera : follow.camera;
     world.update(
-      guideOpen ? 0 : dt,
+      paused ? 0 : dt,
       elapsed,
       flight ? flight.sim.butterfly : sim.caterpillar,
       caterpillar.groundTrail,
-      follow.camera,
+      view,
     );
-    renderer.render(world.scene, follow.camera);
+    renderer.render(world.scene, view);
     drawn = true;
     bootScreen.finish();
   }

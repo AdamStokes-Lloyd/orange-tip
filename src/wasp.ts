@@ -90,6 +90,7 @@ export function createWaspVisual(
   const ring = new Mesh(ringGeo, ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.008;
+  ring.userData.playOnly = true;
   ring.visible = false;
   scene.add(ring);
 
