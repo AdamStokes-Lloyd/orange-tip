@@ -31,6 +31,7 @@ import {
 } from 'three';
 import { addHedgerow } from './hedgerow';
 import type { AssetManager } from './assets/assetManager';
+import { forgetFile, readFile } from './assets/files';
 import { PLAY_HOUR, type SeasonLook } from './game/seasons';
 import { quality, type Quality } from './quality';
 import { followSeasons, seasonUniforms } from './seasonShade';
@@ -53,7 +54,9 @@ const AIR = {
 /** Past this the camera would not draw the hills at all. */
 const SKYLINE = 82;
 /** How far off heather is drawn, for each unit of drawing distance. */
-const HEATH_REACH = 3.1;
+const HEATH_REACH = 4.9;
+/** A moth in the air sees over the grass, so it is drawn this much further off. */
+const FLIGHT_REACH = 1.7;
 const HAZE_AUTUMN = new Color(0xdcb06a);
 const HAZE_WINTER = new Color(0xc3cfda);
 const HAZE_NIGHT = new Color(0x27344b);
@@ -80,11 +83,19 @@ export interface WorldTextures {
 /** Starts the floor downloads. Play can begin before they finish. */
 export function loadWorldTextures(scenery: HabitatConfig['scenery'] = 'woodland'): WorldTextures {
   const loader = new TextureLoader();
-  const load = (url: string) =>
-    loader.loadAsync(url).catch((error: unknown) => {
+  async function load(url: string): Promise<Texture | null> {
+    let address = '';
+    try {
+      address = URL.createObjectURL(new Blob([await readFile(url)]));
+      return await loader.loadAsync(address);
+    } catch (error) {
       console.warn(`[World] Could not load "${url}".`, error);
+      void forgetFile(url);
       return null;
-    });
+    } finally {
+      URL.revokeObjectURL(address);
+    }
+  }
   return {
     // The moor's is painted on the spot, which saves a download.
     ground: scenery === 'moor' ? Promise.resolve(paintMoorFloor()) : load('./models/woodland-floor.jpg'),
@@ -211,7 +222,7 @@ export function createWorld(
   let disposed = false;
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
-  let grassVisual = addUnderstory(scene, initialLayout, atlas, assets);
+  let grassVisual = addUnderstory(scene, initialLayout, atlas, assets, open);
   let bushesVisual = addHedgerow(scene, initialLayout, assets, open);
 
   void textures.ground.then((texture) => {
@@ -250,7 +261,7 @@ export function createWorld(
     rebuildEnvironment(layout) {
       grassVisual.dispose();
       bushesVisual.dispose();
-      grassVisual = addUnderstory(scene, layout, atlas, assets);
+      grassVisual = addUnderstory(scene, layout, atlas, assets, open);
       bushesVisual = addHedgerow(scene, layout, assets, open);
       shadeBushes(layout);
       spring = false;
@@ -304,7 +315,8 @@ export function createWorld(
         heath?.focus(camera, radius * HEATH_REACH);
         moorline?.follow(camera);
       }
-      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera, time);
+      const reach = open && spring ? radius * FLIGHT_REACH : radius;
+      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, reach, trail, camera, time);
       pollenVisual.update(dt, time);
     },
     dispose() {

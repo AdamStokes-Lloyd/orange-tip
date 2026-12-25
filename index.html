@@ -9,6 +9,29 @@
     <script>
       // The game explains its own problems, but not if its script never arrives.
       (function () {
+        // An upload replaces the script, and a phone may still hold the page that
+        // asks for the old one. A new address is the way to a new page.
+        function freshen() {
+          var next = new URL(location.href);
+          next.searchParams.set('fresh', Date.now().toString(36));
+          location.replace(next);
+        }
+        function freshenOnce() {
+          try {
+            var last = Number(sessionStorage.getItem('orange-tip.fresh'));
+            if (Date.now() - last < 60000) return false;
+            sessionStorage.setItem('orange-tip.fresh', String(Date.now()));
+          } catch (error) {
+            return false;
+          }
+          freshen();
+          return true;
+        }
+        var here = new URL(location.href);
+        if (here.searchParams.has('fresh')) {
+          here.searchParams.delete('fresh');
+          history.replaceState(null, '', here);
+        }
         function late() {
           if (!document.querySelector('#boot-retry')) return;
           document.querySelector('#boot-message').textContent =
@@ -16,11 +39,12 @@
           document.querySelector('#boot-progress').hidden = true;
           var retry = document.querySelector('#boot-retry');
           retry.hidden = false;
-          retry.onclick = function () { location.reload(); };
+          retry.onclick = freshen;
         }
         window.bootLate = setTimeout(late, 40000);
         addEventListener('error', function (event) {
-          if (event.target instanceof HTMLScriptElement && document.querySelector('#boot')) late();
+          if (!(event.target instanceof HTMLScriptElement) || !document.querySelector('#boot')) return;
+          if (!freshenOnce()) late();
         }, true);
       })();
     </script>
