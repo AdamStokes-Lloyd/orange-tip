@@ -15,7 +15,11 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 - **Pupate:** once fully grown (100%), tap **View** to look from above, find the golden pupation stem and transform into the distinctive thorn-shaped Orange-tip chrysalis.
 - **Wait out the year:** nights fall and lift, leaves come down and snow settles around the chrysalis.
 - **Fly:** next spring you emerge as the female butterfly. Catch side winds with one well-timed press of a wing, drink nectar, and lay three eggs, each on a host plant where no other female has laid.
-- **Keep a Field Journal:** tap the camera at any moment to stop time, look round the animal and take its photo. The journal keeps one of the caterpillar and one of the adult for each species, on your own device, and is where levels are chosen.
+- **Keep a Field Journal:** tap the camera at any moment to stop time, look round the animal and take its photo. The journal keeps one of the caterpillar and one of the adult for each species, on your own device, and is where levels are chosen. Tap the book at the top of the screen to open it.
+
+## Level 2 — Heather Moor (a first rough version)
+
+Play as an **Emperor Moth** (*Saturnia pavonia*). The caterpillar starts black, turns green with black hoops, and eats **Heather** and **Bramble** on an open moor. It spins a papery cocoon with a ring of spines. In April a male comes out, flies by day, and has to find a female by the scent she sends down the wind. He cannot feed, so his strength only ever runs down.
 
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
@@ -59,6 +63,8 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `src/game/simulation.ts` — pure TypeScript game simulation (movement, eating, instars, shelter stealth, pupation) with unit tests in `src/game/simulation.test.ts`.
 - `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.
 - `src/game/flight.ts`, `src/game/gusts.ts`, `src/game/males.ts` — the rules of the butterfly flight, tested in `src/game/flight.test.ts`.
+- `src/game/scent.ts`, `src/scentStage.ts` — how a female moth's scent spreads down the wind and how it is drawn, tested in `src/game/scent.test.ts`.
+- `src/moor.ts`, `src/moorPlants.ts`, `src/cocoon.ts`, `src/caterpillarCoat.ts` — the moor and what lives on it, mostly built in code until it has models of its own.
 - `src/game/seasons.ts`, `src/seasonsStage.ts`, `src/weather.ts`, `src/seasonShade.ts` — the year in the chrysalis: its timing, camera, leaves and snow, and seasonal colours.
 - `src/flightStage.ts`, `src/butterfly.ts`, `src/wind.ts`, `src/chaseCamera.ts` — how the flight is drawn.
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.

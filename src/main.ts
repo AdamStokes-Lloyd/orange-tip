@@ -474,6 +474,7 @@ async function boot() {
           break;
         case 'instar_up':
           audio.playInstarUp();
+          vibration.play('grown');
           hud.showToast(event.note, 'good');
           break;
         case 'predator_warning':
@@ -493,6 +494,7 @@ async function boot() {
           break;
         case 'player_hit':
           audio.playHit();
+          vibration.play('hit');
           if (event.vitalityRemaining > 0) {
             hud.showToast(
               `Close call! Duck under ${words.shelter} and hold Hide.`,
@@ -548,6 +550,7 @@ async function boot() {
           break;
         case 'taken':
           audio.playWrongPlant();
+          if (flight!.sim.scent) vibration.play('egg');
           hud.showToast(event.note, 'info');
           break;
         case 'wrong_plant':

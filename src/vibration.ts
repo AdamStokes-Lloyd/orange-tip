@@ -1,12 +1,16 @@
 // Short vibrations for the moments that matter, on phones that allow it. iPhones
 // do not offer this to web pages, so there the setting is not shown at all.
 
+// Under about 30 ms, the motor in many phones has hardly begun to turn.
 const PATTERNS = {
-  bite: 14,
-  /** Two beats, unlike anything else, so it reads as a warning. */
-  wasp: [35, 70, 35],
-  wind: 20,
-  egg: [18, 60, 30],
+  bite: 35,
+  grown: [40, 60, 40],
+  /** Two strong beats, unlike anything else, so it reads as a warning. */
+  wasp: [110, 80, 110],
+  hit: 220,
+  wind: 45,
+  /** An egg laid, or a female found. */
+  egg: [40, 70, 90],
 } satisfies Record<string, number | number[]>;
 
 export type Buzz = keyof typeof PATTERNS;
@@ -40,7 +44,8 @@ export function createVibration(): Vibration {
       } catch {
         // Still switches now. It just won't be remembered.
       }
-      play('wind');
+      // The strongest one, to show that it works.
+      play('wasp');
     },
     play,
   };
