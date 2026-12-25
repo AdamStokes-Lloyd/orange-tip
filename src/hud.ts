@@ -43,7 +43,7 @@ export interface HudController {
   /** The year going by, with nothing to steer. Null puts the captions away. */
   showSeason(caption: { title: string; note: string } | null): void;
   /** Shows which view is active, and marks the pupation stem. */
-  setView(overhead: boolean, marker: StemMarker | null): void;
+  setView(overhead: boolean, marker: StemMarker | null, toDrink?: boolean): void;
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
@@ -593,7 +593,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     setEndPrints(html) {
       endPrints.innerHTML = html;
     },
-    setView(nextOverhead, marker) {
+    setView(nextOverhead, marker, toDrink = false) {
       if (nextOverhead !== overhead) {
         overhead = nextOverhead;
         root.classList.toggle('from-above', overhead);
@@ -603,6 +603,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       stemMarker.classList.toggle('hidden', !marker);
       if (marker) {
         stemMarker.classList.toggle('in-view', marker.inView);
+        stemMarker.classList.toggle('to-drink', toDrink);
         stemMarker.style.transform =
           `translate(${marker.x}px, ${marker.y}px) rotate(${marker.angle}rad)`;
       }

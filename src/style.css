@@ -1216,6 +1216,17 @@ body {
   display: none;
 }
 
+/* To a flower, once she is tired. As red as the line of words that goes with it. */
+.stem-marker.to-drink:not(.in-view) {
+  background: rgba(198, 69, 50, 0.95);
+  border-color: #ffd3cf;
+  box-shadow: 0 0 16px rgba(255, 130, 120, 0.85);
+}
+
+.stem-marker.to-drink.in-view {
+  border-color: #ff9d92;
+}
+
 @keyframes pulse-warn {
   from {
     transform: scale(1);

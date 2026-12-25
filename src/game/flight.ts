@@ -143,6 +143,8 @@ export interface FlightSimulation {
    * search has gone on long enough to deserve a pointer.
    */
   readonly hint: Readonly<Place> | null;
+  /** The nearest flower with something to drink, while she is tired and in the air. */
+  readonly drink: Readonly<FlowerState> | null;
   /** The flower she would land on if the stick were let go now. */
   readonly inReach: Readonly<FlowerState> | null;
   readonly stats: Readonly<FlightStats>;
@@ -192,6 +194,10 @@ const RAIN_COST = 0.8;
 /** Between two beats of her wings as she drinks. */
 const BEAT_REST = 0.12;
 /** Searching this long for one egg's plant, or checking this many, earns a pointer. */
+/** With less strength than this, finding a drink comes before anything else. */
+export const TIRED = 30;
+/** A flower with less than this left is not worth sending her to. */
+const SIP_WORTH = 10;
 const HINT_SECONDS = 45;
 const HINT_CHECKS = 5;
 /** Patches of grass are seen from much farther off, so this long without one is really lost. */
@@ -743,6 +749,17 @@ export function createFlightSimulation(
     }
   }
 
+  function nearestDrink(): FlowerState | null {
+    if (phase !== 'flying' || scent || butterfly.mode !== 'flying') return null;
+    if (Math.round(butterfly.energy) >= TIRED) return null;
+    let best: FlowerState | null = null;
+    for (const flower of flowers) {
+      if (flower.nectar < SIP_WORTH) continue;
+      if (!best || between(flower, butterfly) < between(best, butterfly)) best = flower;
+    }
+    return best;
+  }
+
   return {
     adult,
     layout,
@@ -759,9 +776,14 @@ export function createFlightSimulation(
     get goals() {
       return freePlants();
     },
+    get drink() {
+      return nearestDrink();
+    },
     get hint() {
       if (phase !== 'flying') return null;
       if (scent) return scentPointer();
+      const drink = nearestDrink();
+      if (drink) return drink;
       if (scatter) return searchTime < PATCH_HINT_SECONDS ? null : scatter.nearest(butterfly);
       if (searchTime < HINT_SECONDS && checkedSinceEgg < HINT_CHECKS) return null;
       return freePlants().sort((a, b) => between(a, butterfly) - between(b, butterfly))[0] ?? null;

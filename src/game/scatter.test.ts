@@ -239,7 +239,8 @@ describe('the flight of a female Marbled White', () => {
   it('points to the nearest patch that needs eggs, once she has been long without', () => {
     const sim = fly();
     run(sim, 15, () => ({ steerX: 0.8, steerY: 0.6, press: null }));
-    expect(sim.hint).toBeNull();
+    // Nothing yet, unless she needs a drink.
+    expect(sim.hint).toBe(sim.drink);
     const flower = nearest(sim.flowers.filter(({ nectar }) => nectar > 0), sim.butterfly)!;
     run(sim, 15, (s) => (s.butterfly.mode === 'flying' ? towards(s, flower, true) : LET_GO));
     expect(sim.hint).toBe(nearest(sim.scatter!.patches, sim.butterfly));
