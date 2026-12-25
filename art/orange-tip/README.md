@@ -12,13 +12,36 @@ Open [Woodland hedge.blend](Woodland%20hedge.blend) in Blender 4.5 for the three
 
 The captures use seed `101` on High with the HUD hidden. The seasonal views and individual shrubs use review cameras. The paired gameplay views use the follow and chase cameras at 1280 × 720. In the crawl frame the renderer went from 80 calls and 226,988 triangles to 90 calls and 262,004 triangles. In flight it went from 44 calls and 103,186 triangles to 54 calls and 120,966 triangles. These are whole frames including shadows. The 420 × 760 portrait checks framing. Frame rate on a phone still needs testing.
 
+## Adult Orange-tips
+
+[Watch a male feed and take off](adults/feeding.mp4) · [Garlic mustard](adults/male-feeding.jpg) · [Cuckooflower](adults/cuckooflower.jpg) · [Feeding detail](adults/detail.jpg) · [Resting female](adults/female-feeding.jpg)
+
+Adam’s three views of a male on a pink flower guided the shape of the folded wings, the broken olive marbling, pale hairs and ringed antennae. The [UK Wildflowers photographs](https://www.ukwildflowers.com/Web_pages/anthocharis_cardamines_orange_tip.htm) and [Butterfly Conservation Yorkshire guide](https://www.yorkshirebutterflies.org.uk/yorkshire-species/orange-tip) helped distinguish the upper wings. The photographs stay outside the project. The [scale patterns](orange_tip_wings.py) follow the veins and outlines of each wing. At rest the hindwing covers most of the male’s orange patch.
+
+Open the [female](Orange-tip%20female.blend) or [male](Orange-tip%20male.blend) in Blender 4.5. Each wing hinge carries a forewing and hindwing with separate upper and lower surfaces. The `Flex`, `Perch` and `Sip` shape keys control wing curvature, legs and proboscis. Run the following command in this directory to rebuild both scenes and the [female](../../public/models/orange-tip-female.glb) and [male](../../public/models/orange-tip-male.glb) game models. Save manual edits separately before rebuilding.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P adult_orange_tips.py
+```
+
+| View | Painted fallback | Blender adult |
+| --- | --- | --- |
+| Female | [Before](adults/before-female.jpg) | [After](adults/female.jpg) |
+| Male | [Before](adults/before-male.jpg) | [After](adults/male.jpg) |
+| Folded male | [Before](adults/before-fold.jpg) | [After](adults/male-feeding.jpg) |
+| Chase camera | [Before](adults/before-flight.jpg) | [After](adults/flight.jpg) · [Portrait](adults/portrait.jpg) |
+
+The stills use seed `101` on High with one adult and the HUD hidden. The close-ups use review cameras. The folded comparison poses the fallback at the same flower. Earlier males stayed airborne. The 10-second clip follows the running flight stage from a fixed review camera at 896 × 504 and 24 frames per second.
+
+Each model contains 10,338 triangles. The female GLB occupies 958,420 bytes and the male 959,820 bytes. In the 1280 × 720 chase view the whole frame went from 92 draw calls and 280,426 triangles to 93 calls and 300,116 triangles including shadows. The portrait checks framing at 420 × 760. Frame rates on physical phones remain untested.
+
 ## Meadow buttercup
 
 [Flower detail](meadow-buttercup/flower.jpg) · [Whole plant](meadow-buttercup/plant.jpg) · [Previous approach](meadow-buttercup/before.jpg) · [New approach](meadow-buttercup/approach.jpg) · [Portrait](meadow-buttercup/portrait.jpg) · [Landing](meadow-buttercup/landing.jpg)
 
 Open [Meadow buttercup.blend](Meadow%20buttercup.blend) in Blender 4.5 to edit the plant. The [construction script](meadow_buttercup.py) generates both the scene and the [game model](../../public/models/meadow-buttercup.glb). Adam’s photographs guided the shallow main flower, the deeper side cup, two stages of bud opening and the fine rays that fade towards the petal tips. The photos stay outside the project. All ten petals share a generated 384 × 384 texture. Their folds catch the moving light.
 
-The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. The adult is the existing placeholder.
+The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. These earlier captures show the painted adult.
 
 The export uses two meshes, 8,610 triangles and 291,892 bytes. In the paired 1280 × 720 approach shots, the renderer reported 103 draw calls and 184,936 triangles with the procedural fallback, then 80 calls and 226,988 triangles with the new model. These are whole-frame counts, including shadows. Device performance still needs a phone test.
 

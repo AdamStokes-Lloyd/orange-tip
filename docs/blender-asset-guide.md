@@ -36,12 +36,12 @@ The game draws a simple stand-in until `"chrysalis.orange_tip"` has a `"glb"`.
 
 ### The butterflies
 
-Two models, `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. The game draws painted stand-ins until they arrive.
+The [adult Blender scenes](../art/orange-tip/README.md#adult-orange-tips) supply `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. A missing model falls back to a painted butterfly of the same sex.
 
 - **The player is the female.** Her wing tips are grey-black, with no orange. Only the male has orange tips. Both have the mottled green underside, which shows when the wings close on a flower.
 - **Facing and origin.** Head towards **-Z**, wings spread flat, body level, middle of the body at the origin of the flight path.
-- **Two wing objects named `WingLeft` and `WingRight`** (left and right as she sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rotates them about their own Z axis to beat, glide and close.
-- **Size.** The stand-ins are about 2 units across. `targetHeight` scales from the model's height with its wings flat, so adjust it until the span matches.
+- **Wing hinges.** The game rotates `WingLeft` and `WingRight` about their local Z axes to beat, glide and close. The optional children `ForeLeft`, `HindLeft`, `ForeRight` and `HindRight` sweep back independently and use the `Flex` shape key. The `Legs` and `Proboscis` meshes use `Perch` and `Sip` respectively.
+- **Size.** The supplied wings span about 2 units. The `firstLight` marker preserves the authored scale and thorax origin. For unmarked replacements, adjust `targetHeight` and `yOffset` with the wings spread.
 - **View from behind and above.** That is how players see her nearly all the time.
 
 ## 2. Drop the `.glb` into `public/models/`
