@@ -18,7 +18,7 @@ The playable Orange-tip uses the [Stride rig](../art/orange-tip/README.md). It h
 
 ### The wasp
 
-The game draws a simple stand-in until `"predator.common_wasp"` in the manifest has a `"glb"`. The model needs:
+The [common wasp](../art/orange-tip/README.md#common-wasp) uses the `firstLight` marker to preserve its flight origin. The game uses the procedural body if the file is missing. For a replacement, keep these features.
 
 - **Facing and origin.** Head towards **-Z**, wings level, flying pose with the legs hanging. The game places the middle of the body on the flight path, so keep `yOffset` at about minus half of the total height.
 - **Two wing objects named `WingLeft` and `WingRight`** (left and right as the wasp sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rocks them about their own Z axis to make the blur. Leave them out and the wasp still flies, but its wings stay still.
@@ -69,4 +69,4 @@ Change the matching `"glb"` field from `null` to its relative path:
 }
 ```
 
-The asset loader automatically scales your mesh to match `targetHeight`, sits its base cleanly on `y = 0`, applies `yOffset` and `rotationY`, and falls back to the built-in procedural mesh if a file is missing or fails to load.
+For unmarked assets, the loader automatically scales your mesh to match `targetHeight`, sits its base cleanly on `y = 0`, applies `yOffset` and `rotationY`, and falls back to the built-in procedural mesh if a file is missing or fails to load.
