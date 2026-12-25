@@ -186,7 +186,7 @@ export function createWorld(
   let disposed = false;
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
-  let grassVisual = addUnderstory(scene, initialLayout, atlas);
+  let grassVisual = addUnderstory(scene, initialLayout, atlas, assets);
   let bushesVisual = addHedgerow(scene, initialLayout, assets);
 
   void textures.ground.then((texture) => {
@@ -225,7 +225,7 @@ export function createWorld(
     rebuildEnvironment(layout) {
       grassVisual.dispose();
       bushesVisual.dispose();
-      grassVisual = addUnderstory(scene, layout, atlas);
+      grassVisual = addUnderstory(scene, layout, atlas, assets);
       bushesVisual = addHedgerow(scene, layout, assets);
       shadeBushes(layout);
     },
@@ -266,7 +266,7 @@ export function createWorld(
       haze.near = HAZE_NEAR + rise * 1.25;
       haze.far = HAZE_FAR + rise * 1.6;
       bushesVisual.focus(camera);
-      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera);
+      grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, radius, trail, camera, time);
       pollenVisual.update(dt, time);
     },
     dispose() {

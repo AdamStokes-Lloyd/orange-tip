@@ -597,3 +597,68 @@ it('changes whole sprays with the seasons without trimming the cached model', ()
   expect(scene.children[0].count).toBe(layout.bushes.length);
   fallback.dispose();
 });
+
+it('keeps seed heads with their tussocks and clear of the first route at every quality', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const original = structuredClone(layout.colliders);
+  const floor = addUnderstory(scene, layout, null, assets);
+  const tuft = scene.getObjectByName('Spring ground foliage');
+  const ears = scene.getObjectByName('Nodding ears');
+  const sprays = scene.getObjectByName('Open panicles');
+  const roots = (mesh) => Array.from({ length: mesh.count }, (_, i) => {
+    const m = mesh.instanceMatrix.array;
+    return [m[16 * i + 12], m[16 * i + 14]];
+  });
+  for (const mesh of [tuft, ears, sprays]) {
+    expect(mesh.isInstancedMesh).toBe(true);
+    expect(mesh.geometry.index.count / 3).toBeLessThan(320);
+    expect(mesh.geometry.hasAttribute('color')).toBe(true);
+  }
+  const all = [...roots(ears), ...roots(sprays)];
+  const edge = all.filter(([x, z]) => Math.hypot(x, z) > layout.gladeRadius - 3);
+  expect(edge.length).toBeGreaterThan(all.length / 2);
+  for (const [x, z] of all) {
+    expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(4.699);
+    expect(layout.plants.some(p => Math.hypot(x - p.x, z - p.z) < .859)).toBe(false);
+    expect(layout.shelters.some(s => Math.hypot(x - s.x, z - s.z) < s.coverRadius - .001)).toBe(false);
+  }
+  const camera = new PerspectiveCamera(45, 1.6, .1, 60);
+  camera.position.set(0, 1, -7);
+  camera.lookAt(0, .7, -16);
+  for (const level of Object.values(quality)) {
+    floor.focus(0, -11, level.detailRadius, undefined, camera);
+    const present = new Set(roots(tuft).map(String));
+    for (const mesh of [ears, sprays]) {
+      expect(mesh.count).toBeGreaterThan(0);
+      expect(roots(mesh).every(root => present.has(String(root)))).toBe(true);
+    }
+  }
+  expect(layout.colliders).toEqual(original);
+  floor.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('advances the same breeze for grass, shadows and dew even with a stationary camera', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const floor = addUnderstory(scene, layout, null, assets);
+  const grass = scene.getObjectByName('Woodland grasses');
+  const wind = (mat) => {
+    const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '' };
+    mat.onBeforeCompile(shader);
+    return shader.uniforms.grassTime;
+  };
+  const time = wind(grass.material);
+  expect(wind(grass.customDepthMaterial)).toBe(time);
+  expect(wind(scene.getObjectByName('Dew').material)).toBe(time);
+  expect(wind(scene.getObjectByName('Open panicles').material)).toBe(time);
+  expect(wind(scene.getObjectByName('Moss colonies').material)).toBeUndefined();
+  floor.focus(0, 0, 9, undefined, undefined, 1);
+  const version = grass.instanceMatrix.version;
+  expect(time.value).toBe(1);
+  floor.focus(0, 0, 9, undefined, undefined, 2);
+  expect(time.value).toBe(2);
+  expect(grass.instanceMatrix.version).toBe(version);
+  floor.dispose();
+});

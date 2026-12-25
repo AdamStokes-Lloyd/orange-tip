@@ -31,6 +31,10 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "habitat.meadow": {
+      "glb": "./models/meadow-grasses.glb",
+      "targetHeight": 1.7
+    },
     "habitat.hedgerow": {
       "glb": "./models/woodland-hedge.glb",
       "targetHeight": 1.6
