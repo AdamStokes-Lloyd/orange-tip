@@ -29,16 +29,16 @@ import { PLAY_HOUR, ramp } from './game/seasons';
 import { mulberry32 } from './game/worldLayout';
 import { followSeasons } from './seasonShade';
 
-const WIDTH = 2048;
-const HEIGHT = 512;
+export const WIDTH = 2048;
+export const HEIGHT = 512;
 /** The painted horizon, counting down from the top of the picture. */
-const HORIZON = HEIGHT * 0.8;
+export const HORIZON = HEIGHT * 0.8;
 /** How tall the picture stands, in world units, and how high its horizon is. */
-const TALL = 49;
-const EYE_LEVEL = 2.4;
+export const TALL = 49;
+export const EYE_LEVEL = 2.4;
 /** The hilltops are stored as one byte each, between these two heights up the picture. */
-const RIDGE_FROM = 0.18;
-const RIDGE_SPAN = 0.42;
+export const RIDGE_FROM = 0.18;
+export const RIDGE_SPAN = 0.42;
 
 /** Where the sun comes up, and the moon's path from dusk to sunrise, as headings: 0 is -Z, and positive towards +X. */
 const SUNRISE = Math.atan2(-6, 4);
@@ -175,16 +175,8 @@ function moonAt(moon: number, out: Vector3) {
   return out.set(Math.sin(heading) * Math.cos(up), Math.sin(up), -Math.cos(heading) * Math.cos(up));
 }
 
-export function buildDownSkyline(scene: Scene, radius: number) {
-  const { canvas, ridge } = paintDowns(radius);
-  const picture = new CanvasTexture(canvas);
-  picture.colorSpace = SRGBColorSpace;
-  picture.wrapS = RepeatWrapping;
-  const hilltops = new DataTexture(ridge, WIDTH, 1, RedFormat);
-  hilltops.magFilter = hilltops.minFilter = LinearFilter;
-  hilltops.wrapS = RepeatWrapping;
-  hilltops.needsUpdate = true;
-
+/** A picture of the whole horizon, wrapped round the player, with its own sky closed over the top. */
+export function skyDome(radius: number) {
   const geo = new CylinderGeometry(radius, radius, TALL, 72, 3, true);
   // Plain sky closes over the top of the picture, for when the camera looks up.
   const { position, uv } = geo.attributes;
@@ -199,6 +191,20 @@ export function buildDownSkyline(scene: Scene, radius: number) {
     position.setXYZ(i, position.getX(i) * ring.out, ring.up * radius + TALL * (0.5 - HORIZON / HEIGHT), position.getZ(i) * ring.out);
     uv.setY(i, 1);
   }
+  return geo;
+}
+
+export function buildDownSkyline(scene: Scene, radius: number) {
+  const { canvas, ridge } = paintDowns(radius);
+  const picture = new CanvasTexture(canvas);
+  picture.colorSpace = SRGBColorSpace;
+  picture.wrapS = RepeatWrapping;
+  const hilltops = new DataTexture(ridge, WIDTH, 1, RedFormat);
+  hilltops.magFilter = hilltops.minFilter = LinearFilter;
+  hilltops.wrapS = RepeatWrapping;
+  hilltops.needsUpdate = true;
+
+  const geo = skyDome(radius);
   const uniforms = {
     uRidge: { value: hilltops },
     /** 1 by night, 0 in full daylight. */
@@ -632,7 +638,7 @@ function paintDowns(radius: number) {
  * Fair-weather cloud: heaped on top, flat and a little grey underneath, and
  * smaller towards the horizon. Worked out dot by dot at half size.
  */
-function paintClouds(ctx: CanvasRenderingContext2D, rand: () => number, narrow: number) {
+export function paintClouds(ctx: CanvasRenderingContext2D, rand: () => number, narrow: number) {
   const canvas = document.createElement('canvas');
   const w = (canvas.width = WIDTH / 2);
   const h = (canvas.height = 176);

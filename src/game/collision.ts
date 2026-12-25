@@ -7,6 +7,7 @@ export type ColliderKind =
   | 'pupation_stem'
   | 'shelter_crown'
   | 'bush'
+  | 'pool'
   | 'boundary';
 
 export interface WorldCollider {

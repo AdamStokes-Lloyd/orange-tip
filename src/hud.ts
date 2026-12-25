@@ -5,12 +5,14 @@ import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
 import type { Vibration, VibrationLevel } from './vibration';
 import type { GuideNote, Level } from './data/levels';
+import type { SpeciesConfig } from './data/species';
 import type { StemMarker } from './stemMarker';
 import { WELL_COVERED } from './game/cover';
 import { flightStatus, isTired } from './flightWords';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
 import type { GameSimulation, RunStats } from './game/simulation';
+import { fenStatus } from './fenWords';
 import { nightStatus } from './nightWords';
 
 export interface HudCallbacks {
@@ -114,6 +116,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <path d="M4 20 C3 10 9 4 20 4 C21 15 14 21 4 20Z" />
         <path class="cover-leaf-fill" d="M4 20 C3 10 9 4 20 4 C21 15 14 21 4 20Z" />
       </svg>
+      <svg id="horn-mark" class="horn-mark hidden" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 21 C12 15 11 13 8 10 C5.6 7.6 4.6 5.4 5.4 3.4 M12 15 C12 13 13 11.6 16 9.4 C18.4 7.6 19.4 5.4 18.6 3.4" />
+      </svg>
       <span id="hide-btn-title" class="hide-btn-title">Hide</span>
       <span id="hide-btn-sub" class="hide-btn-sub">Hold to freeze</span>
     </button>
@@ -139,7 +144,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <h1>${species.commonName}</h1>
         <p class="latin">${species.scientificName}</p>
         <p class="card-body">${level.intro}</p>
-        <div class="controls-hint">${controls(!!species.night)}</div>
+        <div class="controls-hint">${controls(species)}</div>
         <div class="title-btns">
           <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
           <div class="btn-row">
@@ -160,7 +165,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           <button id="close-guide-btn" class="icon-btn" type="button" aria-label="Close field guide">×</button>
         </div>
         <div class="controls-hint">
-          ${controls(!!species.night)}
+          ${controls(species)}
           ${
             species.adult.scent
               ? '<span><strong>Scent:</strong> Fly into the wind, along the glowing strands</span>'
@@ -258,6 +263,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const toastEl = root.querySelector<HTMLElement>('#toast')!;
   const statusPill = root.querySelector<HTMLElement>('#status-pill')!;
   const hideBtn = root.querySelector<HTMLButtonElement>('#hide-btn')!;
+  const hornMark = root.querySelector<SVGElement>('#horn-mark')!;
   const hideBtnTitle = root.querySelector<HTMLElement>('#hide-btn-title')!;
   const hideBtnSub = root.querySelector<HTMLElement>('#hide-btn-sub')!;
   const nightDial = root.querySelector<HTMLElement>('#night-dial')!;
@@ -538,6 +544,22 @@ export function createHud(callbacks: HudCallbacks): HudController {
     nightDial.style.setProperty('--passed', `${clock.part === 'asleep' ? 0 : clock.passed}`);
   }
 
+  function syncFen(sim: GameSimulation) {
+    const { goal, button, pill } = fenStatus(sim);
+    const { grown } = sim.fen!.horn;
+    goalLabel.textContent = goal;
+    hideBtnTitle.textContent = button.title;
+    hideBtnSub.textContent = button.note;
+    hornMark.classList.toggle('hidden', !grown);
+    coverLeaf.classList.toggle('hidden', grown);
+    hideBtn.classList.toggle('has-horn', grown);
+    hideBtn.classList.toggle('danger', button.look === 'now');
+    hideBtn.classList.toggle('is-hidden', button.look === 'out' || sim.caterpillar.isBlending);
+    hideBtn.classList.toggle('resting', button.look === 'resting');
+    hideBtn.style.setProperty('--rested', `${button.rested}`);
+    setPill(pill?.text ?? null, pill?.tone);
+  }
+
   function setFlying(next: boolean) {
     if (flying === next) return;
     flying = next;
@@ -656,6 +678,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
       root.classList.toggle('by-night', !!sim.night);
       if (sim.night) {
         syncNight(sim);
+        return;
+      }
+      if (sim.fen) {
+        syncFen(sim);
         return;
       }
 
@@ -778,13 +804,16 @@ export function createHud(callbacks: HudCallbacks): HudController {
 }
 
 /** On the title card, and again in the Field Guide for anyone who missed it. */
-const controls = (climbs: boolean) => `
-          <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to hide</span>
+const controls = ({ night, horn }: SpeciesConfig) => `
+          <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to ${horn ? 'lie still' : 'hide'}</span>
           <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>${
-            climbs
+            night
               ? `
           <span><strong>Climbing:</strong> Stick up to climb · Hide lets go</span>`
-              : ''
+              : horn
+                ? `
+          <span><strong>Later:</strong> Hide becomes Horn · Tap it as a spider pounces</span>`
+                : ''
           }
           <span><strong>Looking:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
           <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>

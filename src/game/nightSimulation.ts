@@ -72,8 +72,10 @@ const TURN_TIME = 0.75;
 const TURN_ANGLE = 1.9;
 const GRAVITY = 11;
 const DRIFT = 1;
+/** It comes down no farther than this from its stem, so always among the leaves. */
+const LAND_WITHIN = 0.8;
 const CURL_TIME = 0.16;
-/** It lies still at least this long, and for as long as Hide is held. */
+/** It lies still at least this long, and until Hide is let go or the stick is pushed. */
 const RING_TIME = 0.75;
 const UNCURL_TIME = 0.45;
 const GRACE_DURATION = 2.4;
@@ -122,6 +124,13 @@ export function createNightSimulation(
   let modeTime = 0;
   let fallSpeed = 0;
   let fallTime = 1;
+  /** Where it let go, and where it will land. */
+  let fallFrom = { x: 0, z: 0 };
+  let fallTo = { x: 0, z: 0 };
+  /** Whether it let go by choice, and was not knocked off. */
+  let dropped = false;
+  /** Whether the stick has been at rest since it landed. */
+  let rested = false;
   let regrip = 0;
   let wrongPlantTimer = 0;
   let lastWrongPlantId: string | null = null;
@@ -230,7 +239,7 @@ export function createNightSimulation(
         if (caterpillar.y === 0) events.push({ type: 'landed' });
         return;
       case 'ring':
-        lie(input.hideHeld);
+        lie(input);
     }
   }
 
@@ -300,7 +309,7 @@ export function createNightSimulation(
     if (hideHeld) {
       caterpillar.speed = 0;
       if (grip.height > HIDE_HEIGHT) {
-        letGo();
+        letGo(true);
         events.push({ type: 'let_go' });
       } else holdOn();
       return;
@@ -401,19 +410,28 @@ export function createNightSimulation(
     posture.grip = grip;
   }
 
-  function letGo() {
+  function letGo(byChoice: boolean) {
     stopEating();
     posture.grip = null;
+    dropped = byChoice;
     fallSpeed = 0;
     fallTime = Math.max(0.2, Math.sqrt((2 * caterpillar.y) / GRAVITY));
+    // The stem may be leaning well out over the open ground.
+    const stem = stems[stemIndex];
+    const outX = caterpillar.x + Math.cos(grip.side) * DRIFT * fallTime - stem.x;
+    const outZ = caterpillar.z + Math.sin(grip.side) * DRIFT * fallTime - stem.z;
+    const back = Math.min(1, LAND_WITHIN / (Math.hypot(outX, outZ) || 1));
+    fallFrom = { x: caterpillar.x, z: caterpillar.z };
+    fallTo = { x: stem.x + outX * back, z: stem.z + outZ * back };
     enter('fall');
   }
 
   function fall(dt: number) {
     fallSpeed += GRAVITY * dt;
     caterpillar.y -= fallSpeed * dt;
-    caterpillar.x += Math.cos(grip.side) * DRIFT * dt;
-    caterpillar.z += Math.sin(grip.side) * DRIFT * dt;
+    const across = Math.min(1, modeTime / fallTime);
+    caterpillar.x = fallFrom.x + (fallTo.x - fallFrom.x) * across;
+    caterpillar.z = fallFrom.z + (fallTo.z - fallFrom.z) * across;
     caterpillar.speed = 0;
     posture.curl = Math.min(1, modeTime / CURL_TIME);
     // Whole turns only, so that it always comes down flat on its side.
@@ -425,13 +443,17 @@ export function createNightSimulation(
     posture.curl = posture.tumble = 0;
     posture.lying = 1;
     setNormal(0, 1, 0);
+    rested = false;
     enter('ring');
   }
 
-  function lie(hideHeld: boolean) {
+  function lie(input: SimInput) {
     caterpillar.speed = 0;
+    const pushing = Math.hypot(input.wishX, input.wishZ) >= PUSH;
+    if (!pushing) rested = true;
     if (posture.lying === 1) {
-      if (modeTime < RING_TIME || hideHeld) return;
+      // A new push of the stick gets it up as well as letting go of Hide does.
+      if (modeTime < RING_TIME || (input.hideHeld && !(rested && pushing))) return;
       modeTime = 0;
     }
     posture.lying = Math.max(0, 0.999 - modeTime / UNCURL_TIME);
@@ -460,7 +482,9 @@ export function createNightSimulation(
 
   function shelter(dt: number, input: SimInput) {
     caterpillar.inShelter = amongLeaves();
-    caterpillar.isHidden = caterpillar.inShelter && input.hideHeld;
+    // Curled up where it chose to drop, it needs no more hiding than that.
+    caterpillar.isHidden =
+      caterpillar.inShelter && (input.hideHeld || (footing === 'ring' && dropped));
     caterpillar.hiddenDuration = caterpillar.isHidden ? caterpillar.hiddenDuration + dt : 0;
     caterpillar.isBlending =
       !caterpillar.isHidden &&
@@ -616,7 +640,9 @@ export function createNightSimulation(
   function danger(dt: number, events: GameEvent[]) {
     if (clock.part === 'day') {
       beetle.roam(dt);
-      const seen = !caterpillar.isHidden && caterpillar.graceTimer <= 0;
+      // A bird cannot follow what drops out from under it.
+      const dropping = footing === 'fall' && dropped;
+      const seen = !caterpillar.isHidden && !dropping && caterpillar.graceTimer <= 0;
       bird.step(dt, caterpillar, seen, (outcome) => {
         if (outcome === 'noticed') events.push({ type: 'bird_seen' });
         else if (outcome === 'dodged') {
@@ -646,7 +672,7 @@ export function createNightSimulation(
     caterpillar.graceTimer = GRACE_DURATION;
     stats.hitsTaken += 1;
     // Knocked off its stem, it does what it always does.
-    if (footing === 'stem' || footing === 'turn') letGo();
+    if (footing === 'stem' || footing === 'turn') letGo(false);
     events.push({ type: 'player_hit', vitalityRemaining: caterpillar.vitality });
     if (caterpillar.vitality > 0) return;
     caughtBy = by;
@@ -687,6 +713,7 @@ export function createNightSimulation(
       return Math.min(1, pupationTimer / PUPATION_DURATION);
     },
     stats,
+    fen: null,
     night: {
       clock,
       bird: bird.state,

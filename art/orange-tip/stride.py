@@ -15,6 +15,11 @@ if marbled:
     sys.dont_write_bytecode = True
     import downland_larva as species
 emperor = '--' in sys.argv and 'emperor' in sys.argv[sys.argv.index('--')+1:]
+swallowtail = '--' in sys.argv and 'swallowtail' in sys.argv[sys.argv.index('--')+1:]
+if swallowtail:
+    sys.path.insert(0, str(here))
+    sys.dont_write_bytecode = True
+    import swallowtail_larva
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.context.preferences.filepaths.save_version = 0
@@ -102,7 +107,12 @@ if emperor:
     import emperor_skin
     bpy.data.images.remove(img)
     img = emperor_skin.paint(atlas, bounds)
-material = bpy.data.materials.new('EmperorLarva' if emperor else 'Orange-tip')
+if swallowtail:
+    bpy.data.images.remove(img)
+    img = swallowtail_larva.paint(bounds)
+    H = swallowtail_larva.H
+material = bpy.data.materials.new(
+    'EmperorLarva' if emperor else 'SwallowtailLarva' if swallowtail else 'Orange-tip')
 material.use_nodes = True
 nodes = material.node_tree.nodes
 tex = nodes.new('ShaderNodeTexImage')
@@ -174,6 +184,8 @@ def body(i,a):
         radius = species.radius(t,i)
     if emperor:
         radius = emperor_skin.radius(t) * (.81, .963, 1, .963)[i%4]
+    if swallowtail:
+        radius = swallowtail_larva.radius(t,i)
     if i==0:
         radius = .001
     y = axis(t)
@@ -181,16 +193,27 @@ def body(i,a):
         radius = .123
     if i==len(ts)-1:
         y,radius = -.038,.089
+    if swallowtail:
+        # Plump, but clear of the ground.
+        return (radius*cos(a),y,height(t)+.865*radius*sin(a)),skin(y)
     return (radius*cos(a),y,height(t)+.89*radius*sin(a)),skin(y)
 if emperor:
     ts = [a+(b-a)*f for a,b in zip(bounds,bounds[1:]) for f in (0,.25,.5,.75)]+[1,1]
     emperor_skin.tufts(centres,names,axis,height,verts,faces,weights,uvs)
-rings(len(ts),16 if emperor else 12,body,lambda i,u:(.5+595*ts[i],.5+255*u))
+if swallowtail:
+    ts = [a+(b-a)*f for a,b in zip(bounds,bounds[1:]) for f in swallowtail_larva.FOLDS]+[1,1]
+    def side_of(t,a):
+        r = float(np.interp(t,*swallowtail_larva.GIRTH))
+        return Vector((r*cos(a),axis(t),height(t)+.865*r*sin(a))),Vector((cos(a),0,sin(a)))
+    swallowtail_larva.bristles(bounds,names,side_of,verts,faces,weights,uvs)
+rings(len(ts),16 if emperor or swallowtail else 12,body,lambda i,u:(.5+595*ts[i],.5+255*u))
 
 def capsule(i,a):
     h = pi*(i/9-.5)*.9999
     x,z = cos(a)*cos(h),sin(a)*cos(h)
     return (.17*x,.164*sin(h)-.023*z,.208+.164*z-.013*max(0,z-abs(x)*4)),{'Head':1}
+if swallowtail:
+    capsule = swallowtail_larva.capsule
 rings(10,14,capsule,lambda i,u:(600.5+163*i/9,.5+223*u))
 
 # Ring planes along Z (legs descend) or Y (mouthparts point forwards).
@@ -213,6 +236,8 @@ for side,label in [(-1,'L'),(1,'R')]:
             rows = [(.084,y,.158,.051,0,0),(.123,y+.003,.082,.036,.24,1),
                     (.109,y+.052,.027,.026,.94,2),(.097,y+.054,.003,.014,1,3),
                     (.093,y+.077,.006,.001,1,3)]
+        if swallowtail:
+            rows = swallowtail_larva.leg(i,y)
         tube(rows,5,side,names[i],'Grip_'+names[i],True)
     tube([(.042,.09,.152,.034,0,2),(.047,.14,.127,.032,.83,3),
           (.021,.176,.129,.017,1,3),(.012,.187,.137,.001,1,3)],5,side,'Head','Jaw_'+label)
@@ -238,6 +263,9 @@ for i,values in enumerate(weights):
             groups[name].add([i],w,'REPLACE')
 larva.modifiers.new('Bend','ARMATURE').object = rig
 larva.select_set(True)
+if swallowtail:
+    swallowtail_larva.horn(add,rig).select_set(True)
+    swallowtail_larva.shed_skin(add,img).select_set(True)
 
 # In-place actions. The first 3/8 of each local cycle retracts the foot
 # at the speed of the ground. The return stroke lifts and carries it.
@@ -316,6 +344,8 @@ if marbled:
     out = out.with_name('marbled-white-larva.glb')
 elif emperor:
     out = out.with_name('emperor-larva.glb')
+elif swallowtail:
+    out = out.with_name('swallowtail-larva.glb')
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',use_selection=True,
     export_extras=True,export_animation_mode='ACTIONS',export_force_sampling=True,
     export_optimize_animation_size=True,export_frame_range=False,
@@ -384,5 +414,32 @@ elif emperor:
     scene.render.filepath = str(here/'moor'/'emperor-larva.jpg')
     bpy.ops.render.render(write_still=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(here/'Emperor larva.blend'),compress=True)
+elif swallowtail:
+    # The shed skin lies beside it, out of the way of the crawl.
+    bpy.data.objects['OldSkin'].location = (.62,-1.35,0)
+    # The green coat has no bristles, and the black one has no horn yet.
+    larva.vertex_groups.new(name='Bristles').add(list(range(5*6*13)),1,'REPLACE')
+    smooth_skin = larva.modifiers.new('Green coat','MASK')
+    smooth_skin.vertex_group = 'Bristles'
+    smooth_skin.invert_vertex_group = True
+    small = larva.copy()
+    small.data = larva.data.copy()
+    small.name = 'Black coat'
+    small.modifiers.remove(small.modifiers['Green coat'])
+    small.scale = (.76,)*3
+    small.location = (1.02,-.42,0)
+    for loop in small.data.uv_layers['Atlas'].data:
+        loop.uv.y += .5
+    small.parent = None
+    small.modifiers.clear()
+    scene.collection.objects.link(small)
+    aim(cam,(3.7,2.7,2.7),(.42,-.84,.16))
+    scene.cycles.samples = 24
+    scene.render.resolution_x,scene.render.resolution_y = 640,400
+    scene.render.image_settings.file_format = 'JPEG'
+    (here/'fen').mkdir(exist_ok=True)
+    scene.render.filepath = str(here/'fen'/'larva.jpg')
+    bpy.ops.render.render(write_still=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Swallowtail larva.blend'),compress=True)
 else:
     bpy.ops.wm.save_as_mainfile(filepath=str(here/'Stride.blend'),compress=True)

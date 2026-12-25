@@ -85,9 +85,11 @@ export function addUnderstory(
   assets?: AssetManager,
   /** Seen from far off and at speed, so the grass fades in instead of appearing. */
   open = false,
-  /** Short grass under an open sky, with no trees near to drop leaves or twigs. */
-  turf = false,
+  /** Short turf or young sedge under an open sky, with no trees near to drop leaves or twigs. */
+  ground: 'wood' | 'turf' | 'sedge' = 'wood',
 ) {
+  const turf = ground !== 'wood';
+  const wet = ground === 'sedge';
   const random = mulberry32(layout.seed ^ 8045);
   const dapple = (x: number, z: number) => (turf ? 0.72 + 0.28 * canopyLight(x, z) : canopyLight(x, z));
   const material = new MeshLambertMaterial({
@@ -349,6 +351,9 @@ export function addUnderstory(
         )
           continue;
 
+        if (layout.pools.some((pool) => Math.hypot(x - pool.x, z - pool.z) < pool.radius + (tall ? 0.42 : 0.6)))
+          continue;
+
         if (kind === 'spring' && tuft) {
           const edge = Math.hypot(x, z) > layout.gladeRadius - 3;
           const open = meadowRandom() < 0.38;
@@ -376,8 +381,9 @@ export function addUnderstory(
             0.52 + 0.59 * random(),
           );
         } else if (turf && colony) {
-          // Dry moss of open ground, more gold than green.
-          colour.setRGB(1.2 + 0.4 * random(), 1.3, 0.85 + 0.3 * random());
+          // Dry moss of open ground, more gold than green. In the fen it is the brightest thing there.
+          if (wet) colour.setRGB(1.05 + 0.4 * random(), 1.55, 0.5 + 0.3 * random());
+          else colour.setRGB(1.2 + 0.4 * random(), 1.3, 0.85 + 0.3 * random());
         } else {
           colour.setRGB(0.72 + 0.51 * random(), 1, 0.86 + 0.3 * random());
         }
@@ -479,11 +485,13 @@ export function addUnderstory(
   // Turf is finer, shorter and thicker, with more dry blades in it.
   for (let j = 0; j < (turf ? 15 : 6); j++) {
     const a = j * 2.4;
-    const width = radial(a + 1.57, turf ? 0.006 + 0.006 * random() : 0.007 + 0.01 * random(), 0);
-    const h = turf ? 0.1 + 0.26 * random() : 0.23 + 0.34 * random();
+    const width = radial(a + 1.57, wet ? 0.008 + 0.009 * random() : turf ? 0.006 + 0.006 * random() : 0.007 + 0.01 * random(), 0);
+    const h = wet ? 0.12 + 0.34 * random() : turf ? 0.1 + 0.26 * random() : 0.23 + 0.34 * random();
     const lean = turf ? 0.16 + 0.26 * random() : 0.12 + 0.29 * random();
     const foot = turf ? 0.03 + 0.17 * random() : 0.025;
-    const shade = turf
+    const shade = wet
+      ? [0x7fa844, 0x5f9238, 0xb7b562, 0x8fb94c, 0x54803a][j % 5]
+      : turf
       ? [0x8ea353, 0x74923f, 0xbdb06c, 0x82994c, 0x6a8a45][j % 5]
       : j === 2 ? 0xb1a955 : j % 2 ? 0x8db647 : 0x62953c;
     for (let k = 0; k <= 3; k++) {
@@ -507,7 +515,7 @@ export function addUnderstory(
       }
     }
   }
-  if (turf) scatter('Short turf', 'grass', 3600, 0.96, 1.32);
+  if (turf) scatter(wet ? 'Young sedge' : 'Short turf', 'grass', wet ? 2900 : 3600, 0.96, 1.32);
   else scatter('Woodland grasses', 'grass', 1040, 0.96, 1.32);
 
   // Curl two leaf blades independently. The outer edges lift and the
@@ -627,7 +635,7 @@ export function addUnderstory(
       }
     }
   }
-  scatter('Moss colonies', 'moss', turf ? 330 : 1020, turf ? 0.62 : 0.95, 1.04);
+  scatter('Moss colonies', 'moss', wet ? 620 : turf ? 330 : 1020, turf ? 0.62 : 0.95, 1.04);
 
   // A few slender capsule stalks interrupt the edge of the moss cushions.
   for (let j = 0; j < 3; j++) {

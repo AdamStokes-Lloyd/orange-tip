@@ -3,12 +3,14 @@
 import {
   CanvasTexture,
   CircleGeometry,
+  ConeGeometry,
   CustomBlending,
   GreaterDepth,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  type Object3D,
   SkinnedMesh,
   SphereGeometry,
   SRGBColorSpace,
@@ -16,7 +18,7 @@ import {
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
-import { wearEmperorCoat } from './caterpillarCoat';
+import { wearEmperorCoat, wearSwallowtailCoats } from './caterpillarCoat';
 import type { SpeciesConfig } from './data/species';
 import { createBodyTrail, type Hold } from './bodyTrail';
 import type { BitePoint } from './floraBite';
@@ -74,7 +76,7 @@ export interface CaterpillarVisual {
 export function createCaterpillarVisual(
   scene: Scene,
   assets: AssetManager,
-  species?: Pick<SpeciesConfig, 'caterpillarModelKey' | 'coat'>,
+  species?: Pick<SpeciesConfig, 'caterpillarModelKey' | 'coat' | 'horn'>,
 ): CaterpillarVisual {
   const root = new Group();
   scene.add(root);
@@ -82,6 +84,13 @@ export function createCaterpillarVisual(
   const own = species && assets.instantiate(species.caterpillarModelKey);
   const customModel = own ?? assets.instantiate('caterpillar.orange_tip');
   const paint = own && species?.coat === 'emperor' ? wearEmperorCoat(own) : null;
+  const skins = own && species?.coat === 'swallowtail' ? wearSwallowtailCoats(own) : null;
+  const oldSkin = own?.getObjectByName('OldSkin');
+  // It lies where it was dropped, so it cannot belong to the body.
+  if (oldSkin) {
+    scene.add(oldSkin);
+    oldSkin.visible = false;
+  }
   const motion = customModel && isStrideRig(customModel) ? createStrideAnimator(customModel) : null;
   let customPivot: Group | null = null;
   const segments: Group[] = [];
@@ -170,6 +179,7 @@ export function createCaterpillarVisual(
   const showThrough = addShowThrough(root);
   ownedDisposables.push(showThrough.material);
   if (paint) ownedDisposables.push(paint);
+  if (skins) ownedDisposables.push(skins);
 
   const shadowGeo = new CircleGeometry(1.0, 20);
   const shadowMat = createShadowMaterial();
@@ -201,6 +211,13 @@ export function createCaterpillarVisual(
   const headBone = motion && customModel?.getObjectByName('Head');
   const ahead = new Vector3();
   const back = new Vector3();
+  const horn = species?.horn ? raiseHorn(own?.getObjectByName('Horn')) : null;
+  /** Rearing up with its horn out, or lying like a dropping while it has none. */
+  const pose = { rear: 0, slump: 0 };
+  if (horn) {
+    if (!horn.object.parent) (headBone || segments[0] || root).add(horn.object);
+    ownedDisposables.push(horn);
+  }
 
   resetTrail(0, 0, 0.72);
 
@@ -214,6 +231,7 @@ export function createCaterpillarVisual(
     feedBlend = 0;
     crawlPhase = 0;
     coatAge = 0;
+    pose.rear = pose.slump = 0;
     motion?.reset();
     motion?.animate(0, 0, smoothScale, 0, null);
     root.visible = true;
@@ -259,6 +277,7 @@ export function createCaterpillarVisual(
           feeding ? biteTarget : null,
           feedBlend,
           climbs ? trail.normal : undefined,
+          horn ? pose : undefined,
         );
         // The way its back faces: up, unless it is holding on to a stem.
         if (climbs) trail.normal(0, back);
@@ -366,6 +385,17 @@ export function createCaterpillarVisual(
     sideReach = Math.abs(dx * Math.cos(yaw) + dz * Math.sin(yaw));
   }
 
+  /** Leaves its old skin on the ground, just behind its tail. */
+  function dropSkin() {
+    if (!oldSkin) return;
+    const tail = groundTrail[groundTrail.length - 1];
+    back.subVectors(tail, groundTrail[groundTrail.length - 2]).setY(0).normalize();
+    oldSkin.position.copy(tail).addScaledVector(back, 0.3 * smoothScale);
+    oldSkin.rotation.y = Math.atan2(back.x, back.z);
+    oldSkin.scale.setScalar(smoothScale);
+    oldSkin.visible = tail.y < 0.05;
+  }
+
   return {
     position,
     groundTrail,
@@ -397,12 +427,20 @@ export function createCaterpillarVisual(
       // It moults into each new coat, rather than changing by the bite.
       coatAge += ((state.instar - 1) / 4 - coatAge) * (1 - Math.exp(-2.5 * dt));
       paint?.setAge(coatAge);
+      if (skins?.wear(dt, state.instar)) dropSkin();
+      if (oldSkin && state.instar === 1) oldSkin.visible = false;
 
       const scaleEase = 1 - Math.exp(-5 * dt);
       smoothScale += (state.bodyScale - smoothScale) * scaleEase;
 
       const targetHide = state.isHiding ? 1 : 0;
       hideBlend += (targetHide - hideBlend) * (1 - Math.exp(-10 * dt));
+      if (horn) {
+        horn.update(dt, time, !!state.hornOut);
+        // Up in a flash, and down again without hurry.
+        pose.rear += (Number(!!state.hornOut) - pose.rear) * (1 - Math.exp(-(state.hornOut ? 13 : 5) * dt));
+        pose.slump = hideBlend;
+      }
 
       // Hide eases out of the feeding pose; walking off the plant drops it at once.
       if (state.isMunching && nextBiteTarget) {
@@ -434,6 +472,7 @@ export function createCaterpillarVisual(
       const bodyLength = (RADII.length - 1) * BASE_SEGMENT_GAP * smoothScale;
       if (!isLarvaVisible(pupationProgress)) {
         for (const p of groundTrail) p.set(0, 100, 0);
+        if (oldSkin) oldSkin.visible = false;
         root.visible = false;
         return;
       }
@@ -464,10 +503,70 @@ export function createCaterpillarVisual(
     dispose() {
       motion?.dispose();
       scene.remove(root);
+      if (oldSkin) scene.remove(oldSkin);
       for (const item of ownedDisposables) item.dispose();
       shadowGeo.dispose();
       shadowMat.map?.dispose();
       shadowMat.dispose();
+    },
+  };
+}
+
+/** Shapes of the modelled horn a quarter, half and three quarters of the way out. */
+const HORN_STAGES = ['Quarter', 'Half', 'ThreeQuarters'];
+
+/**
+ * The horn that a Swallowtail raises from behind its head: the model's own, if it
+ * has one, or a plain fork. In the head bone's space, +Y is forward and +Z is up.
+ */
+function raiseHorn(modelled?: Object3D) {
+  const object = modelled ?? new Group();
+  const owned: { dispose(): void }[] = [];
+  if (!modelled) {
+    const prong = new ConeGeometry(0.035, 0.34, 7);
+    prong.translate(0, 0.17, 0);
+    const orange = new MeshLambertMaterial({ color: 0xff8a1f, emissive: 0x7a3000 });
+    owned.push(prong, orange);
+    for (const side of [-1, 1]) {
+      const mesh = new Mesh(prong, orange);
+      mesh.quaternion.setFromUnitVectors(
+        new Vector3(0, 1, 0),
+        new Vector3(side * 0.5, -0.25, 1).normalize(),
+      );
+      object.add(mesh);
+    }
+    object.position.set(0, -0.02, 0.1);
+  }
+  const stages =
+    object instanceof Mesh && object.morphTargetDictionary
+      ? HORN_STAGES.map((name) => object.morphTargetDictionary![name])
+      : null;
+  const turn = object.rotation.clone();
+  let out = 0;
+  object.visible = false;
+  return {
+    object,
+    update(dt: number, time: number, raised: boolean) {
+      // It springs out, and is drawn in again more slowly.
+      out += (Number(raised) - out) * (1 - Math.exp(-(raised ? 15 : 7) * dt));
+      object.visible = out > 0.02;
+      if (!object.visible) return;
+      if (!stages || !(object instanceof Mesh)) {
+        object.scale.setScalar(out);
+        return;
+      }
+      // Each stage gives way to the next, so that it unrolls from the base outwards.
+      const reached = out * 4;
+      stages.forEach((stage, i) => {
+        object.morphTargetInfluences![stage] = Math.max(0, 1 - Math.abs(reached - (i + 1)));
+      });
+      object.scale.setScalar(Math.min(1, reached));
+      // It quivers, and glistens as it does.
+      object.rotation.z = turn.z + Math.sin(time * 31) * 0.035 * out;
+      object.rotation.x = turn.x + Math.sin(time * 23) * 0.03 * out;
+    },
+    dispose() {
+      for (const item of owned) item.dispose();
     },
   };
 }
@@ -503,6 +602,8 @@ function addShowThrough(root: Group) {
       copy = skinned;
     } else {
       copy = new Mesh(body.geometry, material);
+      // A shape that changes takes its flat copy with it.
+      if (body.morphTargetInfluences) copy.morphTargetInfluences = body.morphTargetInfluences;
     }
     copy.name = 'Show through';
     copy.userData.playOnly = true;

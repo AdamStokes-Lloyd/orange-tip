@@ -145,6 +145,56 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "caterpillar.swallowtail": {
+      "glb": "./models/swallowtail-larva.glb",
+      "targetHeight": 0.48,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "butterfly.swallowtail_female": {
+      "glb": "./models/swallowtail-female.glb",
+      "targetHeight": 0.6,
+      "later": true,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "butterfly.swallowtail_male": {
+      "glb": "./models/swallowtail-male.glb",
+      "targetHeight": 0.55,
+      "later": true,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "chrysalis.swallowtail": {
+      "glb": "./models/swallowtail-chrysalis.glb",
+      "targetHeight": 1.0,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.milk_parsley": {
+      "glb": "./models/milk-parsley.glb",
+      "targetHeight": 2.33,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.ragged_robin": {
+      "glb": "./models/ragged-robin.glb",
+      "targetHeight": 1.8,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "habitat.reed_stem": {
+      "glb": "./models/reed-stem.glb",
+      "targetHeight": 2.64,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "predator.stretch_spider": {
+      "glb": "./models/stretch-spider.glb",
+      "targetHeight": 0.3,
+      "yOffset": 0,
+      "rotationY": 0
+    },
     "cocoon.emperor": {
       "glb": "./models/emperor-cocoon.glb",
       "targetHeight": 1.0,

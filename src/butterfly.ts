@@ -17,10 +17,11 @@ import {
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
+import { ramp } from './game/seasons';
 
 export type Sex = 'female' | 'male';
 /** Butterflies close their wings over their backs to rest. These moths leave them open. */
-export type Kind = 'butterfly' | 'emperor' | 'marbled';
+export type Kind = 'butterfly' | 'emperor' | 'marbled' | 'swallowtail';
 
 export interface ButterflyPose {
   x: number;
@@ -39,6 +40,10 @@ export interface ButterflyPose {
   /** 0 crumpled as she leaves the chrysalis, 1 fully spread. */
   spread: number;
   drinking?: boolean;
+  /** A beat of her wings as she drinks: -1 for the left, 1 for the right, fading to 0. */
+  beat?: number;
+  /** 1 to hold her wings shut at rest, in the rain. Only the Swallowtail ever rests with them open. */
+  shut?: number;
   /** How strongly a moth's antennae are stirred by a scent, 0 to 1. */
   smelling?: number;
   bloom?: Readonly<Vector3>;
@@ -56,6 +61,12 @@ export interface ButterflyVisual {
 const BEATS_PER_SECOND = 5.2;
 const RAISED = 1.2;
 const LOWERED = -0.45;
+/**
+ * The Swallowtail is built larger than the others, so her feet and tongue reach
+ * further and her wings beat a little more slowly.
+ */
+const GREAT = { female: 1.3, male: 1.155 };
+const GREAT_BEATS = 4.3;
 
 export function createButterflyVisual(
   scene: Scene,
@@ -80,9 +91,13 @@ export function createButterflyVisual(
     if (index === undefined || !weights) return;
     return (amount: number) => { weights[index] = amount; };
   }
+  const great = kind === 'swallowtail';
+  const size = great && !placeholder ? GREAT[sex] : 1;
+  const beats = great ? GREAT_BEATS : BEATS_PER_SECOND;
   const legs = shape('Legs', 'Perch');
   const tongue = shape('Proboscis', 'Sip');
   let sip = 0;
+  let shut = 1;
   const offset = new Vector3();
   const target = new Vector3();
   const wings = ['Left', 'Right'].flatMap((hand, index) => {
@@ -93,6 +108,10 @@ export function createButterflyVisual(
     return [{
       part, side: index ? 1 : -1, rest: part.rotation.z, dip: 0, fore, hind,
       flexFore: shape('Fore' + hand, 'Flex'), flexHind: shape('Hind' + hand, 'Flex'),
+      // Only the Swallowtail has tails to stream behind her, and wings that come out crumpled.
+      trail: shape('Hind' + hand, 'Trail'),
+      crumpleFore: shape('Fore' + hand, 'Crumple'), crumpleHind: shape('Hind' + hand, 'Crumple'),
+      stroke: 0, angle: 0, stream: 0,
     }];
   });
   const antennae = ['Left', 'Right'].flatMap((hand, index) => {
@@ -112,7 +131,7 @@ export function createButterflyVisual(
     },
     update(dt, time, pose) {
       // An uneven beat is most of what makes a flutter look alive.
-      phase += dt * Math.PI * 2 * BEATS_PER_SECOND * (1 + 0.22 * Math.sin(time * 2.3 + startPhase));
+      phase += dt * Math.PI * 2 * beats * (1 + 0.22 * Math.sin(time * 2.3 + startPhase));
       soar += (pose.soar - soar) * (1 - Math.exp(-9 * dt));
       rest += (pose.rest - rest) * (1 - Math.exp(-6 * dt));
       const lean = pose.turnRate * 0.26 + pose.bank * 0.55;
@@ -127,23 +146,55 @@ export function createButterflyVisual(
       const closed = basks ? 0.2 + 0.16 * ease : (legs ? 1.49 : 1.36) - 0.3 * ease;
       legs?.(rest);
       sip += ((pose.drinking ? rest : 0) - sip) * (1 - Math.exp(-10 * dt));
-      tongue?.(sip);
       const inAir = flap * (1 - soar) + held * soar;
+      // The Swallowtail basks with her great wings open, and shuts them to climb or in the rain.
+      if (great) {
+        const wanted = Math.max(pose.shut ?? 0, ramp(pose.climb, 0, 0.8));
+        shut += (wanted - shut) * (1 - Math.exp(-3.5 * dt));
+      }
+      const basking = 0.36 + 0.34 * ease;
+      // She never settles to drink: her wings go on beating.
+      const feeding = great ? sip : 0;
+      const flutter = 0.5 + 0.27 * Math.sin(time * 25 + 1.2 * Math.sin(time * 1.7) + startPhase);
+      const beat = (pose.beat ?? 0) * feeding;
+      const settled = (closed * shut + basking * (1 - shut)) * (1 - feeding) + flutter * feeding;
       for (const wing of wings) {
         wing.dip *= Math.exp(-7 * dt);
-        const angle = inAir * (1 - rest) + closed * rest - wing.dip * 1.15 * (1 - rest);
+        // Each tap is one deep stroke, led by the wing on that side.
+        const push = Math.abs(beat) * (beat * wing.side > 0 ? 1 : 0.4);
+        wing.stroke += (push - wing.stroke) * (1 - Math.exp(-30 * dt));
+        const angle =
+          inAir * (1 - rest) + settled * rest - wing.dip * 1.15 * (1 - rest) - wing.stroke * 1.45;
         wing.part.rotation.z = wing.rest + wing.side * angle;
-        wing.part.scale.setScalar(0.16 + 0.84 * pose.spread);
+        wing.part.scale.setScalar(
+          wing.crumpleFore ? 0.22 + 0.78 * pose.spread : 0.16 + 0.84 * pose.spread,
+        );
+        // They fill out from the base, so the tails are the last to uncurl.
+        wing.crumpleFore?.(1 - ramp(pose.spread, 0.16, 0.85));
+        wing.crumpleHind?.(1 - ramp(pose.spread, 0.35, 1));
+        if (wing.trail && dt > 0) {
+          // The tails lag behind the wing on every stroke, and ripple as she glides or turns.
+          const pull = Math.max(-1, Math.min(1, (wing.angle - angle) / dt / 20));
+          const ripple =
+            soar * (0.14 + 0.2 * Math.sin(time * 7.3 + wing.side * 0.8)) +
+            pose.turnRate * wing.side * 0.16 * (1 - rest) +
+            0.06 * rest * Math.sin(time * 1.9 + wing.side);
+          wing.stream += (pull + ripple - wing.stream) * (1 - Math.exp(-15 * dt));
+          wing.trail(wing.stream);
+        }
+        wing.angle = angle;
         if (wing.fore && wing.hind) {
           // Tuck the forewing between the two marbled hindwings at rest.
-          const fold = rest * (1 - 0.058 * ease);
+          const fold = rest * (1 - 0.058 * ease) * shut * (1 - feeding);
           wing.fore.rotation.y = -wing.side * (basks ? 0.14 : 1.155) * fold;
           wing.hind.rotation.y = -wing.side * (basks ? 0 : 0.36) * fold;
-          const flex = beating * (0.5 + 0.5 * Math.cos(phase));
+          const flex = beating * (0.5 + 0.5 * Math.cos(phase)) + wing.stroke * 0.8;
           wing.flexFore?.(flex);
           wing.flexHind?.(flex * 0.92);
         }
       }
+      // A beat holds her up, so her tongue can go a little deeper.
+      tongue?.(sip * (1 + 0.16 * Math.abs(beat)));
       // Combing the air: spread a little wider, and quivering, as the scent grows.
       const smelling = pose.smelling ?? 0;
       for (const { part, side, x, y } of antennae) {
@@ -158,17 +209,24 @@ export function createButterflyVisual(
         target.set(0, 0, 0);
       }
       offset.lerp(target, 1 - Math.exp(-(pose.bloom ? 12 : 6) * dt));
-      const lift = rest * (legs ? 0.16 : 0.12) + (tongue ? 0.043 * sip : 0);
+      const lift =
+        rest * (legs ? 0.16 : 0.12) * size + (tongue ? (great ? 0.015 : 0.043) * sip : 0) +
+        0.06 * Math.abs(beat);
       root.position.set(
         pose.x,
         // The body rises on the downstroke, over a slower wavering.
         pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + lift,
         pose.z,
       ).add(offset);
+      // Most tip down to drink. The Swallowtail tips up, there and on the wind, which
+      // shows her open wings to whoever is behind her.
+      const level = great ? 0.17 : -0.05;
+      const settle = great ? 0.22 * rest : 0.1 * rest - (tongue ? 0.2 * sip : 0);
       root.rotation.set(
-        0.12 * beating - 0.05 * soar + (0.1 * rest - (tongue ? 0.2 * sip : 0)) * (1 - Math.min(1, pose.climb)) + pose.climb,
+        0.12 * beating + level * soar + settle * (1 - Math.min(1, pose.climb)) + pose.climb,
         -pose.yaw,
-        roll,
+        // The tapped wing pushes that side of her up.
+        roll + 0.13 * beat,
       );
     },
     dispose() {
@@ -369,9 +427,53 @@ function paintWing(sex: Sex, face: 'upper' | 'under', kind: Kind): CanvasTexture
     }
   }
 
+  // Yellow between black veins, inside a dark border with yellow marks along it.
+  function swallowtail() {
+    const under = face === 'under';
+    const yellow = under ? '#f8eab0' : '#f6dc77';
+    const black = '#1c1816';
+    const wings: [typeof traceForewing, boolean][] = under
+      ? [[traceForewing, false], [traceHindwing, true]]
+      : [[traceHindwing, true], [traceForewing, false]];
+    for (const [trace, hind] of wings) {
+      ctx!.save();
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.clip();
+      ctx!.fillStyle = yellow;
+      ctx!.fillRect(-1, -1, 3, 3);
+      ctx!.strokeStyle = black;
+      ctx!.lineWidth = under ? 0.16 : 0.34;
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.stroke();
+      const ends: Point[] = hind
+        ? [[0.78, -0.05], [0.84, -0.26], [0.7, -0.5], [0.45, -0.64], [0.18, -0.58]]
+        : [[0.92, 0.66], [0.99, 0.48], [0.93, 0.28], [0.84, 0.1], [0.7, -0.05]];
+      ctx!.lineWidth = under ? 0.016 : 0.026;
+      for (const [x, y] of ends) {
+        ctx!.beginPath();
+        ctx!.moveTo(0.02, 0.02);
+        ctx!.quadraticCurveTo(x * 0.55, y * 0.42, x, y);
+        ctx!.stroke();
+      }
+      const edge: Point[] = hind
+        ? [[0.76, -0.13], [0.78, -0.27], [0.71, -0.4], [0.59, -0.52], [0.43, -0.6]]
+        : [[0.93, 0.6], [0.94, 0.45], [0.89, 0.32], [0.83, 0.2], [0.76, 0.08]];
+      for (const spot of edge) {
+        dab(spot, 0.042, yellow);
+        // The blue band lies just inside the yellow marks of the hind wing.
+        if (hind) dab([spot[0] * 0.86, spot[1] * 0.84], 0.045, '#6a90c8');
+      }
+      if (hind) dab([0.24, -0.53], 0.055, '#c4452a');
+      ctx!.restore();
+    }
+  }
+
   // Whichever wing lies nearer the eye is painted last.
   if (kind === 'emperor') emperor();
   else if (kind === 'marbled') marbled();
+  else if (kind === 'swallowtail') swallowtail();
   else if (face === 'upper') {
     hindwing();
     forewing();

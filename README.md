@@ -25,14 +25,19 @@ Play as an **Emperor Moth** (*Saturnia pavonia*). The caterpillar starts black, 
 
 Play as a **Marbled White** (*Melanargia galathea*). By night the caterpillar climbs tall stems of **Red Fescue** to eat the leaves, while a **Violet Ground Beetle** hunts on the ground below. When the birds start to sing it has to be back at the foot of the grass before the sun comes up. The chrysalis lies loose in the moss. In July she flies over the flowers and scatters her eggs in the red grass.
 
+## Level 4 — The Norfolk Broads
+
+Play as a **Swallowtail** (*Papilio machaon*). The small caterpillar looks like a bird dropping, and lies still when a **stretch-spider** feels it walk. After its third moult it is bright green and has a forked orange **horn** to put the spiders off. It eats **Milk-parsley**, and showers drown out its footsteps. The chrysalis sits out a winter flood on an old reed. In late May she lays five eggs on the tallest plants, and beats her wings as she drinks from **Ragged-Robin**.
+
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
 - **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
-- **Climbing (level 3):** push into a tuft of tall grass, then up to climb and down to come back. High on a stem, **Hide** lets go.
+- **Climbing (level 3):** push into a tuft of tall grass, then up to climb and down to come back. High on a stem, **Hide** lets go: you fall among the leaves at the foot, curled up and hidden. Hold it to stay curled, or push the stick to uncurl.
+- **The horn (level 4):** once the caterpillar is green, **Hide** becomes **Horn**. Tap it when a spider is about to pounce.
 - **Photos:** tap the camera button, drag to look round, pinch or use the slider to move closer, then press the shutter.
-- **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer). In level 3, tap **Egg** (**Space**) to let an egg fall.
+- **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer). In level 3, tap **Egg** (**Space**) to let an egg fall. In level 4, tap **Left** and **Right** in turn on a flower to drink faster.
 - **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.
 
 ## Run locally & try on your phone

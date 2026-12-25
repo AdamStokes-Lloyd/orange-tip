@@ -17,6 +17,7 @@ import {
   ShapeGeometry,
   type Vector3,
 } from 'three';
+import { FLOOD } from './fenShade';
 import { SEASON_STARTS, ramp, type SeasonLook } from './game/seasons';
 import { mulberry32 } from './game/worldLayout';
 
@@ -49,6 +50,8 @@ export function createWeather(
   const rand = mulberry32(4021);
 
   const birch = scene.userData.scenery === 'moor';
+  /** In the fen no leaves fall, and the snow is lost in the water. */
+  const fen = scene.userData.scenery === 'fen';
   const kind = birch ? BIRCH : OAK;
   const leafGeo = birch ? birchLeafShape() : leafShape();
   const leafMat = new MeshLambertMaterial({
@@ -107,7 +110,7 @@ export function createWeather(
     update(time, look, eye) {
       // Buried by the snow, and gone by the time it melts.
       const lying = 1 - ramp(look.snow, 0.7, 1);
-      leaves.visible = time > SEASON_STARTS.autumn - 1 && time < SEASON_STARTS.winter + 4 && lying > 0;
+      leaves.visible = !fen && time > SEASON_STARTS.autumn - 1 && time < SEASON_STARTS.winter + 4 && lying > 0;
       if (leaves.visible) {
         fallen.forEach((leaf, i) => {
           const falling = Math.max(0, time - leaf.from);
@@ -134,12 +137,14 @@ export function createWeather(
 
       snow.visible = look.snowfall > 0;
       if (snow.visible) {
-        flakeMat.opacity = look.snowfall * 0.95;
+        flakeMat.opacity = look.snowfall * (fen ? 0.6 : 0.95);
         flakeMat.color.setScalar(0.45 + 0.55 * look.light);
+        const water = fen ? FLOOD * look.flood : 0;
         drift.forEach((flake, i) => {
-          const y = flake.y - time * flake.speed;
+          const fallen = flake.y - time * flake.speed;
+          const y = fallen - Math.floor(fallen / FLAKE_TOP) * FLAKE_TOP;
           flakes[i * 3] = flake.x + Math.sin(time * 0.9 + flake.phase) * 0.3;
-          flakes[i * 3 + 1] = y - Math.floor(y / FLAKE_TOP) * FLAKE_TOP;
+          flakes[i * 3 + 1] = y > water ? y : -1;
           flakes[i * 3 + 2] = flake.z + Math.cos(time * 0.7 + flake.phase) * 0.3;
         });
         at.needsUpdate = true;

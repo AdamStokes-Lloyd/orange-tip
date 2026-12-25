@@ -10,8 +10,10 @@ import { createGusts, type GustState, type WingSide } from './gusts';
 import { createMales, type MaleState } from './males';
 import { createScatter, type LandedEgg, type ScatterState } from './scatter';
 import { chooseSource, createScentTrail, type Place, type ScentTrail } from './scent';
+import { createShowers, type ShowerState } from './showers';
 import {
   createWorldLayout,
+  growUneven,
   mulberry32,
   openGrassland,
   openOut,
@@ -57,6 +59,8 @@ export interface ButterflyState {
   drinking: boolean;
   /** 0 to 1 while laying. */
   laying: number;
+  /** Set by each wingbeat as she drinks, on that side, and fading to 0: -1 left, 1 right. */
+  beat: number;
 }
 
 export interface FlowerState {
@@ -70,6 +74,8 @@ export interface FlowerState {
   nectar: number;
   /** Whose egg is here already, if anyone's. */
   egg: 'other' | 'own' | null;
+  /** Hidden down among the rest, so that she will not lay on it. */
+  low: boolean;
   visited: boolean;
 }
 
@@ -111,6 +117,9 @@ export type FlightEvent =
   | { type: 'egg_dropped' }
   | ({ type: 'egg_landed' } & LandedEgg)
   | { type: 'laid'; eggsLaid: number }
+  | { type: 'sipped'; side: WingSide }
+  | { type: 'rain_starts' }
+  | { type: 'rain_stops' }
   | { type: 'exhausted' };
 
 export interface FlightSimulation {
@@ -125,6 +134,8 @@ export interface FlightSimulation {
   readonly scent: Readonly<ScentState> | null;
   /** Null for any but a female who scatters her eggs. */
   readonly scatter: ScatterState | null;
+  /** Null where no rain comes. */
+  readonly weather: Readonly<ShowerState> | null;
   /** Host plants still without an egg, or the one the scent leads to. */
   readonly goals: readonly Readonly<FlowerState>[];
   /**
@@ -147,6 +158,8 @@ const FLOWER_TOP: Record<PlantKind, number> = {
   bog_asphodel: 1.4,
   red_fescue: 2.2,
   knapweed: 2.0,
+  milk_parsley: 2.3,
+  ragged_robin: 1.75,
 };
 
 /** She climbs to the tip of the stem to dry her wings. */
@@ -157,6 +170,8 @@ const TAKE_OFF_PUSH = 0.3;
 export const LAND_RADIUS = 1.7;
 const LAND_SPEED = 2.2;
 const SETTLE_TIME = 0.65;
+/** Let go for this long above the flower she has just left, and she goes back to it. */
+const SECOND_THOUGHTS = 1.6;
 const INSPECT_TIME = 0.7;
 const LAY_TIME = 2.4;
 const DRINK_RATE = 30;
@@ -172,6 +187,10 @@ const EMPTY_PRESS_COST = 1.5;
 /** Stops a wing being drummed until something happens. */
 const PRESS_REST = 0.45;
 export const WEARY_TIME = 10;
+/** Rain makes flying this much harder work, at its heaviest. */
+const RAIN_COST = 0.8;
+/** Between two beats of her wings as she drinks. */
+const BEAT_REST = 0.12;
 /** Searching this long for one egg's plant, or checking this many, earns a pointer. */
 const HINT_SECONDS = 45;
 const HINT_CHECKS = 5;
@@ -208,7 +227,10 @@ export function createFlightSimulation(
     adult.scatter && habitat.range
       ? openGrassland(home, species, habitat.range, adult.scatter)
       : null;
-  const layout = downs ?? (habitat.range ? openOut(home, species, habitat.range) : home);
+  const open = downs ?? (habitat.range ? openOut(home, species, habitat.range) : home);
+  const { choosy, sips } = adult;
+  const layout = choosy ? growUneven(open, choosy) : open;
+  const showers = habitat.showers ? createShowers(habitat.showers, seed ^ 0xf17) : null;
   const rand = mulberry32(seed ^ 0x2f1e7);
   const stem = layout.pupationStem;
 
@@ -217,17 +239,18 @@ export function createFlightSimulation(
     kind: plant.kind,
     x: plant.x,
     z: plant.z,
-    top: FLOWER_TOP[plant.kind],
+    top: FLOWER_TOP[plant.kind] * (plant.size ?? 1),
     isHost: plant.isHost,
-    // Grass has no nectar. There she drinks from the other flowers instead.
-    nectar: plant.isHost === !downs ? adult.nectarPerFlower : 0,
-    egg: plant.isHost && !adult.scent && !downs ? 'other' : null,
+    // Where the food plant is no use to her, she drinks from the other flowers instead.
+    nectar: plant.isHost === !(downs || choosy) ? adult.nectarPerFlower : 0,
+    egg: plant.isHost && !adult.scent && !downs && !choosy ? 'other' : null,
+    low: !!choosy && plant.isHost && (plant.size ?? 1) < 1,
     visited: false,
   }));
   // Each free plant is among the farthest from where she will be coming from, so
   // the next one is never simply next door.
   let last: { x: number; z: number } = stem;
-  for (let i = 0; i < adult.eggsToLay && !adult.scent && !downs; i++) {
+  for (let i = 0; i < adult.eggsToLay && !adult.scent && !downs && !choosy; i++) {
     const from = last;
     const taken = flowers
       .filter((flower) => flower.egg === 'other')
@@ -257,6 +280,7 @@ export function createFlightSimulation(
     wobble: 0,
     drinking: false,
     laying: 0,
+    beat: 0,
   };
   const stats: FlightStats = {
     eggsLaid: 0,
@@ -278,12 +302,16 @@ export function createFlightSimulation(
   let from = { x: 0, y: 0, z: 0 };
   /** Where on the plant the feet come down. */
   let perch: Place = { x: 0, z: 0 };
-  /** She has to leave a flower before she can land on it again. */
+  /** She has to leave a flower before she can land on it again, or wait above it a moment. */
   let leftPlantId: string | null = null;
+  let hovering = 0;
   let checked = 0;
   let checkedSinceEgg = 0;
   let searchTime = 0;
   let metMale = false;
+  let refused = 0;
+  let lastBeat: WingSide | null = null;
+  let beatRest = 0;
   let announcedGust = 0;
 
   const scentRand = mulberry32(seed ^ 0x5ce27);
@@ -368,7 +396,7 @@ export function createFlightSimulation(
       const { id } = scent.trail.source;
       return phase === 'laid' ? [] : flowers.filter((flower) => flower.id === id);
     }
-    return flowers.filter((flower) => flower.isHost && flower.egg === null);
+    return flowers.filter((flower) => flower.isHost && flower.egg === null && !flower.low);
   }
 
   function currentFlower() {
@@ -380,6 +408,8 @@ export function createFlightSimulation(
     const events: FlightEvent[] = [];
     // A resting female is left in peace, and the close view of her stays clear.
     males.update(dt, butterfly, phase === 'flying' && butterfly.mode === 'flying');
+    const change = phase === 'waiting' ? null : showers?.step(dt);
+    if (change) events.push({ type: change });
     if (phase === 'laid' || phase === 'exhausted') {
       flyOn(dt, events);
       return events;
@@ -396,6 +426,9 @@ export function createFlightSimulation(
     pressRest = Math.max(0, pressRest - dt);
     butterfly.wobble *= Math.exp(-3.2 * dt);
     if (Math.abs(butterfly.wobble) < 0.01) butterfly.wobble = 0;
+    butterfly.beat *= Math.exp(-7 * dt);
+    if (Math.abs(butterfly.beat) < 0.01) butterfly.beat = 0;
+    beatRest = Math.max(0, beatRest - dt);
 
     if (butterfly.mode === 'flying') fly(dt, input, events);
     else rest(dt, input, events);
@@ -421,7 +454,8 @@ export function createFlightSimulation(
     if (phase !== 'flying') return;
 
     const left = flowers.find((flower) => flower.id === leftPlantId);
-    if (left && between(left, butterfly) > LAND_RADIUS * 1.15) {
+    hovering = push <= REST_PUSH ? hovering + dt : 0;
+    if (left && (between(left, butterfly) > LAND_RADIUS * 1.15 || hovering > SECOND_THOUGHTS)) {
       leftPlantId = null;
     }
     if (push <= REST_PUSH && butterfly.speed < LAND_SPEED) tryToLand(events);
@@ -538,7 +572,8 @@ export function createFlightSimulation(
   }
 
   function updateEnergy(dt: number, push: number, gliding: boolean, events: FlightEvent[]) {
-    const effort = gliding ? 0.1 : 0.55 + 0.45 * push;
+    const effort =
+      (gliding ? 0.1 : 0.55 + 0.45 * push) * (1 + RAIN_COST * (showers?.state.rain ?? 0));
     butterfly.energy = Math.max(0, butterfly.energy - adult.flapCost * effort * dt);
     if (butterfly.weary === null) {
       if (butterfly.energy > 0) return;
@@ -589,6 +624,16 @@ export function createFlightSimulation(
     events.push({ type: 'landed', plantId: nearest.id });
   }
 
+  /** Left and right in turn. The same side twice brings nothing up. */
+  function beatWings(press: WingSide | null, events: FlightEvent[]): number {
+    if (!press || press === lastBeat || beatRest > 0) return 0;
+    lastBeat = press;
+    beatRest = BEAT_REST;
+    butterfly.beat = press === 'left' ? -1 : 1;
+    events.push({ type: 'sipped', side: press });
+    return sips!.perBeat;
+  }
+
   function rest(dt: number, input: FlightInput, events: FlightEvent[]) {
     const flower = currentFlower();
     if (!flower) {
@@ -629,7 +674,7 @@ export function createFlightSimulation(
         butterfly.energy = Math.max(5, butterfly.energy - adult.eggCost);
         searchTime = 0;
         checkedSinceEgg = 0;
-        if (scent || freePlants().length === 0) phase = 'laid';
+        if (scent || stats.eggsLaid >= adult.eggsToLay) phase = 'laid';
         events.push({ type: 'laid', eggsLaid: stats.eggsLaid });
       }
       return;
@@ -637,7 +682,8 @@ export function createFlightSimulation(
 
     butterfly.drinking = flower.nectar > 0 && butterfly.energy < 100;
     if (butterfly.drinking) {
-      const sip = Math.min(flower.nectar, DRINK_RATE * dt, 100 - butterfly.energy);
+      const wanted = sips ? sips.still * dt + beatWings(input.press, events) : DRINK_RATE * dt;
+      const sip = Math.min(flower.nectar, wanted, 100 - butterfly.energy);
       flower.nectar -= sip;
       butterfly.energy += sip;
     }
@@ -665,6 +711,11 @@ export function createFlightSimulation(
         if (flower.isHost && checked++ === 0) {
           events.push({ type: 'wrong_plant', note: adult.wrongPlantNote });
         }
+      } else if (flower.low) {
+        const notes = choosy!.lowNotes;
+        events.push({ type: 'taken', note: notes[Math.min(checked, notes.length - 1)] });
+        checked += 1;
+        checkedSinceEgg += 1;
       } else if (flower.isHost && flower.egg === null) {
         butterfly.mode = 'laying';
         butterfly.drinking = false;
@@ -676,7 +727,8 @@ export function createFlightSimulation(
         events.push({ type: 'taken', note: notes[Math.min(checked, notes.length - 1)] });
         checked += 1;
         checkedSinceEgg += 1;
-      } else {
+      } else if (!choosy || refused++ === 0) {
+        // She comes to these to drink, so once is enough.
         events.push({ type: 'wrong_plant', note: adult.wrongPlantNote });
       }
     }
@@ -702,6 +754,7 @@ export function createFlightSimulation(
     males: males.states,
     scent,
     scatter: scatter?.state ?? null,
+    weather: showers?.state ?? null,
     flowers,
     get goals() {
       return freePlants();

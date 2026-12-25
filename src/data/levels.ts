@@ -9,19 +9,25 @@ import {
   CUCKOOFLOWER,
   DOWNLAND_HABITAT,
   EMPEROR_MOTH_SPECIES,
+  FEN_HABITAT,
   GARLIC_MUSTARD,
   GROUND_BEETLE,
   HEATHER,
   KNAPWEED,
   MARBLED_WHITE_SPECIES,
   MEADOW_BUTTERCUP,
+  MILK_PARSLEY,
   MOOR_HABITAT,
   ORANGE_TIP_SPECIES,
+  RAGGED_ROBIN,
   RED_FESCUE,
+  STRETCH_SPIDER,
+  SWALLOWTAIL_SPECIES,
   WOODLAND_EDGE_HABITAT,
   type HabitatConfig,
   type SpeciesConfig,
 } from './species';
+import type { SeasonName } from '../game/seasons';
 
 /** The two halves of a life that a player lives, finishes and photographs. */
 export type Stage = 'caterpillar' | 'adult';
@@ -60,6 +66,8 @@ export interface Level {
   habitat: HabitatConfig;
   /** Short name of the place, for the title card and the journal. */
   place: string;
+  /** When the crawl and the flight happen, for the birds. Spring for both, unless it says otherwise. */
+  songs?: { crawl: SeasonName; flight: SeasonName };
   /** What to do, on the title card. Plain HTML. */
   intro: string;
   /** Words that finish the game's own messages. */
@@ -274,6 +282,7 @@ const MARBLED_WHITE: Level = {
   species: MARBLED_WHITE_SPECIES,
   habitat: DOWNLAND_HABITAT,
   place: 'Chalk Downland',
+  songs: { crawl: 'spring', flight: 'summer' },
   intro: `
     By night, push into a tuft of <strong>Red Fescue</strong> to climb its tall stem, and eat the
     leaves. A <strong>beetle</strong> hunts on the ground below. When the birds begin to sing, dawn
@@ -351,7 +360,92 @@ const MARBLED_WHITE: Level = {
     'The caterpillar goes to sleep for the winter as soon as it hatches, and eats nothing until spring.',
 };
 
-export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH, MARBLED_WHITE];
+const SWALLOWTAIL: Level = {
+  id: 'swallowtail',
+  number: 4,
+  wings: 'Butterfly',
+  species: SWALLOWTAIL_SPECIES,
+  habitat: FEN_HABITAT,
+  place: 'Norfolk Broads',
+  songs: { crawl: 'summer', flight: 'spring' },
+  intro: `
+    Eat ferny <strong>Milk-parsley</strong> among the reeds. <strong>Spiders</strong> wait along the
+    stems, and feel you walk. While you are small, stop and hold <strong>Hide</strong> when one stirs.
+    Once you have your bright colours, raise your <strong>Horn</strong> just as it pounces. Then fly
+    over the fen, drink from pink flowers, and lay your eggs on the tallest plants.`,
+  words: {
+    food: 'Milk-parsley',
+    shelter: 'nothing at all',
+    blend: 'the leaves',
+    eggSite: 'a tall Milk-parsley',
+    takeOff: 'Late May on the Broads. Your wings are dry, so take to the air!',
+    climbing: 'Up the old reed, to spin a girdle of silk…',
+    photo: 'One egg to go. Tap the camera for a photo of her to keep in your journal.',
+  },
+  flight: {
+    badge: 'Eggs',
+    meter: 'Energy',
+    flowers: 'a pink flower',
+    counted: 'Eggs laid',
+    wonTitle: 'High Above the Reeds',
+    done: 'Eggs laid',
+  },
+  guide: [
+    {
+      swatch: 'milk-parsley',
+      name: MILK_PARSLEY.commonName,
+      scientificName: MILK_PARSLEY.scientificName,
+      text: 'The only plant British Swallowtail caterpillars eat. Tall and ferny, with flat heads of tiny white flowers.',
+    },
+    {
+      swatch: 'ragged-robin',
+      name: RAGGED_ROBIN.commonName,
+      scientificName: RAGGED_ROBIN.scientificName,
+      text: 'No use to a caterpillar, but Swallowtail butterflies love pink flowers.',
+    },
+    {
+      swatch: 'stretch-spider',
+      name: STRETCH_SPIDER.commonName,
+      scientificName: STRETCH_SPIDER.scientificName,
+      text: `${STRETCH_SPIDER.fieldNote} In the game it feels you move, so rain hides your footsteps.`,
+    },
+    {
+      swatch: 'dropping',
+      name: 'Young caterpillar',
+      text: 'Black with a white saddle, so that it passes for a bird dropping. Hold <strong>Hide</strong> (or <strong>Space</strong>) to keep still.',
+    },
+    {
+      swatch: 'horn',
+      name: 'The horn',
+      text: 'A forked orange organ that pops out behind the head and smells of rotting pineapple. It puts off insects and small spiders. It needs a rest after each time.',
+    },
+    {
+      swatch: 'swallowtail-larva',
+      name: 'Grown caterpillar',
+      text: 'After the third moult it is bright green, with black bands and orange spots.',
+    },
+    {
+      swatch: 'reed',
+      name: 'Chrysalis',
+      text: 'Held low on a reed by a silk girdle all winter. It can live through a spell under water.',
+    },
+    {
+      swatch: 'swallowtail',
+      name: 'Swallowtail',
+      scientificName: SWALLOWTAIL_SPECIES.scientificName,
+      text: 'Our largest butterfly, yellow and black with a tail on each hind wing. She keeps her wings beating even while she drinks: tap <strong>Left</strong> and <strong>Right</strong> in turn.',
+    },
+    {
+      swatch: 'yellow',
+      name: 'Eggs',
+      text: 'Laid one at a time, on Milk-parsley that stands out in the open. Yellow at first, and darker as they get ready to hatch.',
+    },
+  ],
+  journalNote:
+    'In Britain the Swallowtail breeds only in the Norfolk Broads. Its chrysalis can live through a spell under water.',
+};
+
+export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH, MARBLED_WHITE, SWALLOWTAIL];
 
 export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [];
 

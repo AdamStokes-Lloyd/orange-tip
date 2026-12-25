@@ -36,6 +36,8 @@ export function createSeasonsStage(
   // Pass slowly in front of the chrysalis, from the view on one side to the other.
   const across = chrysalisViews(stem.side, startAngle)[1] - startAngle;
   const target = new Vector3();
+  // Where the fen floods, the water comes up over the chrysalis, and is seen from above.
+  const floods = scene.userData.scenery === 'fen';
 
   return {
     get time() {
@@ -63,6 +65,13 @@ export function createSeasonsStage(
       const centreX = stand.x + (stem.x - stand.x) * climb;
       const centreZ = stand.z + (stem.z - stand.z) * climb;
       target.set(centreX, stand.look + 0.3 * wide + 0.15 * close, centreZ);
+      if (floods) {
+        // Rise well ahead of the water, and look down through it. Come down again only once it is going.
+        const above = ramp(time, 5.6, 9.6) * (1 - ramp(time, 14.4, emergeAt));
+        height += 1.75 * above;
+        radius -= 0.75 * above;
+        target.y -= 0.3 * above;
+      }
       // Look up with her as she climbs, and give her raised wings room.
       target.y += (1.65 - stand.look) * climb;
       height += 0.3 * climb;

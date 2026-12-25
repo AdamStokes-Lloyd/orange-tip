@@ -81,6 +81,17 @@ describe('the year in the chrysalis', () => {
     expect(WEEKS.look(WEEKS.regrowAt).light).toBe(0);
   });
 
+  it('floods only in the cold half, without a leap, and is dry again before she comes out', () => {
+    let last = 0;
+    for (const [t, look] of year()) {
+      expect(Math.abs(look.flood - last) / DT).toBeLessThan(0.7);
+      if (look.season === 'summer' || t >= EMERGE_AT) expect(look.flood).toBe(0);
+      last = look.flood;
+    }
+    expect(seasonsAt(12.5).flood).toBe(1);
+    expect(WEEKS.look(4).flood).toBe(0);
+  });
+
   it('brings her out only once the snow has gone and it is day for good', () => {
     expect(EMERGE_AT).toBeGreaterThan(SEASON_STARTS.spring);
     for (const [t, look] of year()) {

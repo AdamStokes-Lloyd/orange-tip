@@ -71,10 +71,18 @@ export function createFlightStage(
   sim.layout.pupationStem.turn = caseTurn;
   // The heading of something on that side with its feet to the bark.
   const stemFacing = Math.atan2(-Math.cos(side), Math.sin(side));
-  const chase = createChaseCamera(camera);
   const wind = createWindVisual(scene);
   const { adult } = species;
-  const kind = adult.scent ? 'emperor' : adult.scatter ? 'marbled' : 'butterfly';
+  const kind = adult.scent
+    ? 'emperor'
+    : adult.scatter
+      ? 'marbled'
+      : adult.sips
+        ? 'swallowtail'
+        : 'butterfly';
+  /** The Swallowtail is larger than the others, so she takes up more room on the stem and in a photo. */
+  const size = kind === 'swallowtail' ? 1.28 : 1;
+  const chase = createChaseCamera(camera, 1 + (size - 1) * 0.6);
   const player = adult.scent
     ? createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 0, kind)
     : createButterflyVisual(scene, assets, adult.femaleModelKey, 'female', 0, kind);
@@ -84,7 +92,7 @@ export function createFlightStage(
     createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 1.7 * (i + 1), kind),
   );
   const scatter = sim.scatter ? createScatterVisual(scene, sim.scatter, adult.eggsToLay) : null;
-  const eggs = scatter ? null : createEggs(scene, sim);
+  const eggs = scatter ? null : createEggs(scene, sim, adult.egg);
   const perchRing = createPerchRing(scene);
   const shade = createShade(scene, 1 + males.length);
 
@@ -116,6 +124,8 @@ export function createFlightStage(
       soar: butterfly.glide > 0 ? 1 : 0,
       rest: resting ? 1 : 0,
       drinking: butterfly.drinking,
+      beat: butterfly.beat,
+      shut: sim.weather?.rain ?? 0,
       smelling: sim.scent?.strength ?? 0,
       bloom: resting ? flowerCentre(butterfly.plantId) : undefined,
     });
@@ -158,16 +168,22 @@ export function createFlightStage(
     const up = ramp(progress, 0.36, 0.68);
     const over = ramp(progress, 0.54, 0.7);
     const turn = wrap(butterfly.yaw - stemFacing);
+    // Far enough from the middle of the stem for her feet to meet it.
+    const clear = 0.18 + 0.16 * size;
     Object.assign(pose, {
-      x: butterfly.x + Math.cos(side) * 0.34 * (1 - up),
+      x: butterfly.x + Math.cos(side) * clear * (1 - up),
       y: 1.02 + 0.5 * out + (butterfly.y - 1.52) * up,
-      z: butterfly.z + Math.sin(side) * 0.34 * (1 - up),
+      z: butterfly.z + Math.sin(side) * clear * (1 - up),
       yaw: stemFacing + turn * over,
       turnRate: 0,
       bank: 0,
       rest: 1,
       climb: (Math.PI / 2) * (1 - over),
-      spread: ramp(progress, 0.6, 0.94),
+      // Hers swell a little as they come free of the case, where there was no room for them.
+      spread:
+        kind === 'swallowtail'
+          ? 0.16 * out + 0.84 * ramp(progress, 0.6, 0.94)
+          : ramp(progress, 0.6, 0.94),
     });
     if (caseTurn !== undefined) crawlToStem(progress);
     player.update(dt, time, pose);
@@ -214,9 +230,9 @@ export function createFlightStage(
       const folded = pose.rest > 0.5;
       const centre = player.root.position.clone();
       // Folded wings stand tall. Open ones reach wide.
-      const upright = folded && kind !== 'emperor';
+      const upright = folded && kind !== 'emperor' && kind !== 'swallowtail';
       centre.y += upright ? 0.42 : 0.05;
-      return { centre, yaw: pose.yaw, size: upright ? 1.6 : 2.35 };
+      return { centre, yaw: pose.yaw, size: upright ? 1.6 : 2.35 * size };
     },
     emerge(dt, time, progress) {
       drawEmerging(dt, time, progress);
@@ -341,7 +357,7 @@ function createWaitingFemales(
 }
 
 /** Eggs are far larger than life, so they can be spotted from the air on a phone. */
-function createEggs(scene: Scene, sim: FlightSimulation) {
+function createEggs(scene: Scene, sim: FlightSimulation, look = { colour: 0xf3f0cf, tall: 1.53 }) {
   const root = new Group();
   const geo = new SphereGeometry(1, 10, 8);
   const ripe = new MeshLambertMaterial({
@@ -349,15 +365,14 @@ function createEggs(scene: Scene, sim: FlightSimulation) {
     emissive: 0xff5a00,
     emissiveIntensity: 0.55,
   });
-  // Newly laid eggs are pale. They only turn orange after a day or two.
+  // Newly laid eggs are pale. The Orange-tip's only turn orange after a day or two.
   const fresh = new MeshLambertMaterial({
-    color: 0xf3f0cf,
-    emissive: 0xd8d690,
-    emissiveIntensity: 0.45,
+    color: look.colour,
+    emissive: look.colour,
+    emissiveIntensity: 0.4,
   });
   const eggs = sim.flowers.map((flower) => {
     const egg = new Mesh(geo, ripe);
-    egg.scale.set(0.085, 0.13, 0.085);
     egg.position.set(flower.x + 0.2, flower.top, flower.z + 0.2);
     root.add(egg);
     return egg;
@@ -372,7 +387,7 @@ function createEggs(scene: Scene, sim: FlightSimulation) {
         eggs[i].visible = flower.egg !== null;
         eggs[i].material = flower.egg === 'own' ? fresh : ripe;
         const swell = flower.egg === 'own' ? 1.15 + 0.12 * Math.sin(time * 3) : 1;
-        eggs[i].scale.set(0.085 * swell, 0.13 * swell, 0.085 * swell);
+        eggs[i].scale.set(0.085, 0.085 * look.tall, 0.085).multiplyScalar(swell);
       });
     },
     dispose() {

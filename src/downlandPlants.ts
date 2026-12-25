@@ -205,21 +205,21 @@ export const CELL = {
 /** The sheet is this many cells across, and as many down. */
 export const CELLS = 4;
 const SHEET = 1024;
-const PIXELS = SHEET / CELLS;
+export const PIXELS = SHEET / CELLS;
 /** Kept clear round each cell, so that a neighbour never shows from far off. */
-const MARGIN = 5;
+export const MARGIN = 5;
 /** Each card is this much wider than it is tall. The painting allows for it. */
-const CARD_WIDE = 1.35;
+export const CARD_WIDE = 1.35;
 const WIDE = PIXELS * CARD_WIDE;
 const TALL = PIXELS;
 
-/** The painted sheet. Every plant stands on the bottom edge of its cell. */
-export function paintMeadow(): DataTexture {
+/** What it takes to paint a sheet of plants. Every one stands on the bottom edge of its cell. */
+export function sheetBrush(seed: number) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SHEET;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) throw new Error('Could not paint the meadow');
-  const rand = mulberry32(1807);
+  if (!ctx) throw new Error('Could not paint the plants');
+  const rand = mulberry32(seed);
   const some = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
   const between = (a: number, b: number) => a + rand() * (b - a);
   ctx.lineCap = 'round';
@@ -283,6 +283,54 @@ export function paintMeadow(): DataTexture {
       each(at, i);
     }
   }
+
+  const leaf = (x: number, y: number, size: number, turn: number, ink: string, edge: string) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(0, size);
+    for (const [px, py] of [[0.75, 0.35], [0.4, 0.1], [0.72, -0.4], [0.3, -0.5], [0, -1], [-0.3, -0.5], [-0.72, -0.4], [-0.4, 0.1], [-0.75, 0.35]]) {
+      ctx.lineTo(px * size, py * size);
+    }
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, size);
+    ctx.lineTo(0, -size * 0.8);
+    ctx.stroke();
+    ctx.restore();
+  };
+  /** Leaves heaped over an oval, with the last ones in the brightest of the six inks. */
+  const spray = (
+    count: number,
+    wide: number,
+    high: number,
+    inks: readonly string[] = ['#33491f', '#3f5a26', '#4d6b2d', '#5f8037', '#76964a', '#8daa5a'],
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2;
+      const out = Math.sqrt(rand());
+      const lit = Math.min(5, Math.floor((i / count) * 4.4 + rand() * 1.6));
+      leaf(
+        WIDE * 0.5 + Math.cos(a) * out * WIDE * wide,
+        TALL * 0.5 + Math.sin(a) * out * TALL * high,
+        between(9, 15),
+        rand() * 6.28,
+        inks[lit],
+        lit > 3 ? '#a9bf74' : '#5d7a3a',
+      );
+    }
+  };
+
+  return { ctx, rand, some, between, cell, blade, dab, tuft, stems, spray, done: () => asSheet(ctx) };
+}
+
+/** The painted sheet of the downs. */
+export function paintMeadow(): DataTexture {
+  const { ctx, rand, some, between, cell, dab, tuft, stems, spray, done } = sheetBrush(1807);
 
   const fresh: [string, string][] = [['#46592a', '#8ba04c'], ['#4f6530', '#9fb25a'], ['#3e5530', '#7c9650'], ['#59692f', '#b3b860']];
   const wiry: [string, string][] = [['#4a5e38', '#8fa36a'], ['#576a40', '#a7b377'], ['#6a6a3c', '#c0b578']];
@@ -424,41 +472,6 @@ export function paintMeadow(): DataTexture {
   });
 
   // Hawthorn: small leaves with rounded lobes, dark below and bright on top.
-  const leaf = (x: number, y: number, size: number, turn: number, ink: string, edge: string) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(turn);
-    ctx.fillStyle = ink;
-    ctx.beginPath();
-    ctx.moveTo(0, size);
-    for (const [px, py] of [[0.75, 0.35], [0.4, 0.1], [0.72, -0.4], [0.3, -0.5], [0, -1], [-0.3, -0.5], [-0.72, -0.4], [-0.4, 0.1], [-0.75, 0.35]]) {
-      ctx.lineTo(px * size, py * size);
-    }
-    ctx.fill();
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, size);
-    ctx.lineTo(0, -size * 0.8);
-    ctx.stroke();
-    ctx.restore();
-  };
-  const spray = (count: number, wide: number, high: number) => {
-    const inks = ['#33491f', '#3f5a26', '#4d6b2d', '#5f8037', '#76964a', '#8daa5a'];
-    for (let i = 0; i < count; i++) {
-      const a = rand() * Math.PI * 2;
-      const out = Math.sqrt(rand());
-      const lit = Math.min(5, Math.floor((i / count) * 4.4 + rand() * 1.6));
-      leaf(
-        WIDE * 0.5 + Math.cos(a) * out * WIDE * wide,
-        TALL * 0.5 + Math.sin(a) * out * TALL * high,
-        between(9, 15),
-        rand() * 6.28,
-        inks[lit],
-        lit > 3 ? '#a9bf74' : '#5d7a3a',
-      );
-    }
-  };
   cell(CELL.hawthorn, () => spray(230, 0.42, 0.42));
   cell(CELL.sprig, () => {
     ctx.strokeStyle = '#5c4a38';
@@ -546,7 +559,7 @@ export function paintMeadow(): DataTexture {
     }
   });
 
-  return asSheet(ctx);
+  return done();
 }
 
 /**
@@ -594,7 +607,7 @@ function asSheet(ctx: CanvasRenderingContext2D): DataTexture {
 }
 
 /** Gathers flat cards and round limbs, all cut from the painted sheet. */
-function cuttings() {
+export function cuttings() {
   const position: number[] = [];
   const normal: number[] = [];
   const uv: number[] = [];
@@ -692,7 +705,7 @@ export function meadowClump() {
 }
 
 /** Leaves over a dome, thick enough to hide what is behind. */
-function crown(
+export function crown(
   kit: ReturnType<typeof cuttings>,
   rand: () => number,
   middle: Vector3,
@@ -748,7 +761,7 @@ export function hawthornBush() {
 }
 
 /** Loose shoots standing out all over, which break up the outline. */
-function strays(
+export function strays(
   kit: ReturnType<typeof cuttings>,
   rand: () => number,
   middle: Vector3,

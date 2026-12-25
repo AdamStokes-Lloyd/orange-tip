@@ -187,6 +187,49 @@ describe('the climb', () => {
     expect(sim.stats.hitsTaken).toBe(0);
   });
 
+  /** On a stem in the wind for `seconds`, and then down among the leaves. */
+  function dropFrom(seed: number, seconds: number, hold: SimInput) {
+    const game = newNight(seed);
+    game.onto(seed % 4);
+    game.play(seconds, UP);
+    game.play(0.05, HIDE);
+    game.play(3, hold, () => game.night.footing === 'ring');
+    return game;
+  }
+
+  it('always comes down among the leaves, where it can hide', () => {
+    const open: string[] = [];
+    for (let seed = 1; seed <= 24; seed++) {
+      for (const up of [2, 6, 12]) {
+        const { sim, night, play } = dropFrom(seed, up, HIDE);
+        if (night.footing !== 'ring') continue;
+        play(0.1, HIDE);
+        if (!sim.caterpillar.isHidden) open.push(`${seed} after ${up}`);
+      }
+    }
+    expect(open).toEqual([]);
+  });
+
+  it('is hidden while it is curled up, even if Hide was only tapped', () => {
+    const { sim, night, play } = dropFrom(3, 12, STILL);
+    play(0.3, STILL);
+    expect(night.footing).toBe('ring');
+    expect(sim.caterpillar.isHidden).toBe(true);
+    play(1.5, STILL);
+    expect(night.footing).toBe('ground');
+    expect(sim.caterpillar.isHidden).toBe(false);
+  });
+
+  it('uncurls for a new push of the stick, but not for one held since it was climbing', () => {
+    const push: SimInput = { ...HIDE, wishX: 1 };
+    const { night, play } = dropFrom(3, 12, push);
+    play(4, push);
+    expect(night.footing).toBe('ring');
+    play(0.2, HIDE);
+    play(1, push);
+    expect(night.footing).toBe('ground');
+  });
+
   it('never moves its head in a jump', () => {
     const { sim, night, play, onto } = newNight(8);
     let last = { ...sim.caterpillar };
@@ -215,6 +258,16 @@ describe('the morning', () => {
     expect(seen).toContain('nightfall');
     expect(seen).not.toContain('sunrise');
     expect(night.clock.part).toBe('night');
+  });
+
+  it('sleeps where it drops, if it lets go as the day is coming', () => {
+    const { sim, night, seen, play, onto } = newNight();
+    onto();
+    play(90, UP, () => seen.includes('sunrise'));
+    play(0.05, HIDE);
+    play(3, STILL, () => night.clock.part === 'asleep');
+    expect(night.clock.part).toBe('asleep');
+    expect(sim.stats.hitsTaken).toBe(0);
   });
 
   it('is found by a bird if it is still up a stem when the sun is up', () => {
@@ -251,6 +304,17 @@ describe('the bird', () => {
     game.play(150, UP, () => game.night.bird.state === state || game.sim.phase === 'caught');
     return game;
   }
+
+  it('misses a caterpillar that lets go as it dives', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const { sim, night, seen, play } = hunted(seed, 'diving');
+      expect(night.height).toBeGreaterThan(HIDE_HEIGHT);
+      play(3, HIDE);
+      expect(seen).toContain('let_go');
+      expect(seen).toContain('bird_missed');
+      expect(sim.stats.hitsTaken).toBe(0);
+    }
+  });
 
   it('flies off when it is fooled, instead of vanishing', () => {
     const { sim, night, play, towards } = hunted(3, 'circling');
