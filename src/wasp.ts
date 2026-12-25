@@ -1,4 +1,4 @@
-// Draws the hunting wasp: a placeholder body until the modelled one arrives, a
+// Draws the hunting wasp: the Blender model or its fallback, a
 // small ground shadow, and the amber ring that closes on its target.
 
 import {
@@ -60,6 +60,14 @@ export function createWaspVisual(
   ].flatMap(({ part, side }) =>
     part ? [{ part, side, rest: (part as Object3D).rotation.z }] : [],
   );
+
+  // These thin, double-sided membranes need only one transparent pass each.
+  for (const { part } of wings) {
+    if (part instanceof Mesh && part.material.transparent) {
+      part.material.forceSinglePass = true;
+      part.material.depthWrite = false;
+    }
+  }
 
   const shadowGeo = new CircleGeometry(0.62, 18);
   const shadowMat = createShadowMaterial();
