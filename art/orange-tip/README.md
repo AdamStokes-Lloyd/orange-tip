@@ -246,3 +246,5 @@ The vertex-coloured export uses 167,660 bytes and 5,902 triangles. The body and 
 Rebuild the [male](Emperor%20male.blend) from this directory with Blender 4.5 using `blender -b --factory-startup --python-exit-code 1 -P moor.py -- male`. Save manual edits separately first. The [script](moor.py) shares the adult Orange-tip hinges, leg poses and wing flex. Each blade samples both sides from a single generated 704 × 704 JPEG shared across the moth. The separate combs pivot at the head.
 
 The male has 7,614 triangles and occupies 679,868 bytes. The Cycles studies show the [open wings](moor/emperor-male.jpg), [antennae](moor/combs.jpg) and [raised wings](moor/flight.jpg) with 0.3 radians of forewing sweep. Phone performance remains unmeasured.
+
+Use `-- female` for the [female scene](Emperor%20female.blend) or `-- male female` for both. The [female](moor/emperor-female.jpg) has shorter antenna teeth, a heavier abdomen and blue-grey wings. Her GLB contains 7,614 triangles in 681,144 bytes. Manifest sizing gives her a span of 2.625 units against the male’s 2.1.

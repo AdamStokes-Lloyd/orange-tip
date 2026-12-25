@@ -64,6 +64,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 it.each([
   ['male', 2.1],
+  ['female', 2.625],
 ])('loads the %s Emperor at flight scale with independent combs and blades', (sex, span) => {
   const root = assets.instantiate('moth.emperor_' + sex);
   const box = new Box3().setFromObject(root);

@@ -83,10 +83,10 @@
       "rotationY": 0
     },
     "moth.emperor_female": {
-      "glb": null,
-      "targetHeight": 0.5,
+      "glb": "./models/emperor-female.glb",
+      "targetHeight": 0.445996,
       "later": true,
-      "yOffset": -0.2,
+      "yOffset": -0.270129,
       "rotationY": 0
     },
     "plant.heather": {
