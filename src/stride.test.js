@@ -8,6 +8,7 @@ import { addHedgerow } from './hedgerow';
 import { seasonsAt } from './game/seasons';
 import { addUnderstory } from './understory';
 import { quality } from './quality';
+import { createWaspVisual } from './wasp';
 import { createFloraVisuals } from './flora';
 import { createFlightSimulation } from './game/flight';
 import { createFlightStage } from './flightStage';
@@ -781,4 +782,46 @@ it('forms on the last foothold, ages independently and opens above the silk', ()
   expect(copy.rotation.z).toBeCloseTo(0);
   expect(copy.material).not.toBe(lid.material);
   flora.dispose();
+});
+
+it('beats the two smoky wings around fixed hinges on the hunting path', () => {
+  const scene = new Scene();
+  const visual = createWaspVisual(scene, assets, 'predator.common_wasp');
+  const left = scene.getObjectByName('WingLeft');
+  const right = scene.getObjectByName('WingRight');
+  const body = scene.getObjectByName('CommonWasp');
+  const state = { x: 1, y: 2, z: 3, pitch: 0, yaw: 0, roll: 0, state: 'patrol' };
+  visual.update(state, 0);
+  const hinge = left.getWorldPosition(new Vector3());
+  expect(hinge.x).toBeLessThan(1);
+  expect(right.getWorldPosition(new Vector3()).x).toBeGreaterThan(1);
+  expect(body.getWorldPosition(new Vector3()).toArray()).toEqual([1, 2, 3]);
+  visual.update(state, .016);
+  expect(left.rotation.z).toBeGreaterThan(.5);
+  expect(left.rotation.z).toBeCloseTo(-right.rotation.z);
+  expect(left.getWorldPosition(new Vector3()).distanceTo(hinge)).toBeLessThan(.0001);
+  expect(left.material.transparent).toBe(true);
+  expect(left.material.forceSinglePass).toBe(true);
+  visual.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it.each([
+  ['habitat.pupation_stem', 150000, 2500, 1],
+  ['chrysalis.orange_tip', 120000, 2500, 2],
+  ['predator.common_wasp', 250000, 6000, 3],
+])('keeps %s within the mobile asset budget', (slot, bytes, triangles, draws) => {
+  const model = assets.instantiate(slot);
+  const path = new URL(manifest.assets[slot].glb).pathname;
+  expect(readFileSync('public' + path).length).toBeLessThan(bytes);
+  let count = 0;
+  let calls = 0;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    count += o.geometry.index.count / 3;
+    calls++;
+    expect(o.geometry.attributes.color).toBeDefined();
+  });
+  expect(count).toBeLessThan(triangles);
+  expect(calls).toBe(draws);
 });
