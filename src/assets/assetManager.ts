@@ -6,6 +6,7 @@ import { Box3, Group, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { isStrideRig } from '../stride';
+import { forgetFile, readFile } from './files';
 
 export interface AssetManifestEntry {
   glb: string | null;
@@ -104,8 +105,10 @@ export function createAssetManager(
     let manifest: AssetManifest;
     try {
       const loaded = await guard.watch(
-        // Always check for a newer list. A saved one would leave out new models.
+        // The finished game carries the list with it. While working on it, always check for a newer one.
         tryTwice(async () => {
+          const { gameModels } = globalThis as { gameModels?: AssetManifest };
+          if (gameModels) return gameModels;
           const response = await fetch(manifestUrl, { cache: 'no-cache' });
           if (!response.ok) throw new Error(`The model list answered ${response.status}`);
           return (await response.json()) as AssetManifest;
@@ -143,15 +146,19 @@ export function createAssetManager(
     const downloads = entries.map(async ([key, entry], index) => {
       try {
         const gltf = await guard.watch(
-          tryTwice(() =>
-            loader.loadAsync(entry.glb!, (event) => {
-              guard.alive();
-              // Compressed responses can report more bytes than their stated total.
-              if (event.lengthComputable) {
-                report(index, Math.min(0.95, event.loaded / event.total));
-              }
-            }),
-          ),
+          tryTwice(async () => {
+            try {
+              const bytes = await readFile(entry.glb!, (loaded, total) => {
+                guard.alive();
+                // Compressed responses can hold more bytes than their stated total.
+                if (total > 0) report(index, Math.min(0.95, loaded / total));
+              });
+              return await loader.parseAsync(bytes, '');
+            } catch (error) {
+              await forgetFile(entry.glb!);
+              throw error;
+            }
+          }),
         );
         gltf.scene.animations = gltf.animations;
         const normalised = normaliseModel(gltf.scene, entry);

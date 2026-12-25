@@ -1,6 +1,7 @@
 // Plays the birds: real recordings, softened and echoed so they sound as if they
 // are off in the wood. Where they came from is in public/sounds/birds/README.md.
 
+import { readFile } from './assets/files';
 import { createBirdRules, PHRASES, type Bird, type BirdMoment } from './game/birds';
 
 const FOLDER = './sounds/birds/';
@@ -33,9 +34,8 @@ export function createBirdsong(audio: AudioContext, destination: AudioNode): Bir
     for (const bird of Object.keys(PHRASES) as Bird[]) {
       for (let phrase = 1; phrase <= PHRASES[bird]; phrase++) {
         try {
-          const response = await fetch(`${FOLDER}${name(bird, phrase)}.mp3`);
-          if (!response.ok) continue;
-          clips.set(name(bird, phrase), await audio.decodeAudioData(await response.arrayBuffer()));
+          const bytes = await readFile(`${FOLDER}${name(bird, phrase)}.mp3`);
+          clips.set(name(bird, phrase), await audio.decodeAudioData(bytes));
         } catch {
           // The wood is one song quieter. Nothing else depends on it.
         }

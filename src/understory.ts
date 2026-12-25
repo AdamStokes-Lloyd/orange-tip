@@ -22,6 +22,7 @@ import {
 } from 'three';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 import type { AssetManager } from './assets/assetManager';
+import { fadeIn, shownOf } from './fadeIn';
 import { followSeasons, seasonUniforms } from './seasonShade';
 
 // Sample the same broad pools of light on the soil and everything rooted in it.
@@ -74,11 +75,16 @@ const breeze = `
   transformed += (offset * axes) / vec3(dot(axes[0], axes[0]), dot(axes[1], axes[1]), dot(axes[2], axes[2]));
 `;
 
+/** The share of each plant's drawing distance over which it fades in. */
+const FADE = 0.3;
+
 export function addUnderstory(
   scene: Scene,
   layout: WorldLayout,
   atlas: Texture | null = null,
   assets?: AssetManager,
+  /** Seen from far off and at speed, so the grass fades in instead of appearing. */
+  open = false,
 ) {
   const random = mulberry32(layout.seed ^ 8045);
   const material = new MeshLambertMaterial({
@@ -166,6 +172,7 @@ export function addUnderstory(
   followSeasons(grasses);
   followSeasons(stalks);
   followSeasons(cutouts);
+  if (open) for (const mat of [material, grasses, stalks, cutouts]) fadeIn(mat);
   // Reject whole tufts behind or well outside the camera, allowing for
   // displaced tips, shadows and small camera moves between compactions.
   const frustum = new Frustum();
@@ -387,6 +394,7 @@ export function addUnderstory(
     const matrices = mesh.instanceMatrix.array.slice();
     const tints = mesh.instanceColor!.array.slice();
     mesh.frustumCulled = false;
+    const shown = open ? shownOf(mesh) : null;
     selectNearby.push((x, z, radius) => {
       const distance = radius * range;
       // Thin the far edge of each layer across a band rather than
@@ -398,7 +406,8 @@ export function addUnderstory(
           dz = z - matrices[16 * n + 14];
         const source = heads ? heads[n].tuftIndex : n;
         const limit = distance * (0.66 + ((source * 61) % 101) * 0.0044);
-        if (dx * dx + dz * dz > limit * limit) continue;
+        const away = dx * dx + dz * dz;
+        if (away > limit * limit) continue;
         if (lastFov > 0) {
           bounds.center.set(
             x - dx,
@@ -407,6 +416,7 @@ export function addUnderstory(
           );
           if (!frustum.intersectsSphere(bounds)) continue;
         }
+        if (shown) shown.array[visible] = Math.min(1, (limit - Math.sqrt(away)) / (limit * FADE));
         for (let k = 0; k < 16; k++)
           mesh.instanceMatrix.array[visible * 16 + k] = matrices[n * 16 + k];
         for (let k = 0; k < 3; k++)
@@ -434,6 +444,7 @@ export function addUnderstory(
       }
       mesh.count = visible;
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+      if (shown) shown.needsUpdate = true;
     });
     meshes.push(mesh);
     scene.add(mesh);
@@ -694,6 +705,7 @@ export function addUnderstory(
     dummy.updateMatrix();
     rootMesh.setMatrixAt(i, dummy.matrix);
   });
+  if (open) shownOf(rootMesh);
   scene.add(rootMesh);
   meshes.push(rootMesh);
 

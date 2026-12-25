@@ -41,8 +41,8 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', (input, options) => {
     if (input === './models/manifest.json')
       return Promise.resolve(Response.json(manifest));
-    if (files.has(input.url))
-      return Promise.resolve(new Response(files.get(input.url)));
+    if (files.has(input))
+      return Promise.resolve(new Response(files.get(input)));
     return fetchURL(input, options);
   });
   vi.stubGlobal('document', {

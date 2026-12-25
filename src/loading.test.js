@@ -8,7 +8,6 @@ import { addUnderstory } from './understory';
 import { createWorld } from './world';
 
 const fern = readFileSync('public/models/fern.glb');
-// Three shares unfinished requests by URL, so every test needs its own.
 let run = 0;
 const url = (name) => `https://example.invalid/${run}/${name}.glb`;
 const all = new Set(['fern', 'other', 'builtIn']);
@@ -23,8 +22,8 @@ const manifest = () => ({
 /** Serves each model as a list of [wait in ms, bytes]. A list may never finish. */
 function serve(bodies, listing = () => Promise.resolve(Response.json(manifest()))) {
   vi.stubGlobal('fetch', (input) => {
-    if (typeof input === 'string') return listing();
-    const { chunks, ends = true } = bodies[input.url];
+    if (input.endsWith('manifest.json')) return listing();
+    const { chunks, ends = true } = bodies[input];
     const stream = new ReadableStream({
       async start(controller) {
         for (const [wait, bytes] of chunks) {
@@ -90,9 +89,9 @@ it('asks once more for a list or a model that failed', async () => {
   const answer = globalThis.fetch;
   const asked = [];
   vi.stubGlobal('fetch', (input) => {
-    if (input.url) asked.push(input.url);
+    if (input.endsWith('.glb')) asked.push(input);
     const first = asked.filter((name) => name === url('other')).length === 1;
-    if (input.url === url('other') && first) return Promise.reject(new TypeError('Failed to fetch'));
+    if (input === url('other') && first) return Promise.reject(new TypeError('Failed to fetch'));
     return answer(input);
   });
   const assets = createAssetManager();
@@ -189,7 +188,7 @@ it('asks for every model before anything that can wait', async () => {
   });
   const original = globalThis.fetch;
   vi.stubGlobal('fetch', (input) => {
-    if (input.url) asked.push(input.url);
+    if (input.endsWith('.glb')) asked.push(input);
     return original(input);
   });
   let askedFirst = 0;

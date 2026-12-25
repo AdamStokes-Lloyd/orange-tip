@@ -91,7 +91,9 @@ A rough second level, built on 25 December 2026 to test the most at once: a new 
 - After four seconds without the scent on the first trail, or ten on the others, an arrow points back to it.
 - He always settles on the same side of her, facing the wind, and the camera draws back to show the group.
 
-Sixty simulated flights each, 25 December 2026: following the stream wins every time, even without catching one wind (34% of his strength left). Players who steer by smell alone and zigzag when they lose it win 60 of 60 catching most winds, 55 of 60 catching half, and 24 of 60 catching none. Not yet tried by a real player.
+Sixty simulated flights each, 25 December 2026: following the stream wins every time, even without catching one wind (34% of his strength left). Players who steer by smell alone and zigzag when they lose it win 60 of 60 catching most winds, 55 of 60 catching half, and 24 of 60 catching none. Adam's first flight, the same day: three of the four females in 3 minutes 4 seconds, with 24 winds caught and 11 in a row, before his strength ran out. He found the scent clear, a little tricky once lost, and right for a harder level.
+
+The grass and heather used to spring up a short way ahead of him, which Adam noticed. On the moor they now fade in grain by grain, further off (`src/fadeIn.ts`).
 
 **Made of code or borrowed until it has models:** the caterpillar is the Orange-tip's, recoloured in `src/caterpillarCoat.ts`. It has no tufts of hair. The cocoon, bramble, bog asphodel, birch bark, gorse, birches, boulders and heather carpet are all built or painted in code. The two moths and the flowering heather are Astra's models.
 
@@ -193,7 +195,7 @@ The rules themselves have not changed: 400 identical games played out the same b
 The first two are done. The rest are parked beside the later ideas above.
 
 - **Left and Right in flight.** Raised by 20 px on 25 December 2026, clear of Android's gesture bar. Not yet tried on a phone.
-- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam did not notice it on his phone. The buzzes were as short as 14 milliseconds, so on the same day they were made two to three times longer, and a moult, a hit and finding a female were added. It has a switch in the Field Guide, and turning it on plays the strongest buzz as a check. A phone on silent may not vibrate at all. iPhones do not offer it to web pages, so the switch is not shown there.
+- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam felt nothing on his phone, even after the buzzes were made two to three times longer and the phone was taken off silent. The likely reason is that [Android counts any vibration of up to a second](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/android/os/VibrationEffect.java) as touch feedback, and drops it if that is turned off for the whole phone. The setting in the Field Guide is now Off, On or **Strong**. Strong starts a longer vibration and cuts it short. It has to be chosen, because it goes round a choice the player made for their phone. Not yet confirmed on a real phone. iPhones do not offer it to web pages, so the switch is not shown there.
 - **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
@@ -256,6 +258,14 @@ These three fixes are easy to undo by accident. The tests cover them.
 - Cover plus Hide ends a hunt. Holding still beside a host plant's pods roughly halves the chance of being noticed, and does nothing once the hunt has begun.
 - Its pressure was tuned against the robin over 400 simulated games: about 2.0 hunts a minute against 2.3, and 1.0 hits against 1.1 for a player who never hides. Players who linger are hunted less than before. Compare again after changing anything in `COMMON_WASP`.
 - When it wins, it drifts off. Nothing gruesome is shown.
+
+## Arriving, and what an upload does
+
+From Adam's playtest of 25 December 2026. Just after an upload, the game twice came up as a moving picture with no buttons. It was also slower to start.
+
+- **The page is whole or not there at all.** A page without its style file looks exactly like that, and an upload removes the old one at once. The styles are now written into `index.html` when the game is built (`vite.config.ts`).
+- **A page that asks for a script that has gone** fetches itself afresh, once, and only then shows the message and **Try again**.
+- **Files stay on the player's device until they change.** GitHub Pages marks every file as new with each upload, so phones fetched all of them again, about 5 MB. `src/assets/files.ts` keeps them under a code made from their contents. In a test on a slowed-down computer, the first start after an upload went from about 3.7 to 1.7 seconds. A first visit ever is no faster.
 
 ## Watchlist
 

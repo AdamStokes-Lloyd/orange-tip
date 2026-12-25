@@ -3,7 +3,7 @@
 
 import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
-import type { Vibration } from './vibration';
+import type { Vibration, VibrationLevel } from './vibration';
 import type { GuideNote, Level } from './data/levels';
 import type { StemMarker } from './stemMarker';
 import { WELL_COVERED } from './game/cover';
@@ -178,10 +178,15 @@ export function createHud(callbacks: HudCallbacks): HudController {
           <span>Full screen</span>
           <button id="fullscreen-btn" type="button"></button>
         </div>
-        <div id="vibration-setting" class="quality-setting hidden">
-          <span>Vibration</span>
-          <button id="vibration-btn" type="button"></button>
-        </div>
+        <label id="vibration-setting" class="quality-setting hidden">
+          Vibration
+          <select id="vibration">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+            <option value="strong">Strong</option>
+          </select>
+        </label>
+        <p id="vibration-note" class="setting-note hidden">Felt nothing? Try Strong, and check that your phone is not on silent.</p>
         <p id="home-screen-note" class="home-screen-note hidden">
           <strong>Playing on an iPhone?</strong> To hide the address bar, open the Share menu, tap
           <strong>Add to Home Screen</strong>, then start the game from its new icon.
@@ -224,18 +229,16 @@ export function createHud(callbacks: HudCallbacks): HudController {
     fullscreenBtn.textContent = fullscreen.isOn() ? 'Turn off' : 'Turn on';
   };
   syncFullscreen();
-  const vibrationBtn = root.querySelector<HTMLButtonElement>('#vibration-btn')!;
-  const syncVibration = () => {
-    vibrationBtn.textContent = vibration.isOn() ? 'Turn off' : 'Turn on';
-  };
-  vibrationBtn.addEventListener('click', () => {
-    vibration.toggle();
-    syncVibration();
+  const vibrationSelect = root.querySelector<HTMLSelectElement>('#vibration')!;
+  const vibrationNote = root.querySelector<HTMLElement>('#vibration-note')!;
+  vibrationSelect.value = vibration.level();
+  vibrationSelect.addEventListener('change', () => {
+    vibration.setLevel(vibrationSelect.value as VibrationLevel);
+    vibrationNote.classList.toggle('hidden', vibration.level() === 'off');
   });
   root
     .querySelector('#vibration-setting')!
     .classList.toggle('hidden', !vibration.available);
-  syncVibration();
   const topBar = root.querySelector<HTMLElement>('#top-bar')!;
   const instarBadge = root.querySelector<HTMLElement>('#instar-badge')!;
   const goalLabel = root.querySelector<HTMLElement>('#goal-label')!;

@@ -30,6 +30,7 @@ import {
   paintHeath,
   strawTussock,
 } from './moorPlants';
+import { fadeIn, shownOf } from './fadeIn';
 import { followSeasons } from './seasonShade';
 
 /** Broad drifts of heather, straw and wet peat, as three soft shares that add up to one. */
@@ -157,8 +158,12 @@ export function buildMoorSkyline(scene: Scene, radius: number) {
 }
 
 /** The carpet repeats every so many units. It is far wider than anyone can see at once. */
-const TILE = 64;
-const CLUMPS = 3600;
+const TILE = 112;
+const CLUMPS = 11000;
+/** The most of either kind ever in view at once. */
+const IN_VIEW = 3200;
+/** They fade in over this share of the distance. */
+const FADE = 0.38;
 const LANDMARKS = [
   { kind: 'gorse', count: 30, least: 21, most: 64, size: [0.8, 1.6] },
   { kind: 'boulder', count: 15, least: 22, most: 60, size: [0.5, 1.3] },
@@ -175,7 +180,12 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
   const sprays = new MeshLambertMaterial({ map: inFlower, alphaTest: 0.42, side: DoubleSide });
   followSeasons(material);
   followSeasons(sprays);
-  owned.push(material, sprays, inFlower, goneOver);
+  // The landmarks are always drawn, so only the carpet needs to fade in.
+  const strawMat = material.clone();
+  followSeasons(strawMat);
+  fadeIn(sprays);
+  fadeIn(strawMat);
+  owned.push(material, strawMat, sprays, inFlower, goneOver);
 
   const dummy = new Object3D();
   function instanced(geo: ReturnType<typeof strawTussock>, count: number, mat = material) {
@@ -212,8 +222,10 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
     solid.push(mesh);
   }
 
-  const heather = instanced(heathClump(), CLUMPS, sprays);
-  const straw = instanced(strawTussock(), CLUMPS);
+  const heather = instanced(heathClump(), IN_VIEW, sprays);
+  const straw = instanced(strawTussock(), IN_VIEW, strawMat);
+  const heatherShown = shownOf(heather);
+  const strawShown = shownOf(straw);
   const tint = new Color();
   const spots = Array.from({ length: CLUMPS }, () => ({
     x: rand() * TILE,
@@ -221,6 +233,7 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
     turn: rand() * Math.PI * 2,
     size: 0.7 + 0.75 * rand(),
     pick: rand(),
+    shy: rand(),
     shade: 0.72 + 0.5 * rand(),
   }));
 
@@ -262,7 +275,9 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
       const x = spot.x + TILE * Math.round((eye.x - spot.x) / TILE);
       const z = spot.z + TILE * Math.round((eye.z - spot.z) / TILE);
       const away = Math.hypot(x - eye.x, z - eye.z);
-      if (away > reach) continue;
+      // Each has its own distance, so they never arrive as a line.
+      const limit = reach * (0.8 + 0.2 * spot.shy);
+      if (away > limit) continue;
       const out = Math.hypot(x, z);
       if (out < hollow) continue;
       bounds.center.set(x, 0.3, z);
@@ -270,26 +285,33 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
       const { straw: dry, wet } = moorPatch(x, z);
       if (spot.pick < wet * 0.8) continue;
       if (near.some((item) => (item.x - x) ** 2 + (item.z - z) ** 2 < item.r ** 2)) continue;
-      // Sinks into the haze at the far edge, rather than popping up.
-      const rise = Math.min(1, (reach - away) / 7);
-      const grown = spot.size * (0.25 + 0.75 * rise);
+      const isStraw = spot.pick < 0.12 + dry * 0.85;
+      if ((isStraw ? straws : heathers) === IN_VIEW) continue;
+      const shown = Math.min(1, (limit - away) / (reach * FADE));
       dummy.position.set(x, 0, z);
       dummy.rotation.set(0, spot.turn, 0);
-      dummy.scale.set(grown, grown * rise, grown);
+      dummy.scale.setScalar(spot.size);
       dummy.updateMatrix();
-      if (spot.pick < 0.12 + dry * 0.85) {
+      if (isStraw) {
+        strawShown.array[straws] = shown;
         straw.setMatrixAt(straws, dummy.matrix);
         straw.setColorAt(straws++, tint.setScalar(spot.shade));
       } else {
+        heatherShown.array[heathers] = shown;
         heather.setMatrixAt(heathers, dummy.matrix);
         heather.setColorAt(heathers++, tint.setRGB(spot.shade * 1.12, spot.shade, spot.shade * 0.96));
       }
     }
     heather.count = heathers;
     straw.count = straws;
-    for (const mesh of [heather, straw]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    // Send only the part in use, as this happens many times a second in flight.
+    for (const [mesh, shown] of [[heather, heatherShown], [straw, strawShown]] as const) {
+      for (const list of [mesh.instanceMatrix, mesh.instanceColor, shown]) {
+        if (!list) continue;
+        list.clearUpdateRanges();
+        list.addUpdateRange(0, mesh.count * list.itemSize);
+        list.needsUpdate = true;
+      }
     }
   }
 
