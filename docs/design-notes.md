@@ -249,6 +249,8 @@ Adam's note, 24–25 December 2026. He has strong reference photographs of both 
 
 The caterpillar's defence is to pull its head in and swell its false eyespots, so that it looks like a small snake. That could be an alternative defensive verb to Hide: puff up and hold still until the hunter backs away. The [species list](species-list.md) already has this as “Puff up and bluff”.
 
+The Swallowtail's horn in level four turned out to be a similar idea. Adam is happy for levels to share a mechanic when there are enough of them, as long as each one's new element comes from somewhere else. Here that could be the moonlit flight.
+
 Host plants include Rosebay Willowherb and bedstraws. A stand of willowherb on rough ground would look unlike the woodland clearing or the moor.
 
 The pink-and-olive adults feed at dusk, notably on honeysuckle, so this level could pair with [the night-flying moth notes](#night-flying-moths), or be that moonlit level itself.
@@ -273,7 +275,12 @@ The mechanic is to bask on sun-warmed rocks to build warmth, alongside feeding. 
 
 That fits the real species: Wall Browns bask on rocks, walls and bare ground, and the coast is now their UK stronghold. Caterpillars feed on grasses, so the habitat could be coastal grassland with rocky outcrops. It could share the coastal setting already noted for the [Hummingbird Hawk-moth](#later-hummingbird-hawk-moth-level).
 
-This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+**Chosen for level five** on the evening of 25 December 2026. Adam's idea for the end of the flight comes from a line Adam found: "In hot weather, males patrol fast and low over the ground, seeking out females. In cooler weather, they bask on rocks." So the player is a male, and the day warms up around him:
+
+1. **Cool:** bask on the rocks, and make short flights between them while juggling warmth and energy.
+2. **Hot:** the temperature rises, basking is no longer needed, and he flies fast and low over the ground to find a female.
+
+To settle in a research run before building: the source of that line, and a rule for the caterpillar half, which has none yet. Eating grass alone would be too close to the Marbled White. Version 1 stays the spring woodland clearing.
 
 ## Later: adult stage — flight energy and finding the host plant
 
