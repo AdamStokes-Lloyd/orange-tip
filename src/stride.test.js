@@ -10,6 +10,7 @@ import { addUnderstory } from './understory';
 import { quality } from './quality';
 import { createFloraVisuals } from './flora';
 import { createFlightSimulation } from './game/flight';
+import { createFlightStage } from './flightStage';
 import { createWorldLayout } from './game/worldLayout';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { MUNCH_DURATION } from './game/simulation';
@@ -47,6 +48,10 @@ beforeAll(async () => {
     createElement: () => ({
       getContext: () => ({
         createRadialGradient: () => ({ addColorStop() {} }),
+        createLinearGradient: () => ({ addColorStop() {} }),
+        beginPath() {},
+        ellipse() {},
+        fill() {},
         fillRect() {},
       }),
     }),
@@ -54,6 +59,57 @@ beforeAll(async () => {
   await assets.loadManifest();
 });
 afterAll(() => vi.unstubAllGlobals());
+
+it('flies both adult models and folds only the visiting male onto his swaying flower', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(45, 1.6, .1, 60);
+  const species = ORANGE_TIP_SPECIES;
+  const habitat = WOODLAND_EDGE_HABITAT;
+  const flora = createFloraVisuals(scene, createWorldLayout(species, habitat, 101), assets);
+  const stage = createFlightStage(scene, camera, assets, species, habitat,
+    101, 0, false, flora.bloomPosition);
+  const adults = scene.children.filter(o => o.getObjectByName('OrangeTipAdult'));
+  expect(adults).toHaveLength(1 + species.adult.maleCount);
+  const [female, ...males] = adults;
+  const wing = a => a.getObjectByName('ForeRight');
+  const morph = (a, name) => a.getObjectByName(name).morphTargetInfluences[0];
+  expect(wing(female).material.map).not.toBe(wing(males[0]).material.map);
+  expect(wing(males[0]).geometry).toBe(wing(males[1]).geometry);
+  for (const a of adults) {
+    expect(wing(a).parent.name).toBe('WingRight');
+    expect(a.getObjectByName('HindLeft').parent.name).toBe('WingLeft');
+    expect(wing(a).material.map).toBeTruthy();
+    expect(wing(a).geometry.attributes.uv).toBeDefined();
+  }
+  const step = t => {
+    flora.update(t, stage.sim.layout.plants, false, 1, null, 0);
+    stage.update(1 / 30, t, { steerX: 0, steerY: 0, press: null });
+  };
+  let i = -1;
+  let frame = 0;
+  while (i === -1 && frame < 600) {
+    step(++frame / 30);
+    i = stage.sim.males.findIndex(m => m.feedingAt !== null);
+  }
+  expect(i).toBeGreaterThanOrEqual(0);
+  const male = males[i];
+  for (let n = 0; n < 40; n++) step(++frame / 30);
+  const point = new Vector3();
+  expect(flora.bloomPosition(stage.sim.males[i].feedingAt, point)).toBe(true);
+  expect(male.position.distanceTo(point.add(new Vector3(0, .203, 0)))).toBeLessThan(.03);
+  expect(morph(male, 'Legs')).toBeGreaterThan(.99);
+  expect(morph(male, 'Proboscis')).toBeGreaterThan(.99);
+  expect(morph(female, 'Proboscis')).toBe(0);
+  expect(morph(males[(i + 1) % males.length], 'Proboscis')).toBe(0);
+  expect(wing(male).rotation.y).toBeLessThan(-1);
+  expect(male.getObjectByName('WingRight').rotation.z).toBeGreaterThan(1.17);
+  for (let n = 0; n < 270; n++) step(++frame / 30);
+  expect(morph(male, 'Proboscis')).toBeLessThan(.01);
+  expect(Math.abs(wing(male).rotation.y)).toBeLessThan(.01);
+  stage.dispose();
+  flora.dispose();
+  expect(scene.children).toHaveLength(0);
+});
 
 it('ships a single mobile skin with independent skeletons and four actions', () => {
   const model = assets.instantiate(key);
