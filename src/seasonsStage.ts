@@ -1,9 +1,9 @@
-// Plays the months in the chrysalis: steps the season's clock, brings the
+// Plays the time in the chrysalis: steps the season's clock, brings the
 // weather, and moves the camera round the stem and on to the butterfly.
 
 import { type PerspectiveCamera, type Scene, Vector3 } from 'three';
-import { EMERGE_AT, SEASONS_LENGTH, ramp, seasonsAt, type SeasonLook } from './game/seasons';
-import { chrysalisViews } from './followCamera';
+import { ramp, type SeasonLook, type Wait } from './game/seasons';
+import { chrysalisStand, chrysalisViews } from './followCamera';
 import type { PupationStem } from './game/worldLayout';
 import { createWeather } from './weather';
 
@@ -21,13 +21,17 @@ export function createSeasonsStage(
   scene: Scene,
   camera: PerspectiveCamera,
   stem: Readonly<PupationStem>,
+  wait: Wait,
 ): SeasonsStage {
-  const weather = createWeather(scene, stem);
+  const { emergeAt, length } = wait;
+  const weather = wait.weather ? createWeather(scene, stem) : null;
   let time = 0;
-  let look = seasonsAt(0);
+  let look = wait.look(0);
 
-  const startAngle = Math.atan2(camera.position.x - stem.x, camera.position.z - stem.z);
-  const startRadius = Math.hypot(camera.position.x - stem.x, camera.position.z - stem.z);
+  // Round the chrysalis to begin with, and round the stem as she climbs it.
+  const stand = chrysalisStand(stem);
+  const startAngle = Math.atan2(camera.position.x - stand.x, camera.position.z - stand.z);
+  const startRadius = Math.hypot(camera.position.x - stand.x, camera.position.z - stand.z);
   const startHeight = camera.position.y;
   // Pass slowly in front of the chrysalis, from the view on one side to the other.
   const across = chrysalisViews(stem.side, startAngle)[1] - startAngle;
@@ -41,30 +45,32 @@ export function createSeasonsStage(
       return look;
     },
     get finished() {
-      return time >= SEASONS_LENGTH;
+      return time >= length;
     },
     advance(dt) {
-      time = Math.min(SEASONS_LENGTH, time + dt);
-      look = seasonsAt(time);
-      weather.update(time, look, camera.position);
+      time = Math.min(length, time + dt);
+      look = wait.look(time);
+      weather?.update(time, look, camera.position);
     },
     moveCamera(ending) {
       // Stand back for the year going by, then come in close to see her climb out.
-      const wide = ramp(time, 0, 6) * (1 - ramp(time, 13.5, 17.8));
-      const close = ramp(time, 13.5, 17.8);
-      let angle = startAngle + across * ramp(time, 0, EMERGE_AT);
+      const close = ramp(time, emergeAt - 4.3, emergeAt);
+      const wide = ramp(time, 0, Math.min(6, emergeAt - 4.3)) * (1 - close);
+      let angle = startAngle + across * ramp(time, 0, emergeAt);
       let radius = startRadius + (3.7 - startRadius) * wide + (2.15 - startRadius) * close;
       let height = startHeight + 0.15 * wide + 0.1 * close;
-      target.set(stem.x, 1.05 + 0.3 * wide + 0.15 * close, stem.z);
+      const climb = ramp(time, emergeAt + 0.6, emergeAt + 3);
+      const centreX = stand.x + (stem.x - stand.x) * climb;
+      const centreZ = stand.z + (stem.z - stand.z) * climb;
+      target.set(centreX, stand.look + 0.3 * wide + 0.15 * close, centreZ);
       // Look up with her as she climbs, and give her raised wings room.
-      const climb = ramp(time, EMERGE_AT + 0.6, EMERGE_AT + 3);
-      target.y += 0.6 * climb;
+      target.y += (1.65 - stand.look) * climb;
       height += 0.3 * climb;
       radius += 0.7 * climb;
       if (ending) {
-        const t = ramp(time, EMERGE_AT + 1.2, SEASONS_LENGTH - 0.3);
-        const dx = ending.eye.x - stem.x;
-        const dz = ending.eye.z - stem.z;
+        const t = ramp(time, emergeAt + 1.2, length - 0.3);
+        const dx = ending.eye.x - centreX;
+        const dz = ending.eye.z - centreZ;
         // Round the stem, never through it.
         angle += wrap(Math.atan2(dx, dz) - angle) * t;
         radius += (Math.hypot(dx, dz) - radius) * t;
@@ -72,14 +78,14 @@ export function createSeasonsStage(
         target.lerp(ending.look, t);
       }
       camera.position.set(
-        stem.x + Math.sin(angle) * radius,
+        centreX + Math.sin(angle) * radius,
         height,
-        stem.z + Math.cos(angle) * radius,
+        centreZ + Math.cos(angle) * radius,
       );
       camera.lookAt(target);
     },
     dispose() {
-      weather.dispose();
+      weather?.dispose();
     },
   };
 }

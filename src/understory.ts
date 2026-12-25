@@ -85,8 +85,11 @@ export function addUnderstory(
   assets?: AssetManager,
   /** Seen from far off and at speed, so the grass fades in instead of appearing. */
   open = false,
+  /** Short grass under an open sky, with no trees near to drop leaves or twigs. */
+  turf = false,
 ) {
   const random = mulberry32(layout.seed ^ 8045);
+  const dapple = (x: number, z: number) => (turf ? 0.72 + 0.28 * canopyLight(x, z) : canopyLight(x, z));
   const material = new MeshLambertMaterial({
     vertexColors: true,
     side: DoubleSide,
@@ -158,15 +161,22 @@ export function addUnderstory(
           ? 'uniform float grassTime, grassCold; uniform vec3 grassEye, grassTarget;\n'
           : '') +
         shader.vertexShader.replace('#include <begin_vertex>', deform);
+      if (turf && mat !== dewMaterial)
+        // Thin leaves let the light through, so both sides are lit alike.
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <normal_fragment_begin>',
+          'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+        );
     };
     mat.customProgramCacheKey = () =>
-      mat === stalks
+      (turf ? 'turf-' : '') +
+      (mat === stalks
         ? 'stalk'
         : mat === dewMaterial
           ? 'dew'
           : moves
             ? 'grass'
-            : 'ground-cover';
+            : 'ground-cover');
   }
   followSeasons(material);
   followSeasons(grasses);
@@ -235,6 +245,10 @@ export function addUnderstory(
   const innerCount = 385;
   const fringeCount = 360;
 
+  function leaveOut() {
+    coords.length = colours.length = indices.length = uv.length = 0;
+  }
+
   function scatter(
     name: string,
     kind: Kind,
@@ -252,13 +266,21 @@ export function addUnderstory(
       if (uv.length) geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
       geo.setIndex(indices);
       geo.computeVertexNormals();
+      if (turf) {
+        // Lit as one soft surface with the ground, or a low moon would leave each blade black.
+        const { position, normal } = geo.attributes;
+        for (let i = 0; i < position.count; i++) {
+          const up = new Vector3(position.getX(i) * 0.9, 1, position.getZ(i) * 0.9).normalize();
+          normal.setXYZ(i, up.x, up.y, up.z);
+        }
+      }
     }
     const mesh = new InstancedMesh(
       geo,
       seedHead ? stalks : tall ? grasses : uv.length ? cutouts : material,
       count,
     );
-    coords.length = colours.length = indices.length = uv.length = 0;
+    leaveOut();
     mesh.name = name;
     mesh.receiveShadow = true;
     mesh.castShadow = kind === 'grass' || kind === 'wood';
@@ -280,7 +302,7 @@ export function addUnderstory(
         );
         mesh.setColorAt(
           i++,
-          colour.multiplyScalar(0.77 + 0.49 * canopyLight(root.x, root.z)),
+          colour.multiplyScalar(0.77 + 0.49 * dapple(root.x, root.z)),
         );
       }
     } else {
@@ -288,7 +310,7 @@ export function addUnderstory(
         const a = random() * tau;
         const bank = banks[n % banks.length];
         const colony = kind === 'moss' || kind === 'spores';
-        const grouped = colony || random() < 0.58;
+        const grouped = colony || (random() < 0.58 && !(turf && kind === 'grass'));
         const r = grouped
           ? 0.65 * random() ** 0.68 + (colony ? 0 : 0.47)
           : Math.sqrt(random()) * (layout.gladeRadius + 2);
@@ -301,6 +323,7 @@ export function addUnderstory(
         if (kind === 'spring' && Math.hypot(x, z) < 4.7) continue;
         // Leave a winding gap to the first host and clear the spawn trail.
         if (
+          !(turf && kind === 'grass') &&
           z > -4 &&
           z < 2.8 &&
           Math.abs(x - (z < 0 ? 0.23 * z : 0.09)) <
@@ -344,7 +367,7 @@ export function addUnderstory(
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
         const shade =
-          (0.78 + 0.48 * random()) * (0.44 + 0.67 * canopyLight(x, z));
+          (0.78 + 0.48 * random()) * (0.44 + 0.67 * dapple(x, z));
         if (kind === 'litter') {
           const dry = random();
           colour.setRGB(
@@ -352,6 +375,9 @@ export function addUnderstory(
             0.41 + 0.67 * dry,
             0.52 + 0.59 * random(),
           );
+        } else if (turf && colony) {
+          // Dry moss of open ground, more gold than green.
+          colour.setRGB(1.2 + 0.4 * random(), 1.3, 0.85 + 0.3 * random());
         } else {
           colour.setRGB(0.72 + 0.51 * random(), 1, 0.86 + 0.3 * random());
         }
@@ -450,17 +476,21 @@ export function addUnderstory(
     scene.add(mesh);
   }
 
-  for (let j = 0; j < 6; j++) {
+  // Turf is finer, shorter and thicker, with more dry blades in it.
+  for (let j = 0; j < (turf ? 15 : 6); j++) {
     const a = j * 2.4;
-    const width = radial(a + 1.57, 0.007 + 0.01 * random(), 0);
-    const h = 0.23 + 0.34 * random();
-    const lean = 0.12 + 0.29 * random();
-    const shade = j === 2 ? 0xb1a955 : j % 2 ? 0x8db647 : 0x62953c;
+    const width = radial(a + 1.57, turf ? 0.006 + 0.006 * random() : 0.007 + 0.01 * random(), 0);
+    const h = turf ? 0.1 + 0.26 * random() : 0.23 + 0.34 * random();
+    const lean = turf ? 0.16 + 0.26 * random() : 0.12 + 0.29 * random();
+    const foot = turf ? 0.03 + 0.17 * random() : 0.025;
+    const shade = turf
+      ? [0x8ea353, 0x74923f, 0xbdb06c, 0x82994c, 0x6a8a45][j % 5]
+      : j === 2 ? 0xb1a955 : j % 2 ? 0x8db647 : 0x62953c;
     for (let k = 0; k <= 3; k++) {
       const t = k / 3;
       const center = radial(
         a,
-        0.025 + lean * t * t,
+        foot + lean * t * t,
         h * (1.87 * t - (j % 3 === 0 ? 1.46 : 0.94) * t * t) - 0.008,
       );
       if (k === 3) {
@@ -477,7 +507,8 @@ export function addUnderstory(
       }
     }
   }
-  scatter('Woodland grasses', 'grass', 1040, 0.96, 1.32);
+  if (turf) scatter('Short turf', 'grass', 3600, 0.96, 1.32);
+  else scatter('Woodland grasses', 'grass', 1040, 0.96, 1.32);
 
   // Curl two leaf blades independently. The outer edges lift and the
   // pointed blade twists across the lobed one. Both share the vein atlas.
@@ -506,7 +537,8 @@ export function addUnderstory(
       }
     }
   }
-  scatter('Curled leaf litter', 'litter', 670, 1.12, 0.88);
+  if (turf) leaveOut();
+  else scatter('Curled leaf litter', 'litter', 670, 1.12, 0.88);
 
   // Cracked twig, a tapering fork and a fan of copper-coloured needles.
   function branch(path: Vector3[], r: number, bark: number, tip: number) {
@@ -566,7 +598,8 @@ export function addUnderstory(
     quad(i, i + 1, i + 2, i + 3);
     indices.push(i + 2, i + 3, i + 4);
   }
-  scatter('Forked wood and needles', 'wood', 290, 0.97, 0.84);
+  if (turf) leaveOut();
+  else scatter('Forked wood and needles', 'wood', 290, 0.97, 0.84);
 
   // Non-planar, intersecting sprays in a low dome. The forward lean of
   // outer sprays gives a continuous silhouette even when seen from above.
@@ -594,7 +627,7 @@ export function addUnderstory(
       }
     }
   }
-  scatter('Moss colonies', 'moss', 1020, 0.95, 1.04);
+  scatter('Moss colonies', 'moss', turf ? 330 : 1020, turf ? 0.62 : 0.95, 1.04);
 
   // A few slender capsule stalks interrupt the edge of the moss cushions.
   for (let j = 0; j < 3; j++) {
@@ -618,7 +651,8 @@ export function addUnderstory(
       0x9d702a,
     );
   }
-  scatter('Moss capsules', 'spores', 132, 0.94, 0.68);
+  if (turf) leaveOut();
+  else scatter('Moss capsules', 'spores', 132, 0.94, 0.68);
 
   // Keep the fallback and its random draws so placements match with or
   // without the meadow asset.
@@ -717,6 +751,13 @@ export function addUnderstory(
       cutouts.map = texture;
       cutouts.visible = true;
       cutouts.needsUpdate = true;
+    },
+    /** Tints every plant alike, for the cool cast of a moonlit night. */
+    setCast(cast: Color) {
+      material.color.copy(cast);
+      cutouts.color.copy(cast);
+      grasses.color.copy(cast);
+      stalks.color.copy(cast);
     },
     focus(
       x: number,

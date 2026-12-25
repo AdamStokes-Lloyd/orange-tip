@@ -24,6 +24,23 @@ export function fadeIn(material: Material) {
   material.customProgramCacheKey = () => `${key}|fade-in`;
 }
 
+/** Thins out whatever stands closer to the lens than this, so that no leaf ever fills the screen. */
+export function thinNearLens(material: Material, near: number) {
+  const depth = near.toFixed(2);
+  material.customProgramCacheKey = () => `near-foliage-${depth}`;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+        float depthToLeaf = 1.0 / gl_FragCoord.w;
+        if (depthToLeaf < ${depth}) {
+          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))));
+          if (noise >= smoothstep(${depth} - .32, ${depth}, depthToLeaf)) discard;
+        }`,
+    );
+  };
+}
+
 /** How much of each copy is drawn, from none (0) to all (1). Needed by every mesh with such a material. */
 export function shownOf(mesh: InstancedMesh): InstancedBufferAttribute {
   const shown = new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count).fill(1), 1);

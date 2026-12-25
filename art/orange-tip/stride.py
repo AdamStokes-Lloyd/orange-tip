@@ -3,11 +3,18 @@ from math import pi, tau, sin, cos, sqrt, asin, atan2
 from pathlib import Path
 from bisect import bisect_right
 import random
+import sys
 import bpy
 import numpy as np
 from mathutils import Vector
 
 here = Path(__file__).resolve().parent
+marbled = 'marbled-white' in sys.argv
+if marbled:
+    sys.path.insert(0, str(here))
+    sys.dont_write_bytecode = True
+    import downland_larva as species
+emperor = '--' in sys.argv and 'emperor' in sys.argv[sys.argv.index('--')+1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.context.preferences.filepaths.save_version = 0
@@ -72,6 +79,8 @@ for i,(a,b) in enumerate(zip(bounds,bounds[1:])):
 for _ in range(230):
     x,y = rng.uniform(639,733),rng.uniform(39,184)
     spot(x,y,1,1,ink)
+if marbled:
+    species.paint(atlas, bounds, spot)
 for side in (-1,1):
     for f,z in [(.40,-.18),(.51,-.10),(.63,-.16),(.695,-.29),(.62,-.41),(.42,-.408)]:
         x = 600+163*(.5+asin(f)/pi)
@@ -81,10 +90,19 @@ for side in (-1,1):
         spot(x-.9,y+.8,.78,.62,(.53,.65,.56))
 for k,c in enumerate([(.27,.41,.09),(.52,.64,.19),(.15,.099,.019),(.16,.046,.008),(.58,.59,.11)]):
     atlas[227:,600+32*k:632+32*k,:3] = c
+if marbled:
+    atlas[227:,600:632,:3] = (.92,.87,.54)
+    atlas[227:,728:,:3] = (.82,.32,.23)
 img = bpy.data.images.new('Silique | game colours',width=W,height=H,alpha=False)
 img.pixels.foreach_set(atlas.ravel())
 img.pack()
-material = bpy.data.materials.new('Orange-tip')
+if emperor:
+    sys.path.insert(0, str(here))
+    sys.dont_write_bytecode = True
+    import emperor_skin
+    bpy.data.images.remove(img)
+    img = emperor_skin.paint(atlas, bounds)
+material = bpy.data.materials.new('EmperorLarva' if emperor else 'Orange-tip')
 material.use_nodes = True
 nodes = material.node_tree.nodes
 tex = nodes.new('ShaderNodeTexImage')
@@ -152,6 +170,10 @@ ts = [a+(b-a)*f for a,b in zip(bounds,bounds[1:]) for f in (0,.31,.71)]+[1,1]
 def body(i,a):
     t = ts[i]
     radius = (.175+.034*sin(pi*t)-.046*max(0,1-t/.20))*(.912 if i%3==0 else 1)
+    if marbled:
+        radius = species.radius(t,i)
+    if emperor:
+        radius = emperor_skin.radius(t) * (.81, .963, 1, .963)[i%4]
     if i==0:
         radius = .001
     y = axis(t)
@@ -160,7 +182,10 @@ def body(i,a):
     if i==len(ts)-1:
         y,radius = -.038,.089
     return (radius*cos(a),y,height(t)+.89*radius*sin(a)),skin(y)
-rings(len(ts),12,body,lambda i,u:(.5+595*ts[i],.5+255*u))
+if emperor:
+    ts = [a+(b-a)*f for a,b in zip(bounds,bounds[1:]) for f in (0,.25,.5,.75)]+[1,1]
+    emperor_skin.tufts(centres,names,axis,height,verts,faces,weights,uvs)
+rings(len(ts),16 if emperor else 12,body,lambda i,u:(.5+595*ts[i],.5+255*u))
 
 def capsule(i,a):
     h = pi*(i/9-.5)*.9999
@@ -194,6 +219,8 @@ for side,label in [(-1,'L'),(1,'R')]:
     tube([(.086,.115,.188,.017,0,4),(.099,.158,.19,.011,0,4),
           (.098,.192,.205,.002,0,4)],5,side,'Head','Head')
 
+if marbled:
+    species.down(ts, body, tube, verts, weights, faces, uvs)
 mesh = bpy.data.meshes.new('Silique · mobile')
 mesh.from_pydata(verts,[],faces)
 mesh.polygons.foreach_set('use_smooth',[True]*len(faces))
@@ -285,15 +312,19 @@ rig.animation_data.action = actions['Crawl']
 scene.frame_start,scene.frame_end = 1,24
 scene.frame_set(1)
 out = here.parents[1]/'public'/'models'/'orange-tip.glb'
+if marbled:
+    out = out.with_name('marbled-white-larva.glb')
+elif emperor:
+    out = out.with_name('emperor-larva.glb')
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',use_selection=True,
     export_extras=True,export_animation_mode='ACTIONS',export_force_sampling=True,
     export_optimize_animation_size=True,export_frame_range=False,
     export_rest_position_armature=True,export_anim_single_armature=True,
     export_reset_pose_bones=True,export_anim_slide_to_zero=True,
     export_optimize_animation_keep_anim_armature=False,
-    export_image_format='JPEG',export_image_quality=92)
+    export_image_format='AUTO' if emperor else 'JPEG',export_image_quality=92)
 larva.parent = rig
-print('EXPORTED',out.stat().st_size,'bytes',2*len(faces),'triangles',len(arm.bones),'bones')
+print('EXPORTED',out.stat().st_size,'bytes',len(mesh.loop_triangles),'triangles',len(arm.bones),'bones')
 
 # A simple shaded ground and grazing light for checking contacts in Blender.
 def aim(obj,pos,target):
@@ -341,4 +372,17 @@ for area in bpy.context.screen.areas:
         view.overlay.show_overlays = False
         view.shading.color_type = 'TEXTURE'
         view.shading.light = 'STUDIO'
-bpy.ops.wm.save_as_mainfile(filepath=str(here/'Stride.blend'),compress=True)
+if marbled:
+    aim(cam,(3.7,-3.2,2.6),(0,-.84,.2))
+    scene.render.resolution_x,scene.render.resolution_y = 640,400
+    scene.render.filepath = str(here/'downland'/'larva.png')
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Marbled White larva.blend'),compress=True)
+    bpy.ops.render.render(write_still=True)
+elif emperor:
+    scene.render.resolution_x,scene.render.resolution_y = 640,330
+    scene.render.image_settings.file_format = 'JPEG'
+    scene.render.filepath = str(here/'moor'/'emperor-larva.jpg')
+    bpy.ops.render.render(write_still=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Emperor larva.blend'),compress=True)
+else:
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Stride.blend'),compress=True)

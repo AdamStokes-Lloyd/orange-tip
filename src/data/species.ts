@@ -12,7 +12,9 @@ export type PlantKind =
   | 'buttercup'
   | 'heather'
   | 'bramble'
-  | 'bog_asphodel';
+  | 'bog_asphodel'
+  | 'red_fescue'
+  | 'knapweed';
 /** Living fronds, and two kinds of fallen arch with a way through the middle. */
 export type ShelterKind = 'fern' | 'oak_leaf' | 'birch_bark';
 
@@ -92,6 +94,37 @@ export interface AdultStage {
   exhaustedNote: string;
   /** Set for a male moth: he finds females by scent, and cannot feed. */
   scent?: ScentRules;
+  /** Set for a female who drops her eggs into the grass as she flies. */
+  scatter?: ScatterRules;
+}
+
+/** Eggs let fall among the right grass, instead of being placed on a plant. */
+export interface ScatterRules {
+  /** The most that count in any one patch of grass, so that she has to spread them out. */
+  perPatch: number;
+  /** Patches in the open country, always more than she needs. */
+  patches: number;
+  /** Smallest and largest radius of a patch. */
+  size: readonly [number, number];
+  /** Clear ground between one patch and the next, so that each is a flight away. */
+  gap: number;
+}
+
+/** A caterpillar that hides by day, and climbs the grass to feed by night. */
+export interface NightRules {
+  /** Seconds from dusk to sunrise. */
+  length: number;
+  /** Seconds before sunrise when the sky begins to lighten and the first birds sing. */
+  firstLight: number;
+  /** Shortest and tallest grass stem to climb. */
+  stemHeight: readonly [number, number];
+  /** Leaves to eat on each stem, and bites in each leaf. */
+  leaves: number;
+  leafBites: number;
+  /** World units per second up or down a stem. */
+  climbSpeed: number;
+  /** Shown when the sun catches it out in the open once too often. */
+  birdNote: string;
 }
 
 export interface SpeciesConfig {
@@ -102,8 +135,12 @@ export interface SpeciesConfig {
   chrysalisModelKey: string;
   /** How the caterpillar is coloured, where it borrows another one's model. */
   coat?: 'emperor';
-  /** What it makes on the stem. */
-  pupa: 'chrysalis' | 'cocoon';
+  /** What it makes on the stem, or loose on the ground beside it. */
+  pupa: 'chrysalis' | 'cocoon' | 'loose';
+  /** Set if it feeds by night, up in the grass. */
+  night?: NightRules;
+  /** How long it is a chrysalis: until next spring, or only for a few weeks of summer. */
+  wait?: 'year' | 'weeks';
   /** World units per second at full stick push. */
   maxSpeed: number;
   /** Radians per second when turning normally. */
@@ -133,12 +170,13 @@ export interface HabitatConfig {
   gladeRadius: number;
   hostPlantCount: number;
   distractorCount: number;
+  /** None at all where the food plants themselves are the shelter. */
   shelterCount: number;
   pupationStemDistance: number;
   /** Models of the place itself: its shelters, its edge and its undergrowth. */
   modelKeys: readonly string[];
   /** What lies beyond the edge. */
-  scenery: 'woodland' | 'moor';
+  scenery: 'woodland' | 'moor' | 'downland';
   /** What lies about to crawl under, besides ferns. */
   fallenShelter: ShelterKind;
   /** Open country round about, for a flight that goes farther than the caterpillar did. */
@@ -342,8 +380,7 @@ export const EMPEROR_MOTH_SPECIES: SpeciesConfig = {
   id: 'emperor_moth',
   commonName: 'Emperor Moth',
   scientificName: 'Saturnia pavonia',
-  // Borrowed, and recoloured in caterpillarCoat.ts, until it has a model of its own.
-  caterpillarModelKey: 'caterpillar.orange_tip',
+  caterpillarModelKey: 'caterpillar.emperor',
   chrysalisModelKey: 'cocoon.emperor',
   coat: 'emperor',
   pupa: 'cocoon',
@@ -405,10 +442,146 @@ export const MOOR_HABITAT: HabitatConfig = {
   distractorCount: 7,
   shelterCount: 12,
   pupationStemDistance: 10.6,
-  modelKeys: ['shelter.fern', 'habitat.hedgerow', 'habitat.meadow', 'habitat.pupation_stem'],
+  modelKeys: [
+    'shelter.fern',
+    'shelter.birch_bark',
+    'habitat.hedgerow',
+    'habitat.meadow',
+    'habitat.pupation_stem',
+    'habitat.gorse',
+    'habitat.birch',
+  ],
   scenery: 'moor',
   fallenShelter: 'birch_bark',
   range: { radius: 50, plants: 26, shelters: 14 },
+};
+
+export const RED_FESCUE: PlantSpecies = {
+  id: 'red_fescue',
+  commonName: 'Red Fescue',
+  scientificName: 'Festuca rubra',
+  modelKey: 'plant.red_fescue',
+  isHost: true,
+  nutrition: 5,
+  bites: 6,
+  stalkRadius: 0.12,
+  toxinGain: 0,
+  fieldNote: 'Red Fescue — tufts of fine, wiry leaves, with reddish flower heads on tall stems.',
+};
+
+export const KNAPWEED: PlantSpecies = {
+  id: 'knapweed',
+  commonName: 'Common Knapweed',
+  scientificName: 'Centaurea nigra',
+  modelKey: 'plant.knapweed',
+  isHost: false,
+  nutrition: 0,
+  bites: 0,
+  stalkRadius: 0.16,
+  toxinGain: 0,
+  fieldNote: 'Common Knapweed — not a food plant for a caterpillar! Climb the tall grass instead.',
+};
+
+/** Sources are in docs/species-list.json and docs/design-notes.md. */
+export const GROUND_BEETLE: PredatorSpecies = {
+  id: 'violet_ground_beetle',
+  commonName: 'Violet Ground Beetle',
+  scientificName: 'Carabus violaceus',
+  modelKey: 'predator.ground_beetle',
+  shortName: 'beetle',
+  cruiseSpeed: 1.5,
+  cruiseHeight: 0,
+  inspectTime: 1.3,
+  spotRadius: 2.7,
+  warningDuration: 2.3,
+  hoverDistance: 1.45,
+  strikeDuration: 0.42,
+  strikeRadius: 0.85,
+  cooldown: 5,
+  fieldNote:
+    'It hunts on the ground at night for soft-bodied prey such as insect larvae, slugs and worms. It cannot fly.',
+  caughtNote:
+    'Violet Ground Beetles hunt on foot in the dark. Next time, listen for the rustle, and get up a stem or into the foot of a tuft.',
+};
+
+/** Sources are in docs/species-list.json. What is still uncertain is in docs/design-notes.md. */
+export const MARBLED_WHITE_SPECIES: SpeciesConfig = {
+  id: 'marbled_white',
+  commonName: 'Marbled White',
+  scientificName: 'Melanargia galathea',
+  caterpillarModelKey: 'caterpillar.marbled_white',
+  chrysalisModelKey: 'chrysalis.marbled_white',
+  pupa: 'loose',
+  wait: 'weeks',
+  maxSpeed: 1.95,
+  turnSpeed: 4.8,
+  baseBodyRadius: 0.24,
+  instarThresholds: [0, 18, 38, 62, 84],
+  instarScales: [0.72, 0.84, 0.96, 1.08, 1.2],
+  maxVitality: 3,
+  hostPlants: [RED_FESCUE],
+  distractorPlants: [KNAPWEED],
+  predator: GROUND_BEETLE,
+  night: {
+    length: 38,
+    firstLight: 11,
+    stemHeight: [3.5, 5.6],
+    leaves: 3,
+    leafBites: 2,
+    climbSpeed: 1.7,
+    birdNote:
+      'Birds hunt by sight as soon as the sun is up. Next time, listen for the dawn chorus, climb down, and hold Hide at the foot of a tuft before sunrise.',
+  },
+  instarNotes: [
+    'You slept all winter without a single meal. Night is falling: climb a tall grass stem and eat!',
+    'You have grown out of your first skin. Keep climbing by night, and hide by day.',
+    'Half grown. A beetle is hunting on the ground. Listen for its rustle, and climb.',
+    'Nearly full size. The birds will be up at sunrise, so leave time to climb down.',
+    'Your last skin! Finish feeding, then find the soft moss.',
+  ],
+  seasonNotes: {
+    summer: 'It lies loose in the moss, tied to nothing at all.',
+    autumn: '',
+    winter: '',
+    spring: '',
+  },
+  emergenceNote: 'About three weeks later, she climbs out and spreads her soft wings to dry.',
+  adult: {
+    femaleModelKey: 'butterfly.marbled_white_female',
+    maleModelKey: 'butterfly.marbled_white_male',
+    cruiseSpeed: 3.6,
+    glideSpeed: 6.4,
+    turnSpeed: 2.1,
+    cruiseHeight: 2.75,
+    flapCost: 5.6,
+    nectarPerFlower: 45,
+    eggsToLay: 18,
+    eggCost: 1.5,
+    maleCount: 3,
+    maleNote:
+      'A male! He looks much the same as you. Females are a little larger, with a yellowish tinge under the wings.',
+    takenNotes: [],
+    wrongPlantNote: 'Nothing to drink in the grass. Look for purple flowers.',
+    layingFact:
+      'A female Marbled White does not stick her eggs to a plant. She lets them fall among the grass, one by one, from a perch or on the wing. Each hatches in about three weeks, and the tiny caterpillar goes straight to sleep until spring, without a single meal.',
+    exhaustedNote:
+      'Flying takes a lot of energy. Next time, let go of the stick above a purple flower to land and drink, and catch the currents to rest your wings.',
+    scatter: { perPatch: 3, patches: 10, size: [3, 4.4], gap: 12 },
+  },
+};
+
+export const DOWNLAND_HABITAT: HabitatConfig = {
+  id: 'downland',
+  name: 'Chalk Downland',
+  gladeRadius: 16,
+  hostPlantCount: 15,
+  distractorCount: 8,
+  shelterCount: 0,
+  pupationStemDistance: 10.6,
+  modelKeys: ['habitat.meadow'],
+  scenery: 'downland',
+  fallenShelter: 'oak_leaf',
+  range: { radius: 54, plants: 7, shelters: 0 },
 };
 
 export function findPlantSpecies(

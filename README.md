@@ -21,13 +21,18 @@ Play as a newly hatched Orange-tip caterpillar in a sunlit spring woodland clear
 
 Play as an **Emperor Moth** (*Saturnia pavonia*). The caterpillar starts black, turns green with black hoops, and eats **Heather** and **Bramble** on an open moor. It spins a papery cocoon with a ring of spines. In April a male comes out, flies by day, and has to find a female by the scent she sends down the wind. He cannot feed, so his strength only ever runs down.
 
+## Level 3 — Chalk Downland
+
+Play as a **Marbled White** (*Melanargia galathea*). By night the caterpillar climbs tall stems of **Red Fescue** to eat the leaves, while a **Violet Ground Beetle** hunts on the ground below. When the birds start to sing it has to be back at the foot of the grass before the sun comes up. The chrysalis lies loose in the moss. In July she flies over the flowers and scatters her eggs in the red grass.
+
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls
 
 - **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
+- **Climbing (level 3):** push into a tuft of tall grass, then up to climb and down to come back. High on a stem, **Hide** lets go.
 - **Photos:** tap the camera button, drag to look round, pinch or use the slider to move closer, then press the shutter.
-- **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer).
+- **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer). In level 3, tap **Egg** (**Space**) to let an egg fall.
 - **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.
 
 ## Run locally & try on your phone
@@ -64,7 +69,11 @@ All procedural low-poly models sit behind `src/assets/assetManager.ts` and `publ
 - `src/game/wasp.ts` — the wasp's behaviour, also pure TypeScript, tested in `src/game/wasp.test.ts`.
 - `src/game/flight.ts`, `src/game/gusts.ts`, `src/game/males.ts` — the rules of the butterfly flight, tested in `src/game/flight.test.ts`.
 - `src/game/scent.ts`, `src/scentStage.ts` — how a female moth's scent spreads down the wind and how it is drawn, tested in `src/game/scent.test.ts`.
-- `src/moor.ts`, `src/moorPlants.ts`, `src/cocoon.ts`, `src/caterpillarCoat.ts` — the moor and what lives on it, mostly built in code until it has models of its own.
+- `src/moor.ts`, `src/moorPlants.ts`, `src/cocoon.ts`, `src/caterpillarCoat.ts` — the moor and what lives on it, partly built in code.
+- `src/game/nightSimulation.ts`, `src/game/night.ts`, `src/game/stems.ts`, `src/game/beetle.ts`, `src/game/swoop.ts` — the rules of a level played by night: the clock, the stems and the climb, the beetle and the bird.
+- `src/nightStage.ts`, `src/stemsStage.ts`, `src/bodyTrail.ts`, `src/nightWords.ts` — how the night is drawn, how the body follows the head up a stem, and what the screen says.
+- `src/downland.ts`, `src/downlandPlants.ts`, `src/downlandSky.ts`, `src/carpet.ts` — the chalk downs, their light by day and night, and the plants that cover open country.
+- `src/game/scatter.ts` — eggs that are let fall in flight.
 - `src/game/seasons.ts`, `src/seasonsStage.ts`, `src/weather.ts`, `src/seasonShade.ts` — the year in the chrysalis: its timing, camera, leaves and snow, and seasonal colours.
 - `src/flightStage.ts`, `src/butterfly.ts`, `src/wind.ts`, `src/chaseCamera.ts` — how the flight is drawn.
 - `src/assets/assetManager.ts` & `public/models/manifest.json` — drop-in Blender glTF loader with automatic scaling and procedural fallbacks.

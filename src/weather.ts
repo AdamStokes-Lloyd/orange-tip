@@ -27,6 +27,15 @@ const FLAKE_COUNT = 520;
 const FLAKE_REACH = 6.5;
 const FLAKE_TOP = 7;
 const LEAF_COLOURS = [0xe88a26, 0xc7562a, 0xf0bb3c, 0xb0481f, 0xdd9a35];
+/** On the moor the only trees are birches: small yellow leaves that flutter down slowly. */
+const BIRCH = {
+  colours: [0xf3c62e, 0xf8d850, 0xe9b426, 0xe2c244, 0xcf9a2e],
+  glow: 0xb08414,
+  size: 0.4,
+  speed: 0.72,
+  flutter: 1.7,
+};
+const OAK = { colours: LEAF_COLOURS, glow: 0x6b2f08, size: 1, speed: 1, flutter: 1 };
 
 export interface Weather {
   update(time: number, look: Readonly<SeasonLook>, eye: Readonly<Vector3>): void;
@@ -39,10 +48,12 @@ export function createWeather(
 ): Weather {
   const rand = mulberry32(4021);
 
-  const leafGeo = leafShape();
+  const birch = scene.userData.scenery === 'moor';
+  const kind = birch ? BIRCH : OAK;
+  const leafGeo = birch ? birchLeafShape() : leafShape();
   const leafMat = new MeshLambertMaterial({
     side: DoubleSide,
-    emissive: 0x6b2f08,
+    emissive: kind.glow,
     emissiveIntensity: 0.35,
   });
   const leaves = new InstancedMesh(leafGeo, leafMat, LEAF_COUNT);
@@ -51,15 +62,15 @@ export function createWeather(
   leaves.visible = false;
   const tint = new Color();
   const fallen = Array.from({ length: LEAF_COUNT }, (_, i) => {
-    leaves.setColorAt(i, tint.setHex(LEAF_COLOURS[i % LEAF_COLOURS.length]));
+    leaves.setColorAt(i, tint.setHex(kind.colours[i % kind.colours.length]));
     const angle = rand() * Math.PI * 2;
     const reach = 0.5 + Math.sqrt(rand()) * LEAF_REACH;
     return {
       x: centre.x + Math.cos(angle) * reach,
       z: centre.z + Math.sin(angle) * reach,
       from: SEASON_STARTS.autumn - 0.9 + rand() * 4.6,
-      speed: 1.7 + rand() * 1.1,
-      size: 0.3 + rand() * 0.24,
+      speed: (1.7 + rand() * 1.1) * kind.speed,
+      size: (0.3 + rand() * 0.24) * kind.size,
       turn: rand() * Math.PI * 2,
       swing: 0.35 + rand() * 0.5,
       tilt: (rand() - 0.5) * 0.5,
@@ -103,9 +114,9 @@ export function createWeather(
           const y = Math.max(0.03, LEAF_TOP - falling * leaf.speed);
           // Swings from side to side as it drops, and lies flat once down.
           const loose = Math.min(1, (y - 0.03) * 2);
-          const swing = Math.sin(falling * 2.6 + leaf.turn);
+          const swing = Math.sin(falling * 2.6 * kind.flutter + leaf.turn);
           const landed = Math.min(falling, (LEAF_TOP - 0.03) / leaf.speed);
-          const drifted = Math.sin(landed * 2.6 + leaf.turn) * leaf.swing;
+          const drifted = Math.sin(landed * 2.6 * kind.flutter + leaf.turn) * leaf.swing;
           dummy.position.set(leaf.x + drifted, y, leaf.z + drifted * 0.5);
           dummy.rotation.set(
             leaf.tilt * 0.4 + swing * 0.9 * loose,
@@ -163,6 +174,31 @@ function leafShape(): ShapeGeometry {
   const at = geo.getAttribute('position');
   for (let i = 0; i < at.count; i++) {
     at.setY(i, 0.9 * at.getX(i) ** 2 + 0.22 * at.getZ(i) ** 2);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** A birch leaf, one unit long: a toothed triangle with a round base and a drawn-out tip. */
+function birchLeafShape(): ShapeGeometry {
+  const outline = new Shape();
+  outline.moveTo(0, -0.62);
+  outline.lineTo(0.012, -0.4);
+  for (const side of [1, -1]) {
+    for (let i = 0; i <= 12; i++) {
+      const t = side > 0 ? i / 12 : 1 - i / 12;
+      const width = 0.4 * Math.sin(Math.PI * Math.min(1, 0.05 + t * 1.55)) ** 0.7 * Number(t < 0.29) +
+        0.4 * (1 - (t - 0.29) / 0.71) ** 1.15 * Number(t >= 0.29);
+      outline.lineTo(side * width * (i % 2 ? 1.07 : 0.92), -0.4 + t * 0.9);
+    }
+  }
+  outline.lineTo(-0.012, -0.4);
+  outline.closePath();
+  const geo = new ShapeGeometry(outline);
+  geo.rotateX(-Math.PI / 2);
+  const at = geo.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    at.setY(i, 0.75 * at.getX(i) ** 2 + 0.16 * at.getZ(i) ** 2);
   }
   geo.computeVertexNormals();
   return geo;

@@ -2,8 +2,6 @@
 // small ground shadow, and the amber ring that closes on its target.
 
 import {
-  CanvasTexture,
-  CircleGeometry,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -12,13 +10,12 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   type Object3D,
-  RingGeometry,
   SphereGeometry,
-  SRGBColorSpace,
   type Scene,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
 import type { PredatorSimState } from './game/wasp';
+import { createHunterShadow, createTargetRing } from './hunterMarks';
 
 export interface WaspVisual {
   update(state: Readonly<PredatorSimState>, time: number): void;
@@ -69,30 +66,9 @@ export function createWaspVisual(
     }
   }
 
-  const shadowGeo = new CircleGeometry(0.62, 18);
-  const shadowMat = createShadowMaterial();
-  const shadow = new Mesh(shadowGeo, shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.006;
-  scene.add(shadow);
-
+  const shadow = createHunterShadow(scene, 0.62);
   // Closes on the target during the warning.
-  const ringGeo = new RingGeometry(0.86, 1.0, 28);
-  const ringMat = new MeshBasicMaterial({
-    color: 0xe6843c,
-    transparent: true,
-    opacity: 0.65,
-    side: DoubleSide,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-  });
-  const ring = new Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.008;
-  ring.userData.playOnly = true;
-  ring.visible = false;
-  scene.add(ring);
+  const ring = createTargetRing(scene);
 
   return {
     update(state, time) {
@@ -102,35 +78,25 @@ export function createWaspVisual(
         part.rotation.z = rest + side * Math.sin(time * WING_RATE) * WING_SWEEP;
       }
 
-      shadow.position.x = state.x;
-      shadow.position.z = state.z;
+      shadow.mesh.position.x = state.x;
+      shadow.mesh.position.z = state.z;
       const height = Math.max(0, Math.min(1, state.y / 2.6));
-      shadow.scale.setScalar(0.85 + height * 0.5);
-      shadowMat.opacity = 0.9 - height * 0.4;
+      shadow.mesh.scale.setScalar(0.85 + height * 0.5);
+      shadow.material.opacity = 0.9 - height * 0.4;
 
-      ring.visible = state.state === 'warning';
-      if (ring.visible) {
-        ring.position.x = state.targetX;
-        ring.position.z = state.targetZ;
-        const radius =
-          (2.4 - state.warningProgress * 1.35) *
-          (0.95 + Math.sin(time * 12) * 0.05);
-        ring.scale.setScalar(Math.max(0.95, radius));
-        ringMat.opacity = 0.35 + state.warningProgress * 0.52;
-      }
+      if (state.state === 'warning') {
+        ring.show(state.targetX, 0, state.targetZ, state.warningProgress, time);
+      } else ring.hide();
     },
     setVisible(visible) {
-      root.visible = shadow.visible = visible;
-      if (!visible) ring.visible = false;
+      root.visible = shadow.mesh.visible = visible;
+      if (!visible) ring.hide();
     },
     dispose() {
-      scene.remove(root, shadow, ring);
+      scene.remove(root);
       placeholder?.dispose();
-      shadowGeo.dispose();
-      shadowMat.map?.dispose();
-      shadowMat.dispose();
-      ringGeo.dispose();
-      ringMat.dispose();
+      shadow.dispose();
+      ring.dispose();
     },
   };
 }
@@ -213,30 +179,4 @@ function buildPlaceholder() {
       for (const item of [dark, yellow, membrane, ball, sting, limb]) item.dispose();
     },
   };
-}
-
-function createShadowMaterial(): MeshBasicMaterial {
-  const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not paint the wasp shadow');
-
-  const grad = ctx.createRadialGradient(32, 32, 5, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(20, 26, 14, 0.72)');
-  grad.addColorStop(0.55, 'rgba(20, 26, 14, 0.32)');
-  grad.addColorStop(1, 'rgba(20, 26, 14, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return new MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-  });
 }

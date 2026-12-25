@@ -18,9 +18,16 @@ export interface NatureAudio {
   playPredatorDodged(): void;
   /** Wing hum, from silent (0) to right beside the ear (1), heard from the left (-1) or right (1). */
   setHum(level: number, side: number): void;
+  /** Dry feet over dead grass, in the same way: the beetle. */
+  setRustle(level: number, side: number): void;
   /** The birds in the wood. Call every frame, with the direction to the right of the screen. */
   setBirds(moment: BirdMoment, right: { x: number; z: number }): void;
   playHit(): void;
+  /** Taking hold of a grass stem. */
+  playGrass(): void;
+  /** Letting go of it, and the soft landing. */
+  playDrop(): void;
+  playLanding(): void;
   playPupationComplete(): void;
   /** A few notes and a breath of weather as each season arrives. */
   playSeason(season: SeasonName): void;
@@ -46,6 +53,7 @@ export function createNatureAudio(): NatureAudio {
   let chord: GainNode | null = null;
   let scentLevel = 0;
   let hum: { set(level: number, side: number): void } | null = null;
+  let rustle: { set(level: number, side: number): void } | null = null;
 
   function ensureContext(): AudioContext | null {
     if (muted) return null;
@@ -140,6 +148,51 @@ export function createNatureAudio(): NatureAudio {
         for (const { wave, detune } of waves) {
           wave.frequency.setTargetAtTime((152 + 28 * level) * detune, now, 0.12);
         }
+      },
+    };
+  }
+
+  // Six feet over dry grass: short ticks in uneven bursts, with a rest between.
+  function startRustle(audio: AudioContext, destination: AudioNode) {
+    const length = Math.floor(audio.sampleRate * 2.6);
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let at = 0; at < length; ) {
+      const tick = Math.floor(audio.sampleRate * (0.012 + 0.02 * Math.random()));
+      const loud = 0.35 + 0.65 * Math.random();
+      for (let i = 0; i < tick && at + i < length; i++) {
+        data[at + i] = (Math.random() * 2 - 1) * loud * (1 - i / tick) ** 2;
+      }
+      const rest = Math.random() < 0.12 ? 0.16 : 0.03 + 0.045 * Math.random();
+      at += tick + Math.floor(audio.sampleRate * rest);
+    }
+    const feet = audio.createBufferSource();
+    feet.buffer = buffer;
+    feet.loop = true;
+    const grass = audio.createBiquadFilter();
+    grass.type = 'bandpass';
+    grass.frequency.value = 2600;
+    grass.Q.value = 0.7;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    feet.connect(grass);
+    grass.connect(gain);
+    const pan = audio.createStereoPanner?.() ?? null;
+    if (pan) {
+      gain.connect(pan);
+      pan.connect(destination);
+    } else gain.connect(destination);
+    feet.start();
+    let lastLevel = 0;
+    return {
+      set(level: number, side: number) {
+        if (level === 0 && lastLevel === 0) return;
+        lastLevel = level;
+        const now = audio.currentTime;
+        gain.gain.setTargetAtTime(0.75 * level ** 1.4, now, 0.09);
+        // Quicker as it closes in.
+        feet.playbackRate.setTargetAtTime(0.85 + 0.5 * level, now, 0.15);
+        pan?.pan.setTargetAtTime(side, now, 0.09);
       },
     };
   }
@@ -281,6 +334,14 @@ export function createNatureAudio(): NatureAudio {
       }
       hum.set(level, side);
     },
+    setRustle(level, side) {
+      if (!ctx || !masterGain) return;
+      if (!rustle) {
+        if (level === 0) return;
+        rustle = startRustle(ctx, masterGain);
+      }
+      rustle.set(level, side);
+    },
     setBirds(moment, right) {
       if (!muted && ctx?.state === 'running') birdsong?.update(moment, right);
     },
@@ -290,6 +351,16 @@ export function createNatureAudio(): NatureAudio {
     playHit() {
       tone(220, 95, 0.24, 'sawtooth', 0.13);
       noiseBurst(0.14, 900, 0.18);
+    },
+    playGrass() {
+      breath(1500, 2600, 0.24, 0.1);
+    },
+    playDrop() {
+      breath(1500, 480, 0.42, 0.14);
+    },
+    playLanding() {
+      noiseBurst(0.1, 420, 0.3);
+      noiseBurst(0.16, 1700, 0.08);
     },
     playPupationComplete() {
       const notes = [392, 493.88, 587.33, 783.99];

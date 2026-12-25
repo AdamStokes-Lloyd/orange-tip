@@ -8,6 +8,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { CaterpillarVisual } from './caterpillar';
 import type { GamePhase } from './game/simulation';
+import { MOSS_OUT } from './game/burrow';
 import type { PupationStem } from './game/worldLayout';
 
 /** Upper limit on vertical FOV (degrees) — generous enough for portrait phones. */
@@ -23,6 +24,8 @@ const REACH_HEIGHT = 0.28;
 const LOOK_AHEAD = 0.45;
 // Leave the flower heads clear of the landscape HUD as the larva approaches.
 const LOOK_HEIGHT = 0.53;
+/** Higher than any head on the ground. Above this, the caterpillar is up a stem. */
+const ON_A_STEM = 0.3;
 const POS_CATCH_UP = 6.2;
 const YAW_ALIGN_RATE = 1.9;
 /** Fastest the view may swing round (rad/s) to stay inside the woodland edge. */
@@ -50,6 +53,19 @@ export function chrysalisViews(stemSide: number, from: number): [number, number]
   });
   turns.sort((a, b) => Math.abs(a) - Math.abs(b));
   return [from + turns[0], from + turns[1]];
+}
+
+/** Where to stand, and where to look, to watch the last skin come off. */
+export function chrysalisStand({ x, z, side, turn }: Readonly<PupationStem>) {
+  // Tied to the stem, or lying in the moss beside it.
+  if (turn === undefined) return { x, z, look: 1.05, height: 1.45, radius: ORBIT_RADIUS };
+  return {
+    x: x + Math.cos(side) * MOSS_OUT * 0.8,
+    z: z + Math.sin(side) * MOSS_OUT * 0.8,
+    look: 0.28,
+    height: 1.5,
+    radius: 2.5,
+  };
 }
 
 export interface FollowCamera {
@@ -165,6 +181,9 @@ export function createFollowCamera(): FollowCamera {
       height += Math.min(1.1, clampedRatio * 1.4);
     }
 
+    // Up a stem with it, and a little less than all the way, to see what is below.
+    const up = Math.max(0, head.y - ON_A_STEM);
+    height += up * 0.96;
     desired.set(camX, height, camZ);
 
     // Damp look-ahead when clamped at the perimeter so `look` can never cross
@@ -178,7 +197,7 @@ export function createFollowCamera(): FollowCamera {
       lookX = (lookX / lookR) * maxLookR;
       lookZ = (lookZ / lookR) * maxLookR;
     }
-    look.set(lookX, LOOK_HEIGHT + head.y * 0.4, lookZ);
+    look.set(lookX, LOOK_HEIGHT + Math.min(head.y, ON_A_STEM) * 0.4 + up * 0.9, lookZ);
     if (tilt > 0.001) raise();
   }
 
@@ -262,21 +281,19 @@ export function createFollowCamera(): FollowCamera {
         look.set(0, 0.35, -0.8);
       } else if (phase === 'pupating' || phase === 'complete') {
         resetTilt();
+        const stand = chrysalisStand(pupationStem);
         // Begin from wherever the camera already is, so it never cuts across the stem.
-        orbitAngle ??= Math.atan2(
-          camera.position.x - pupationStem.x,
-          camera.position.z - pupationStem.z,
-        );
+        orbitAngle ??= Math.atan2(camera.position.x - stand.x, camera.position.z - stand.z);
         // Come round to where the silk and the chrysalis can be seen, then stay.
         const left = chrysalisViews(pupationStem.side, orbitAngle)[0] - orbitAngle;
         const swing = Math.min(Math.abs(left) * 1.6, ORBIT_RATE) * dt;
         orbitAngle += Math.sign(left) * swing;
         desired.set(
-          pupationStem.x + Math.sin(orbitAngle) * ORBIT_RADIUS,
-          1.45,
-          pupationStem.z + Math.cos(orbitAngle) * ORBIT_RADIUS,
+          stand.x + Math.sin(orbitAngle) * stand.radius,
+          stand.height,
+          stand.z + Math.cos(orbitAngle) * stand.radius,
         );
-        look.set(pupationStem.x, 1.05, pupationStem.z);
+        look.set(stand.x, stand.look, stand.z);
       } else {
         tilt += (tiltGoal - tilt) * (1 - Math.exp(-TILT_RATE * dt));
         if (Math.abs(tiltGoal - tilt) < 0.001) tilt = tiltGoal;

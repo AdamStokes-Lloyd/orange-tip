@@ -35,6 +35,8 @@ const SINGERS: Readonly<Record<SeasonName, readonly Bird[]>> = {
 const WAIT = { least: 2, most: 7 };
 /** The year in the chrysalis takes under half a minute, so its birds wait less. */
 const WAIT_IN_THE_YEAR = { least: 1, most: 2 };
+/** At dawn one starts before the last has finished. */
+const WAIT_AT_DAWN = { least: 0.25, most: 1.1 };
 const DUSK = 0.4;
 
 export interface BirdMoment {
@@ -43,6 +45,8 @@ export interface BirdMoment {
   light: number;
   /** True while the year is passing over the chrysalis. */
   yearPassing: boolean;
+  /** How many are singing at once as it gets light, from none (0) to all of them (1). */
+  chorus?: number;
 }
 
 export interface BirdCall {
@@ -69,6 +73,7 @@ export function createBirdRules(random: () => number = Math.random): BirdRules {
   let last: Bird | null = null;
   let season: SeasonName | null = null;
   let owlDue = false;
+  let chorusBegan = false;
   const lastPhrase = new Map<Bird, number>();
   /** Each bird keeps to its own perch, as a singing male does. */
   const perches = new Map<Bird, { bearing: number; distance: number }>();
@@ -84,7 +89,10 @@ export function createBirdRules(random: () => number = Math.random): BirdRules {
         quietUntil = Math.min(quietUntil, now + between(0.5, 1.5));
       }
 
-      const night = moment.light < DUSK;
+      const chorus = moment.chorus ?? 0;
+      if (chorus > 0 && !chorusBegan) quietUntil = now;
+      chorusBegan = chorus > 0;
+      const night = moment.light < DUSK && chorus === 0;
       if (!night) owlDue = true;
       // One owl a night, as it gets dark. The last night, before spring, is left to the dawn birds.
       if (night && moment.season === 'winter') owlDue = false;
@@ -92,7 +100,7 @@ export function createBirdRules(random: () => number = Math.random): BirdRules {
       if (night && !owl) return null;
       if (!owl && now < quietUntil) return null;
 
-      const ready = (owl ? (['tawny-owl'] as const) : SINGERS[moment.season]).filter(
+      const ready = (owl ? (['tawny-owl'] as const) : SINGERS[chorus > 0 ? 'spring' : moment.season]).filter(
         (bird) => phrasesReady(bird, seconds).length > 0,
       );
       if (ready.length === 0) return null;
@@ -111,7 +119,10 @@ export function createBirdRules(random: () => number = Math.random): BirdRules {
       if (owl) owlDue = false;
       last = bird;
       lastPhrase.set(bird, phrase);
-      quietUntil = now + seconds(bird, phrase) + between(wait.least, wait.most);
+      quietUntil =
+        chorus > 0
+          ? now + between(WAIT_AT_DAWN.least, WAIT_AT_DAWN.most) / chorus
+          : now + seconds(bird, phrase) + between(wait.least, wait.most);
       return { bird, phrase, ...perch };
     },
   };

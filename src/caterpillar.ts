@@ -18,6 +18,7 @@ import {
 import type { AssetManager } from './assets/assetManager';
 import { wearEmperorCoat } from './caterpillarCoat';
 import type { SpeciesConfig } from './data/species';
+import { createBodyTrail, type Hold } from './bodyTrail';
 import type { BitePoint } from './floraBite';
 import { isLarvaVisible, type CaterpillarState } from './game/simulation';
 import { createStrideAnimator, isStrideRig } from './stride';
@@ -36,12 +37,6 @@ const RADII = [0.24, 0.22, 0.25, 0.26, 0.24, 0.2, 0.17, 0.145];
 
 /** Flatten the spheres a little so they look more like segments than marbles. */
 const SQUASH = 0.86;
-
-/** How far the head moves before we store another point on its path. */
-const TRAIL_STEP = 0.045;
-/** How far either side of a bend the body starts to round it off, at full scale 1. */
-const BRIDGE = 0.55;
-const BRIDGE_SAMPLES = 5;
 
 /** Pre-populate initial trail to full L5 length so growing never exhausts trail points. */
 const MAX_INSTAR_SCALE = 1.25;
@@ -70,6 +65,8 @@ export interface CaterpillarVisual {
     state: Readonly<CaterpillarState>,
     pupationProgress: number,
     biteTarget?: BitePoint | null,
+    /** The stems it can climb, for one that does. */
+    stems?: Hold['stems'],
   ): void;
   dispose(): void;
 }
@@ -77,13 +74,14 @@ export interface CaterpillarVisual {
 export function createCaterpillarVisual(
   scene: Scene,
   assets: AssetManager,
-  coat?: SpeciesConfig['coat'],
+  species?: Pick<SpeciesConfig, 'caterpillarModelKey' | 'coat'>,
 ): CaterpillarVisual {
   const root = new Group();
   scene.add(root);
 
-  const customModel = assets.instantiate('caterpillar.orange_tip');
-  const paint = customModel && coat === 'emperor' ? wearEmperorCoat(customModel) : null;
+  const own = species && assets.instantiate(species.caterpillarModelKey);
+  const customModel = own ?? assets.instantiate('caterpillar.orange_tip');
+  const paint = own && species?.coat === 'emperor' ? wearEmperorCoat(own) : null;
   const motion = customModel && isStrideRig(customModel) ? createStrideAnimator(customModel) : null;
   let customPivot: Group | null = null;
   const segments: Group[] = [];
@@ -180,7 +178,8 @@ export function createCaterpillarVisual(
   shadow.position.y = 0.005;
   root.add(shadow);
 
-  const trail: Vector3[] = [];
+  const trail = createBodyTrail();
+  let climbs = false;
   let headX = 0;
   let headY = 0;
   let headZ = 0;
@@ -201,7 +200,7 @@ export function createCaterpillarVisual(
   const mouth = new Vector3();
   const headBone = motion && customModel?.getObjectByName('Head');
   const ahead = new Vector3();
-  const bridged = new Vector3();
+  const back = new Vector3();
 
   resetTrail(0, 0, 0.72);
 
@@ -220,75 +219,8 @@ export function createCaterpillarVisual(
     root.visible = true;
     hasBiteTarget = false;
     biteProgress = 0;
-    trail.length = 0;
-    const maxLength = (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE;
-    const steps = Math.max(12, Math.round(maxLength / TRAIL_STEP));
-    let lastBend = 0;
-    let depth = z;
-    for (let i = 1; i <= steps; i++) {
-      const bend = Math.sin((i / steps) * Math.PI) * 0.16;
-      depth += Math.sqrt(TRAIL_STEP ** 2 - (bend - lastBend) ** 2);
-      trail.push(new Vector3(x + bend, 0, depth));
-      lastBend = bend;
-    }
-    trail.reverse();
+    trail.reset(x, z, (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE);
     layout(null);
-  }
-
-  function recordHead(bodyLength: number) {
-    let lastX = trail.length > 0 ? trail[trail.length - 1].x : headX;
-    let lastY = trail.length > 0 ? trail[trail.length - 1].y : headY;
-    let lastZ = trail.length > 0 ? trail[trail.length - 1].z : headZ;
-    let dx = headX - lastX;
-    let dy = headY - lastY;
-    let dz = headZ - lastZ;
-    let distance = Math.hypot(dx, dy, dz);
-
-    while (distance >= TRAIL_STEP) {
-      lastX += (dx / distance) * TRAIL_STEP;
-      lastY += (dy / distance) * TRAIL_STEP;
-      lastZ += (dz / distance) * TRAIL_STEP;
-      trail.push(new Vector3(lastX, lastY, lastZ));
-      dx = headX - lastX;
-      dy = headY - lastY;
-      dz = headZ - lastZ;
-      distance = Math.hypot(dx, dy, dz);
-    }
-
-    const keep = Math.ceil((bodyLength * 1.45) / TRAIL_STEP) + 16;
-    if (trail.length > keep) trail.splice(0, trail.length - keep);
-  }
-
-  function pointBehind(distance: number, target: Vector3) {
-    // Only the span to the newest point is partial. All previous spans are
-    // TRAIL_STEP long, so each joint can sample the path in constant time.
-    const last = trail.length - 1;
-    target.set(headX, headY, headZ);
-    const firstSpan = target.distanceTo(trail[last]);
-    if (distance <= firstSpan) {
-      if (firstSpan > 0) target.lerp(trail[last], distance / firstSpan);
-      return;
-    }
-    const steps = (distance - firstSpan) / TRAIL_STEP;
-    const whole = Math.floor(steps);
-    const index = last - whole;
-    if (index <= 0) target.copy(trail[0]);
-    else target.lerpVectors(trail[index], trail[index - 1], steps - whole);
-  }
-
-  /**
-   * On the way up the stem, the body cuts the corner as a real one does: it
-   * bridges the bend instead of being pressed into it.
-   */
-  function alongBody(distance: number, target: Vector3) {
-    const reach = Math.min(BRIDGE * smoothScale * Math.min(1, headY / 0.4), distance);
-    if (reach < 0.001) return pointBehind(distance, target);
-    bridged.set(0, 0, 0);
-    for (let i = -BRIDGE_SAMPLES; i <= BRIDGE_SAMPLES; i++) {
-      pointBehind(distance + (reach * i) / BRIDGE_SAMPLES, target);
-      bridged.add(target);
-    }
-    target.copy(bridged).divideScalar(2 * BRIDGE_SAMPLES + 1);
   }
 
   function waveHeight(index: number): number {
@@ -311,7 +243,7 @@ export function createCaterpillarVisual(
     const gap = BASE_SEGMENT_GAP * smoothScale;
     const bodyLength = (RADII.length - 1) * gap;
     for (let i = 0; i < groundTrail.length; i++) {
-      pointBehind(bodyLength * i / (groundTrail.length - 1), groundTrail[i]);
+      trail.at(bodyLength * i / (groundTrail.length - 1), groundTrail[i]);
     }
     const squashFactor = 1 - hideBlend * 0.26;
     const feeding = feedBlend > 0.02 && hasBiteTarget;
@@ -320,9 +252,19 @@ export function createCaterpillarVisual(
       customPivot.position.set(headX, headY, headZ);
       if (motion) {
         customPivot.scale.setScalar(smoothScale);
-        sideReach = motion.bend(smoothScale, yaw, alongBody, feeding ? biteTarget : null, feedBlend);
-        position.set(headX, headY + 0.21 * smoothScale, headZ);
-        pointBehind(bodyLength * 0.45, here);
+        sideReach = motion.bend(
+          smoothScale,
+          yaw,
+          trail.along,
+          feeding ? biteTarget : null,
+          feedBlend,
+          climbs ? trail.normal : undefined,
+        );
+        // The way its back faces: up, unless it is holding on to a stem.
+        if (climbs) trail.normal(0, back);
+        else back.set(0, 1, 0);
+        position.set(headX, headY, headZ).addScaledVector(back, 0.21 * smoothScale);
+        trail.at(bodyLength * 0.45, here);
         shadow.position.set(here.x, 0.005, here.z);
         shadow.scale.setScalar(smoothScale);
         shadow.visible = here.y < 0.2;
@@ -368,7 +310,7 @@ export function createCaterpillarVisual(
 
     for (let i = 0; i < segments.length; i++) {
       const distance = i * gap;
-      alongBody(distance, here);
+      trail.along(distance, here);
 
       const wave = waveHeight(i);
       const lift = feedLift(i);
@@ -396,7 +338,7 @@ export function createCaterpillarVisual(
         segment.rotation.set(pitch, -yaw, 0);
         position.set(segment.position.x, y, segment.position.z);
       } else {
-        alongBody(Math.max(0, distance - 0.16 * smoothScale), ahead);
+        trail.along(Math.max(0, distance - 0.16 * smoothScale), ahead);
         const aheadWave = waveHeight(Math.max(0, i - 1));
         ahead.y =
           ahead.y +
@@ -412,7 +354,7 @@ export function createCaterpillarVisual(
       }
     }
 
-    pointBehind(bodyLength * 0.45, here);
+    trail.at(bodyLength * 0.45, here);
     shadow.position.x = here.x;
     shadow.position.z = here.z;
     shadow.scale.setScalar(smoothScale * (1 + hideBlend * 0.12));
@@ -434,14 +376,18 @@ export function createCaterpillarVisual(
       root.visible = true;
       const tail = groundTrail[groundTrail.length - 1];
       const centre = groundTrail[0].clone().lerp(tail, 0.4);
-      centre.y = 0.22 * smoothScale;
+      centre.y += 0.22 * smoothScale;
       return { centre, yaw, size: Math.max(1.5, 1.9 * smoothScale) };
     },
     getSideReach: () => sideReach,
     resetTrail,
     setShowThrough: showThrough.set,
-    update(dt, time, state, pupationProgress, nextBiteTarget = null) {
-      const travel = Math.hypot(state.x - headX, state.y - headY, state.z - headZ);
+    update(dt, time, state, pupationProgress, nextBiteTarget = null, stems) {
+      // A swaying stem carries it about, and so does a fall, but it is not walking.
+      const travel = state.posture
+        ? state.speed * dt
+        : Math.hypot(state.x - headX, state.y - headY, state.z - headZ);
+      climbs = !!state.posture;
       headX = state.x;
       headY = state.y;
       headZ = state.z;
@@ -493,7 +439,12 @@ export function createCaterpillarVisual(
       }
       const bite = state.isMunching ? state.munchProgress : null;
       motion?.animate(dt, travel, smoothScale, hideBlend, bite);
-      recordHead(bodyLength);
+      trail.follow(
+        state,
+        smoothScale,
+        bodyLength,
+        state.posture && stems ? { posture: state.posture, stems } : null,
+      );
       layout(bite);
       if (bite !== null) {
         if (headBone) {

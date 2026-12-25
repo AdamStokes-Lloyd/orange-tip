@@ -74,3 +74,26 @@ For unmarked assets, the loader automatically scales your mesh to match `targetH
 ### Emperor moths
 
 Keep the [Emperor](../art/orange-tip/README.md#emperor-moths) wings open at rest. Use the butterfly hinges, blade pivots, `Flex` and `Perch`. Each comb mesh pivots at its own base on the head (`AntennaLeft` and `AntennaRight`). Adults have no feeding rig. Leave off `firstLight` so the manifest can size the moth and place the wing roots at group height zero. Recheck the open span after editing any part, including the antennae, as the loader measures the full bounding box with morph targets.
+
+### The Emperor caterpillar
+
+It uses the Stride rig, with the material name `EmperorLarva`. Colour the picture as the fully grown caterpillar and save the order of the change in its alpha channel. The game shows each part as black until its turn. An alpha of 1 turns first and 0 never turns, so keep the hoops and bristles at 0. Values above about 0.75 are the band low on each side, which is orange until the green reaches it. Export the material as opaque and keep the picture a PNG, as a JPEG loses the alpha. There is no stand-in from another caterpillar, so a missing file shows the built-in one.
+
+### The cocoon
+
+Name the case `Shell` and the spines `Spine01` to `Spine16`. The game falls back to its built-in cocoon if any is missing. Each spine’s origin is its hinge on the neck, its length runs up +Y after export and it turns about its own Z. The game sets that angle, from 0.46 radians when shut to −0.49 when the moth is out. The middle of the case sits at the origin. Colour it as the finished brown case, since the game pales it for the first threads.
+
+### The moor plants
+
+- **Origin.** All of them start at the crown, on the ground, and carry `firstLight`.
+- **Bramble and bog asphodel.** Use one mesh and one picture. Keep every flower and bud in the top right corner of the picture, right of 0.67 and above 0.34 in Blender’s UV editor, and nothing else there. In spring the game leaves out any triangle that uses that corner. The strip below it, to the right of 0.67, is for wood and stalks, and the asphodel’s are dried to brown.
+- **Gorse and silver birch.** Use one mesh with one material each, because the game draws every copy at once. Keep each under 1,500 triangles. Cut the sprays out with alpha clipping rather than blending. The game lights both sides of a card by its exported normal, so point the normals outwards as if the bush were one solid shape.
+
+### Marbled White level
+
+The [seven models](../art/orange-tip/README.md#marbled-white) keep these features for the game. All but the adults carry `firstLight` or the Stride rig, so their authored scale and origin are used as they are.
+
+- **Red Fescue.** Origin at the crown. Keep the space between heights 0.08 and 0.4 clear beyond 0.42 units from the middle, where the caterpillar hides.
+- **Knapweed.** The empty node `Bloom` marks the middle of the top flower, at (0, 2, 0).
+- **Ground beetle.** Head towards **-Z**, 1.7 units from jaws to tail, origin on the ground under the middle of the body. `LegL1` to `LegL3` and `LegR1` to `LegR3` run front to back and turn at the hip. A positive `rotation.y` swings a left leg back and a right leg forward. A positive `rotation.z` lifts a right leg, a negative one a left leg. The jaws open with a positive `rotation.y` on `JawLeft` and a negative one on `JawRight`. `AntennaLeft` and `AntennaRight` turn on the head.
+- **Chrysalis.** `MarbledCase` lies along Z on the ground, head towards **-Z**. `CaseLid` is hinged on its upper lip. A `rotation.x` of about 1 opens it.

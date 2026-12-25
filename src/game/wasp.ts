@@ -29,6 +29,8 @@ export interface PredatorSimState {
 /** What the wasp can sense of the caterpillar. */
 export interface Prey {
   x: number;
+  /** How high up it is. Only a hunter on foot takes any notice of this. */
+  y?: number;
   z: number;
   yaw: number;
   speed: number;

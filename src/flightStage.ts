@@ -26,8 +26,11 @@ import {
   type FlightInput,
   type FlightSimulation,
 } from './game/flight';
+import { CASE_HALF, MOSS_OUT } from './game/burrow';
 import { ramp } from './game/seasons';
+import type { PupationStem } from './game/worldLayout';
 import { heathClump, paintHeath } from './moorPlants';
+import { createScatterVisual } from './scatterStage';
 import { createScentVisual } from './scentStage';
 import type { ScentTrail } from './game/scent';
 import type { PhotoSubject } from './viewfinder';
@@ -57,28 +60,31 @@ export function createFlightStage(
   habitat: HabitatConfig,
   seed: number,
   /** Which side of the stem her chrysalis hangs on. */
-  side: number,
+  /** The stem the caterpillar pupated on, or beside. */
+  { side, turn: caseTurn }: Readonly<PupationStem>,
   /** She is still in the chrysalis, so leave the camera where it is. */
   emerging = false,
   bloomPosition?: (id: string, out: Vector3) => boolean,
 ): FlightStage {
   const sim = createFlightSimulation(species, habitat, seed);
   sim.layout.pupationStem.side = side;
+  sim.layout.pupationStem.turn = caseTurn;
   // The heading of something on that side with its feet to the bark.
   const stemFacing = Math.atan2(-Math.cos(side), Math.sin(side));
   const chase = createChaseCamera(camera);
   const wind = createWindVisual(scene);
   const { adult } = species;
-  const kind = adult.scent ? 'emperor' : 'butterfly';
+  const kind = adult.scent ? 'emperor' : adult.scatter ? 'marbled' : 'butterfly';
   const player = adult.scent
     ? createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 0, kind)
-    : createButterflyVisual(scene, assets, adult.femaleModelKey, 'female');
+    : createButterflyVisual(scene, assets, adult.femaleModelKey, 'female', 0, kind);
   const scent = adult.scent ? createScentVisual(scene) : null;
   const waiting = adult.scent ? createWaitingFemales(scene, assets, adult, camera) : null;
   const males = sim.males.map((_, i) =>
-    createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 1.7 * (i + 1)),
+    createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 1.7 * (i + 1), kind),
   );
-  const eggs = createEggs(scene, sim);
+  const scatter = sim.scatter ? createScatterVisual(scene, sim.scatter, adult.eggsToLay) : null;
+  const eggs = scatter ? null : createEggs(scene, sim);
   const perchRing = createPerchRing(scene);
   const shade = createShade(scene, 1 + males.length);
 
@@ -92,11 +98,12 @@ export function createFlightStage(
     return id && bloomPosition?.(id, bloom) ? bloom : undefined;
   }
 
-  function draw(dt: number, time: number) {
+  function draw(dt: number, time: number, events: readonly FlightEvent[] = []) {
     const { butterfly } = sim;
     const resting =
       sim.phase === 'waiting' ||
-      sim.phase === 'laid' ||
+      // One who scatters her eggs may be in the air when the last one lands.
+      (sim.phase === 'laid' && butterfly.mode !== 'flying') ||
       butterfly.mode === 'perched' ||
       butterfly.mode === 'laying';
     Object.assign(pose, {
@@ -128,8 +135,11 @@ export function createFlightStage(
       scent?.update(dt, time, sim.scent, butterfly);
       waiting?.update(dt, time, sim.scent.trail);
     }
-    eggs.update(time);
-    perchRing.update(time, sim.inReach);
+    scatter?.update(dt, time, sim, events);
+    eggs?.update(time);
+    // Every tuft would light up as she passes, just when the ground matters. Only flowers do.
+    const perch = scatter && sim.inReach?.isHost ? null : sim.inReach;
+    perchRing.update(time, perch);
     wind.update(
       dt,
       // The view of a pair stays clear.
@@ -147,10 +157,7 @@ export function createFlightStage(
     const out = ramp(progress, 0.12, 0.34);
     const up = ramp(progress, 0.36, 0.68);
     const over = ramp(progress, 0.54, 0.7);
-    const turn = Math.atan2(
-      Math.sin(butterfly.yaw - stemFacing),
-      Math.cos(butterfly.yaw - stemFacing),
-    );
+    const turn = wrap(butterfly.yaw - stemFacing);
     Object.assign(pose, {
       x: butterfly.x + Math.cos(side) * 0.34 * (1 - up),
       y: 1.02 + 0.5 * out + (butterfly.y - 1.52) * up,
@@ -162,13 +169,37 @@ export function createFlightStage(
       climb: (Math.PI / 2) * (1 - over),
       spread: ramp(progress, 0.6, 0.94),
     });
+    if (caseTurn !== undefined) crawlToStem(progress);
     player.update(dt, time, pose);
     player.root.visible = progress > 0.12;
     player.root.scale.setScalar(0.55 + 0.45 * out);
     shade.show(progress > 0.68);
-    eggs.show(progress > 0.62);
+    eggs?.show(progress > 0.62);
+    scatter?.show(ramp(progress, 0.3, 0.8));
     scent?.show(progress > 0.7);
     for (const male of males) if (progress < 0.75) male.root.visible = false;
+  }
+
+  /** Out of a case that lay loose in the moss, and over the ground to the foot of the stem. */
+  function crawlToStem(progress: number) {
+    const { x, z } = sim.layout.pupationStem;
+    const walk = ramp(progress, 0.22, 0.42);
+    const up = ramp(progress, 0.4, 0.7);
+    const over = ramp(progress, 0.58, 0.72);
+    const out = MOSS_OUT + (0.34 - MOSS_OUT) * walk;
+    const along = caseTurn! * CASE_HALF * (1 - walk);
+    const caseYaw = Math.atan2(-Math.sin(side) * caseTurn!, -Math.cos(side) * caseTurn!);
+    const { butterfly } = sim;
+    pose.x = x + Math.cos(side) * out - Math.sin(side) * along;
+    pose.z = z + Math.sin(side) * out + Math.cos(side) * along;
+    pose.x += (butterfly.x - pose.x) * up;
+    pose.z += (butterfly.z - pose.z) * up;
+    pose.y = 0.12 + (butterfly.y - 0.12) * up;
+    pose.climb = (Math.PI / 2) * ramp(progress, 0.36, 0.48) * (1 - over);
+    pose.yaw =
+      caseYaw +
+      wrap(stemFacing - caseYaw) * ramp(progress, 0.2, 0.36) +
+      wrap(butterfly.yaw - stemFacing) * over;
   }
 
   if (emerging) drawEmerging(0, 0, 0);
@@ -183,7 +214,7 @@ export function createFlightStage(
       const folded = pose.rest > 0.5;
       const centre = player.root.position.clone();
       // Folded wings stand tall. Open ones reach wide.
-      const upright = folded && kind === 'butterfly';
+      const upright = folded && kind !== 'emperor';
       centre.y += upright ? 0.42 : 0.05;
       return { centre, yaw: pose.yaw, size: upright ? 1.6 : 2.35 };
     },
@@ -203,7 +234,7 @@ export function createFlightStage(
           player.beat(input.press === 'left' ? -1 : 1);
         }
       }
-      draw(dt, time);
+      draw(dt, time, events);
       const { mode, plantId } = sim.butterfly;
       const pair =
         sim.scent && mode !== 'flying' ? sim.flowers.find(({ id }) => id === plantId) : null;
@@ -214,7 +245,8 @@ export function createFlightStage(
       player.dispose();
       for (const male of males) male.dispose();
       wind.dispose();
-      eggs.dispose();
+      eggs?.dispose();
+      scatter?.dispose();
       scent?.dispose();
       waiting?.dispose();
       perchRing.dispose();
@@ -424,4 +456,8 @@ function createShade(scene: Scene, count: number) {
       map.dispose();
     },
   };
+}
+
+function wrap(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
