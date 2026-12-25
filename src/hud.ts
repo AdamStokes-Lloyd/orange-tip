@@ -201,7 +201,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
             <option value="strong">Strong</option>
           </select>
         </label>
-        <p id="vibration-note" class="setting-note hidden">Felt nothing? Try Strong, and check that your phone is not on silent.</p>
+        <p id="vibration-note" class="setting-note hidden">Felt nothing? Try Strong. Check too that your phone is not on silent, and that touch vibration is on in its settings.</p>
         <p id="home-screen-note" class="home-screen-note hidden">
           <strong>Playing on an iPhone?</strong> To hide the address bar, open the Share menu, tap
           <strong>Add to Home Screen</strong>, then start the game from its new icon.

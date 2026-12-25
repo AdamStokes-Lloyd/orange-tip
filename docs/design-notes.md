@@ -357,14 +357,16 @@ How many levels a full game should have is a separate open question, [below](#op
 
 Whichever way it goes, Version 1 should remain a fair, readable first clearing. Do not ramp this level while the question is open.
 
-**How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. The balance is still to be decided. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
+**How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
 
 | Level | Catches most winds | Catches half |
 | --- | --- | --- |
 | 3, Marbled White | 2 min 25 s | 3 min 7 s |
 | 4, Swallowtail | 2 min 24 s | 3 min 2 s |
 
-A suggestion, not agreed yet: keep most levels at two to three minutes, and make every fourth or fifth one a longer journey of five or six. A long one should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
+**Decided the same evening:** there is no fixed rule. Judge each level's length when it is planned. Adam's two leanings are that later levels could take a little longer as the difficulty rises, and that a level whose challenge comes from a new way to play may still be best at about three minutes.
+
+A long level should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
 
 ## Open question: how many levels
 
