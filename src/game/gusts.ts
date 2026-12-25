@@ -33,8 +33,11 @@ export type PressResult = 'clean' | 'caught' | 'wrong_wing' | 'empty';
 export interface Gusts {
   readonly state: Readonly<GustState>;
   reset(): void;
-  /** Moves the air on. Returns true at the moment a gust slips by uncaught. */
-  update(dt: number, flier: Readonly<Flier>, gladeRadius: number): boolean;
+  /**
+   * Moves the air on. Returns true at the moment a gust slips by uncaught.
+   * `haste` shortens or draws out the lull before the next one.
+   */
+  update(dt: number, flier: Readonly<Flier>, gladeRadius: number, haste?: number): boolean;
   press(side: WingSide): PressResult;
 }
 
@@ -118,9 +121,9 @@ export function createGusts(rand: () => number): Gusts {
       rest(FIRST_DELAY);
       sameSideRun = 0;
     },
-    update(dt, flier, gladeRadius) {
+    update(dt, flier, gladeRadius, haste = 1) {
       if (!state.active) {
-        wait -= dt;
+        wait -= dt * haste;
         // A gust aimed at a tight turn or a landing would never arrive.
         if (wait <= 0 && flier.speed > 1.5 && Math.abs(flier.turnRate) < 0.8) {
           begin(flier, gladeRadius);
