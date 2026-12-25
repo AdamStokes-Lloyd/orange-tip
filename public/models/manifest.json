@@ -31,6 +31,10 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "habitat.pupation_stem": {
+      "glb": "./models/pupation-stem.glb",
+      "targetHeight": 2.7
+    },
     "habitat.meadow": {
       "glb": "./models/meadow-grasses.glb",
       "targetHeight": 1.7

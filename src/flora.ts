@@ -904,23 +904,30 @@ function buildPupationStem(
   const root = new Group();
   root.position.set(stem.x, 0, stem.z);
 
-  const mainGeo = new CylinderGeometry(0.07, 0.115, 2.7, 7);
-  const mainStem = new Mesh(mainGeo, woodyMat);
-  mainStem.position.y = 1.35;
-  mainStem.rotation.z = 0.06;
-  root.add(mainStem);
+  const owned: { dispose(): void }[] = [];
+  const cane = assets.instantiate('habitat.pupation_stem');
+  if (cane) {
+    root.add(cane);
+  } else {
+    const mainGeo = new CylinderGeometry(0.07, 0.115, 2.7, 7);
+    const mainStem = new Mesh(mainGeo, woodyMat);
+    mainStem.position.y = 1.35;
+    mainStem.rotation.z = 0.06;
+    root.add(mainStem);
 
-  const twigGeo = new CylinderGeometry(0.03, 0.05, 0.85, 5);
-  const twig = new Mesh(twigGeo, woodyMat);
-  twig.position.set(-0.22, 1.55, 0);
-  twig.rotation.z = 0.72;
-  root.add(twig);
+    const twigGeo = new CylinderGeometry(0.03, 0.05, 0.85, 5);
+    const twig = new Mesh(twigGeo, woodyMat);
+    twig.position.set(-0.22, 1.55, 0);
+    twig.rotation.z = 0.72;
+    root.add(twig);
 
-  const leafGeo = new DodecahedronGeometry(0.24, 0);
-  const leaf = new Mesh(leafGeo, leafMat);
-  leaf.scale.set(1.3, 0.25, 0.85);
-  leaf.position.set(-0.52, 1.85, 0.05);
-  root.add(leaf);
+    const leafGeo = new DodecahedronGeometry(0.24, 0);
+    const leaf = new Mesh(leafGeo, leafMat);
+    leaf.scale.set(1.3, 0.25, 0.85);
+    leaf.position.set(-0.52, 1.85, 0.05);
+    root.add(leaf);
+    owned.push(mainGeo, twigGeo, leafGeo);
+  }
 
   const ringGeo = new RingGeometry(1.0, 1.3, 28);
   const ringMat = new MeshBasicMaterial({
@@ -960,7 +967,6 @@ function buildPupationStem(
   chrysalis.visible = false;
 
   const customChrysalis = assets.instantiate('chrysalis.orange_tip');
-  const owned: { dispose(): void }[] = [];
   let lid: Mesh | null = null;
 
   if (customChrysalis) {
@@ -1048,9 +1054,6 @@ function buildPupationStem(
       if (lid) lid.rotation.z = -0.5 * hatched;
     },
     dispose() {
-      mainGeo.dispose();
-      twigGeo.dispose();
-      leafGeo.dispose();
       ringGeo.dispose();
       ringMat.dispose();
       glowGeo.dispose();

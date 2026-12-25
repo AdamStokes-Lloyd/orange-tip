@@ -718,3 +718,22 @@ it('advances the same breeze for grass, shadows and dew even with a stationary c
   expect(grass.instanceMatrix.version).toBe(version);
   floor.dispose();
 });
+
+it('keeps the cane on the climb cylinder from every approach', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const flora = createFloraVisuals(scene, layout, assets);
+  const cane = scene.getObjectByName('PupationCane');
+  const { x, z, solidRadius } = layout.pupationStem;
+  scene.updateMatrixWorld();
+  for (const y of [.02, .55, 1.05, 1.5]) {
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24;
+      const direction = new Vector3(Math.cos(a), 0, Math.sin(a));
+      const origin = new Vector3(x, y, z).addScaledVector(direction, .21);
+      const hits = new Raycaster(origin, direction.negate()).intersectObject(cane);
+      expect(hits.some(h => Math.abs(.21 - h.distance - solidRadius) < .005)).toBe(true);
+    }
+  }
+  flora.dispose();
+});
