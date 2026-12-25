@@ -76,10 +76,10 @@
       "rotationY": 0
     },
     "moth.emperor_male": {
-      "glb": null,
-      "targetHeight": 0.45,
+      "glb": "./models/emperor-male.glb",
+      "targetHeight": 0.356797,
       "later": true,
-      "yOffset": -0.2,
+      "yOffset": -0.216104,
       "rotationY": 0
     },
     "moth.emperor_female": {

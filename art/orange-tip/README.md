@@ -240,3 +240,9 @@ The Cycles studies use successive 60 Hz poses across the handover, the orbit and
 Run [common_wasp.py](common_wasp.py) in Blender 4.5 to build [Common wasp.blend](Common%20wasp.blend) and the [game model](../../public/models/common-wasp.glb). The yellow mask carries a dark anchor. A narrow waist joins the thorax to scalloped bands that remain visible between the swept wings. Each hinge carries a forewing and hindwing with fine veins. The legs trail further back towards the rear pair.
 
 The vertex-coloured export uses 167,660 bytes and 5,902 triangles. The body and two single-pass transparent wings take three draws per colour pass. The Cycles studies freeze three points of the game's wing stroke under soft light. The distance view is about 7.5 units away. These stills do not measure phone frame rate or show motion blur.
+
+## Emperor moths
+
+Rebuild the [male](Emperor%20male.blend) from this directory with Blender 4.5 using `blender -b --factory-startup --python-exit-code 1 -P moor.py -- male`. Save manual edits separately first. The [script](moor.py) shares the adult Orange-tip hinges, leg poses and wing flex. Each blade samples both sides from a single generated 704 × 704 JPEG shared across the moth. The separate combs pivot at the head.
+
+The male has 7,614 triangles and occupies 679,868 bytes. The Cycles studies show the [open wings](moor/emperor-male.jpg), [antennae](moor/combs.jpg) and [raised wings](moor/flight.jpg) with 0.3 radians of forewing sweep. Phone performance remains unmeasured.
