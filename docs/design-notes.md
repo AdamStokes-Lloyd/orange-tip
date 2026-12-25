@@ -163,7 +163,17 @@ Adam's idea, 25 December 2026. The level mechanic is hover-to-feed, which adds a
 
 Unlike butterflies, which land to drink, the adult hovers in mid-air with its long proboscis in the flower. The player holds steady inside a small sweet spot in front of the flower while breezes nudge them. Hovering drains energy quickly, so it must feed often. The [species list](species-list.md) already has this as “Hover to feed”.
 
-It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws.
+It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws. A Wall Brown could share that coastal setting. See [below](#later-wall-brown-coastal-level).
+
+This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+
+## Later: Wall Brown coastal level
+
+Adam's first quick idea, 25 December 2026. He had already planned a coastal level, and suggests the Wall Brown for it.
+
+The mechanic is to bask on sun-warmed rocks to build warmth, alongside feeding. A warmth meter rises while the butterfly basks with its wings open, and falls in shade or when a cloud passes. Warmth enables flight, while nectar keeps energy up, so the player juggles two needs.
+
+That fits the real species: Wall Browns bask on rocks, walls and bare ground, and the coast is now their UK stronghold. Caterpillars feed on grasses, so the habitat could be coastal grassland with rocky outcrops. It could share the coastal setting already noted for the [Hummingbird Hawk-moth](#later-hummingbird-hawk-moth-level).
 
 This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
 
