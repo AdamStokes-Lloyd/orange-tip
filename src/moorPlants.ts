@@ -1,6 +1,6 @@
 // Plants and landmarks of the moor, built in code. Each is one mesh with its
 // colours in its corners, so a whole clump costs a single draw. They stand in
-// until there are Blender models for them.
+// for any Blender model that has not loaded.
 
 import {
   BufferGeometry,
@@ -20,7 +20,7 @@ import {
 import { mulberry32 } from './game/worldLayout';
 
 /** Gathers simple shapes into one geometry with a colour at every corner. */
-function gather() {
+export function gather() {
   const position: number[] = [];
   const colour: number[] = [];
   const at = new Vector3();
@@ -284,8 +284,40 @@ export function strawTussock() {
   return kit.done();
 }
 
+const springForms = new WeakMap<BufferGeometry, BufferGeometry>();
+
+/**
+ * The Blender bramble or asphodel in April, when neither is in flower. Each has a
+ * picture that keeps its blossom in the top right corner, so any triangle that uses
+ * that corner is left out. The stalks below it can be dried to last year's brown.
+ */
+export function outOfFlower(geo: BufferGeometry, dryStalks: boolean): BufferGeometry {
+  const kept = springForms.get(geo);
+  if (kept) return kept;
+  const spring = geo.clone();
+  const { uv, color } = spring.attributes;
+  const index = spring.index;
+  if (!uv || !index) return geo;
+  const right = (i: number) => uv.getX(i) > 0.665;
+  const corners: number[] = [];
+  for (let i = 0; i < index.count; i++) {
+    const first = index.getX(i - (i % 3));
+    if (!(right(first) && uv.getY(first) < 0.66)) corners.push(index.getX(i));
+  }
+  spring.setIndex(corners);
+  if (dryStalks && color) {
+    for (let i = 0; i < uv.count; i++) {
+      if (!right(i)) continue;
+      const light = 0.55 + 0.9 * color.getY(i);
+      color.setXYZ(i, 0.33 * light, 0.17 * light, 0.07 * light);
+    }
+  }
+  springForms.set(geo, spring);
+  return spring;
+}
+
 /** Bramble: arching canes, leaves in threes, pale pink flowers. */
-export function brambleBush() {
+export function brambleBush(flowering = true) {
   const rand = mulberry32(57);
   const kit = gather();
   const leaf = new DodecahedronGeometry(1, 0);
@@ -317,7 +349,7 @@ export function brambleBush() {
           );
         }
       }
-      if (j >= 4 && i % 2 === 0) {
+      if (flowering && j >= 4 && i % 2 === 0) {
         for (let k = 0; k < 5; k++) {
           const a = (k / 5) * Math.PI * 2;
           kit.add(
@@ -339,7 +371,7 @@ export function brambleBush() {
 }
 
 /** Bog Asphodel: sword leaves, and spikes of yellow stars. */
-export function bogAsphodel() {
+export function bogAsphodel(flowering = true) {
   const rand = mulberry32(91);
   const kit = gather();
   const blade = new ConeGeometry(1, 1, 3, 1, true);
@@ -362,7 +394,7 @@ export function bogAsphodel() {
     const foot = new Vector3(Math.cos(angle) * 0.1, 0, Math.sin(angle) * 0.1);
     const top = new Vector3(Math.cos(angle) * 0.22, 1.1 + 0.3 * rand(), Math.sin(angle) * 0.22);
     kit.twig(foot, top, 0.018, 0x6f7f3c, 0xc98a34, 0.6);
-    for (let j = 0; j < 11; j++) {
+    for (let j = 0; j < (flowering ? 11 : 0); j++) {
       const at = foot.clone().lerp(top, 0.56 + 0.044 * j);
       const turn = j * 2.4;
       for (let k = 0; k < 5; k++) {

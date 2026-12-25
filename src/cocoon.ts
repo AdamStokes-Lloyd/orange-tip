@@ -1,5 +1,6 @@
 // The Emperor Moth's cocoon: papery, brown and pear-shaped, with a ring of
 // stiff spines that let the moth out and keep everything else from getting in.
+// The Blender model is worn when it has loaded, and otherwise it is built here.
 
 import {
   Color,
@@ -10,13 +11,69 @@ import {
   LatheGeometry,
   Mesh,
   MeshLambertMaterial,
+  MeshStandardMaterial,
+  type Object3D,
   Vector2,
 } from 'three';
 
 const PALE = new Color(0xe9dcc0);
 const SPUN = new Color(0xffffff);
 
-export function buildCocoon() {
+/** Both forms have the same size, and spines that turn about their own Z. */
+interface Form {
+  root: Group;
+  silk: MeshLambertMaterial | MeshStandardMaterial;
+  /** The first threads are pale, and the silk browns as it sets. */
+  fresh: Color;
+  spines: Object3D[];
+  owned: { dispose(): void }[];
+}
+
+function fromModel(model: Group | null): Form | null {
+  const shell = model?.getObjectByName('Shell');
+  if (!model || !(shell instanceof Mesh) || !(shell.material instanceof MeshStandardMaterial)) return null;
+  const spines = Array.from({ length: 16 }, (_, i) =>
+    model.getObjectByName(`Spine${String(i + 1).padStart(2, '0')}`),
+  ).filter((spine) => spine !== undefined);
+  if (spines.length < 16) return null;
+  // Its own copy, so that thinning the silk never changes the loaded model.
+  const silk = shell.material.clone();
+  silk.transparent = true;
+  silk.emissive.setHex(0x3a2a14);
+  shell.material = silk;
+  // Brighter than its picture, which shows the finished case.
+  return { root: model, silk, fresh: new Color(2.5, 2.6, 2.7), spines, owned: [silk] };
+}
+
+export function buildCocoon(model: Group | null = null) {
+  const { root, silk, fresh, spines, owned } = fromModel(model) ?? builtIn();
+
+  function open(hatched: number) {
+    // They meet in a point over the neck, and are pushed apart from inside.
+    for (const one of spines) one.rotation.z = 0.46 - 0.95 * hatched;
+    silk.emissiveIntensity = 0.25 + 0.2 * hatched;
+  }
+  open(0);
+
+  return {
+    root,
+    open,
+    /** From the first threads (0) to the finished case (1). */
+    thicken(progress: number) {
+      const spun = Math.min(1, progress * 1.5);
+      silk.opacity = 0.35 + 0.65 * spun;
+      silk.color.copy(fresh).lerp(SPUN, spun);
+      // Once solid it is drawn as a solid, so the snow and the moth sort properly against it.
+      silk.transparent = spun < 1;
+      for (const one of spines) one.scale.setScalar(Math.max(0.01, Math.min(1, progress * 2 - 0.8)));
+    },
+    dispose() {
+      for (const item of owned) item.dispose();
+    },
+  };
+}
+
+function builtIn(): Form {
   const root = new Group();
   // From the round foot to the neck, which stays open behind the spines.
   const outline = [
@@ -62,28 +119,5 @@ export function buildCocoon() {
     root.add(hinge);
     return one;
   });
-
-  function open(hatched: number) {
-    // They meet in a point over the neck, and are pushed apart from inside.
-    for (const one of spines) one.rotation.z = 0.46 - 0.95 * hatched;
-    silk.emissiveIntensity = 0.25 + 0.2 * hatched;
-  }
-  open(0);
-
-  return {
-    root,
-    open,
-    /** From the first threads (0) to the finished case (1). */
-    thicken(progress: number) {
-      const spun = Math.min(1, progress * 1.5);
-      silk.opacity = 0.35 + 0.65 * spun;
-      silk.color.copy(PALE).lerp(SPUN, spun);
-      // Once solid it is drawn as a solid, so the snow and the moth sort properly against it.
-      silk.transparent = spun < 1;
-      for (const one of spines) one.scale.setScalar(Math.max(0.01, Math.min(1, progress * 2 - 0.8)));
-    },
-    dispose() {
-      for (const item of [shell, silk, spine, stiff]) item.dispose();
-    },
-  };
+  return { root, silk, fresh: PALE, spines, owned: [shell, silk, spine, stiff] };
 }

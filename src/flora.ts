@@ -26,6 +26,7 @@ import {
   SRGBColorSpace,
   TubeGeometry,
   Vector3,
+  type Material,
   type Scene,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
@@ -41,16 +42,31 @@ import {
   PUPATION_CHRYSALIS,
   PUPATION_CLIMB_END,
 } from './game/simulation';
-import { bogAsphodel, brambleBush, heatherBush } from './moorPlants';
+import { bogAsphodel, brambleBush, heatherBush, outOfFlower } from './moorPlants';
+import { clearSight, keepInSight } from './clearSight';
 import { buildCocoon } from './cocoon';
+import { PARSLEY_FROND, takeSedge, wholeParsley } from './milkParsley';
+import { dryStalk, fescueTuft, knapweedPlant } from './downlandPlants';
+import { milkParsley, raggedRobin } from './fenPlants';
+import { thinNearLens } from './fadeIn';
+import { buildLooseCase, buildMoss, CASE_HEIGHT } from './looseCase';
 import { followSeasons } from './seasonShade';
 import type { SpeciesConfig } from './data/species';
+import { MOSS_OUT } from './game/burrow';
 import type {
   PlantInstance,
   PupationStem,
   ShelterInstance,
   WorldLayout,
 } from './game/worldLayout';
+
+/** The middle of the flower to land on, where the model marks one. */
+function markedBloom(plant: Group): Vector3 | null {
+  const mark = plant.getObjectByName('Bloom');
+  if (!mark) return null;
+  plant.updateWorldMatrix(true, true);
+  return plant.worldToLocal(mark.getWorldPosition(new Vector3()));
+}
 
 /** What the year has done to the plants and the chrysalis. */
 export interface FloraSeason {
@@ -62,6 +78,8 @@ export interface FloraSeason {
   hatched: number;
   /** How hard the case is shaking. */
   stir: number;
+  /** 1 when the wings inside are ready, and show dark through the case. */
+  ripe?: number;
 }
 
 export interface FloraVisuals {
@@ -103,6 +121,16 @@ interface PlantVisualEntry {
   size: number;
 }
 
+export interface PupaModels {
+  chrysalis: string;
+  stem: string;
+}
+
+const WOODLAND_PUPA: PupaModels = {
+  chrysalis: 'chrysalis.orange_tip',
+  stem: 'habitat.pupation_stem',
+};
+
 export function createFloraVisuals(
   scene: Scene,
   layout: WorldLayout,
@@ -110,6 +138,8 @@ export function createFloraVisuals(
   pupa: SpeciesConfig['pupa'] = 'chrysalis',
   /** Heather is not in flower in spring. */
   spring = false,
+  /** The models of the chrysalis and of the stem it is on. */
+  { chrysalis, stem }: PupaModels = WOODLAND_PUPA,
 ): FloraVisuals {
   const container = new Group();
   scene.add(container);
@@ -198,7 +228,11 @@ export function createFloraVisuals(
       if (kind === 'heather') {
         const { leaves, flowers } = heatherBush(!spring);
         shapes = spring ? [leaves] : [leaves, flowers];
-      } else shapes = [kind === 'bramble' ? brambleBush() : bogAsphodel()];
+      } else if (kind === 'red_fescue') shapes = [fescueTuft()];
+      else if (kind === 'knapweed') shapes = [knapweedPlant()];
+      else if (kind === 'milk_parsley') shapes = [milkParsley()];
+      else if (kind === 'ragged_robin') shapes = [raggedRobin()];
+      else shapes = [kind === 'bramble' ? brambleBush(!spring) : bogAsphodel(!spring)];
       moorGeos.set(kind, shapes);
     }
     return shapes;
@@ -219,8 +253,22 @@ export function createFloraVisuals(
     return faded;
   }
 
+  /** For the flight: one shape for all the tall Milk-parsley, and one for all the low. */
+  const wholeGeos = new Map<string, BufferGeometry>();
+  function drawWhole(model: Group, sedge: Mesh | null, low: boolean) {
+    const key = low ? 'low' : 'tall';
+    const whole = wholeGeos.get(key) ?? wholeParsley(model, sedge, low);
+    const plant = model.getObjectByName('MilkParsley');
+    if (!whole || !(plant instanceof Mesh)) return;
+    wholeGeos.set(key, whole);
+    plant.geometry = whole;
+    model.getObjectByName(PARSLEY_FROND)?.removeFromParent();
+  }
+
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
+  /** Tall enough to hide the caterpillar from the camera. */
+  const seeThrough = new Set<Material>();
   const biteScratch: BitePoint = { x: 0, y: 0, z: 0 };
 
   for (let i = 0; i < layout.plants.length; i++) {
@@ -228,6 +276,7 @@ export function createFloraVisuals(
     const root = new Group();
     root.position.set(plant.x, 0, plant.z);
     root.rotation.y = plant.rotation;
+    root.scale.setScalar(plant.size ?? 1);
 
     const modelKey = `plant.${plant.kind}`;
     const custom = assets.instantiate(modelKey);
@@ -238,7 +287,19 @@ export function createFloraVisuals(
       });
     }
 
-    const arm = custom?.getObjectByName('SiliqueArm');
+    if (custom && spring && (plant.kind === 'bramble' || plant.kind === 'bog_asphodel')) {
+      custom.traverse((part) => {
+        if (part instanceof Mesh) part.geometry = outOfFlower(part.geometry, plant.kind === 'bog_asphodel');
+      });
+    }
+
+    if (custom && plant.kind === 'milk_parsley') {
+      const sedge = takeSedge(custom);
+      if (spring) drawWhole(custom, sedge, (plant.size ?? 1) < 1);
+    }
+
+    // What the caterpillar bites: a stalk of pods, or a low ferny frond.
+    const arm = custom?.getObjectByName('SiliqueArm') ?? custom?.getObjectByName(PARSLEY_FROND);
     if (custom) {
       root.add(custom);
       if (arm) {
@@ -301,6 +362,12 @@ export function createFloraVisuals(
       );
     }
 
+    if (!spring && (plant.kind === 'milk_parsley' || plant.kind === 'ragged_robin')) {
+      root.traverse((part) => {
+        if (part instanceof Mesh) seeThrough.add(part.material);
+      });
+    }
+
     container.add(root);
     plantEntries.push({
       id: plant.id,
@@ -313,12 +380,12 @@ export function createFloraVisuals(
         ? new Vector3(-0.352, 1.774, 0.176)
         : custom?.getObjectByName('GarlicMustard')
           ? new Vector3(0.159, 2.29, 0.006)
-          : null,
+          : markedBloom(root),
       stemVisible: edibleParts.map(() => true),
       activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
       lastBites: plant.bitesRemaining,
-      size: 1,
+      size: plant.size ?? 1,
     });
   }
 
@@ -394,6 +461,7 @@ export function createFloraVisuals(
     darkLeafMat,
     assets,
     pupa,
+    { chrysalis, stem },
   );
   container.add(stemVisual.root);
 
@@ -401,20 +469,9 @@ export function createFloraVisuals(
   // under cover without a frond filling the screen on a tall phone.
   container.traverse((obj) => {
     if (!(obj instanceof Mesh) || obj.material.transparent) return;
-    const near = obj.material.userData.shelter ? '2.1' : '1.05';
-    obj.material.customProgramCacheKey = () => 'near-foliage-' + near;
-    obj.material.onBeforeCompile = (shader: { fragmentShader: string }) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-        float depthToLeaf = 1.0 / gl_FragCoord.w;
-        if (depthToLeaf < ${near}) {
-          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))));
-          if (noise >= smoothstep(${near} - .32, ${near}, depthToLeaf)) discard;
-        }`,
-      );
-    };
+    thinNearLens(obj.material, obj.material.userData.shelter ? 2.1 : 1.05);
     followSeasons(obj.material, false, obj.material.userData.bracken ? { uAutumn: { value: 1 } } : {});
+    if (seeThrough.has(obj.material)) clearSight(obj.material);
   });
 
   const tip = new Vector3();
@@ -443,10 +500,10 @@ export function createFloraVisuals(
           }
         }
         entry.activeStem = entry.stemVisible.lastIndexOf(true);
-      } else {
+      } else if (state.kind !== 'red_fescue' && state.kind !== 'milk_parsley') {
         const ratio =
           state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
-        entry.size = 0.45 + ratio * 0.55;
+        entry.size = (state.size ?? 1) * (0.45 + ratio * 0.55);
         entry.root.scale.setScalar(entry.size);
       }
     }
@@ -472,7 +529,7 @@ export function createFloraVisuals(
       for (const item of shelterSwayGroups) {
         item.canopy.scale.y = 0.6 + 0.4 * season.growth;
       }
-      stemVisual.age(season.brown, season.hatched);
+      stemVisual.age(season.brown, season.hatched, season.ripe);
       restless = season.stir;
     },
     update(
@@ -486,6 +543,7 @@ export function createFloraVisuals(
       player,
       stirrer,
     ) {
+      keepInSight(player);
       for (let i = 0; i < plantEntries.length; i++) {
         const entry = plantEntries[i];
         const state = plants[i];
@@ -619,6 +677,7 @@ export function createFloraVisuals(
       oakCanopyGeo.dispose();
       for (const geo of [...moorGeos.values()].flat()) geo.dispose();
       faded?.dispose();
+      for (const geo of wholeGeos.values()) geo.dispose();
       for (const material of deadFronds.values()) material.dispose();
       coloured.dispose();
       bellMat.dispose();
@@ -973,20 +1032,72 @@ const CHRYSALIS_LEAN = -0.26;
 /** How far its middle stands from the middle of the stem. */
 const CHRYSALIS_OUT = 0.23;
 
+/** How a finished model sits on its stem, and how the silk goes round the two of them. */
+interface PupaFit {
+  /** How far its middle stands from the middle of the stem, and how far it leans away. */
+  out: number;
+  lean: number;
+  /** Its size against the finished one as the old skin comes off, less 1. */
+  soft: [number, number, number];
+  colour: number;
+  glow: number;
+  /** Its colour once it has weathered. */
+  dry: Color;
+  /** How far the lid swings. */
+  open: number;
+  /** The girdle: half widths where it goes round, across the stem and out from it. */
+  silk: { waist: number; deep: number; at: number; height: number; slope: number; thick: number };
+}
+
+const THORN_FIT: PupaFit = {
+  out: 0.265,
+  lean: 0.2,
+  soft: [0.03, 0.1, 0.16],
+  colour: 0xbde379,
+  glow: 0x273913,
+  dry: new Color(0xdf955c),
+  open: 0.5,
+  silk: { waist: 0.102, deep: 0.102, at: 0.283, height: 1.074, slope: 0, thick: 0.0035 },
+};
+/**
+ * The Swallowtail's is wider, and leans back into its girdle. So the silk
+ * slants down from the reed to the hollow behind the shoulders.
+ */
+const SWALLOWTAIL_FIT: PupaFit = {
+  out: 0.33,
+  lean: 0.3,
+  soft: [-0.14, 0.03, -0.22],
+  colour: 0xffffff,
+  glow: 0x2c3a12,
+  dry: new Color(0xc9b284),
+  open: 0.8,
+  silk: { waist: 0.174, deep: 0.14, at: 0.332, height: 1.215, slope: -0.31, thick: 0.0042 },
+};
+const RIPE = new Color(0x4b4238);
+
 function buildPupationStem(
   stem: PupationStem,
   woodyMat: MeshLambertMaterial,
   leafMat: MeshLambertMaterial,
   assets: AssetManager,
   pupa: SpeciesConfig['pupa'],
+  models: PupaModels,
 ) {
   const root = new Group();
   root.position.set(stem.x, 0, stem.z);
 
   const owned: { dispose(): void }[] = [];
-  const cane = assets.instantiate('habitat.pupation_stem');
+  const cane = pupa === 'loose' ? null : assets.instantiate(models.stem);
   if (cane) {
     root.add(cane);
+  } else if (pupa === 'loose') {
+    // Open grassland has no canes. Here it is a flower stalk left over from last year.
+    const stalkGeo = dryStalk();
+    const stalkMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const stalk = new Mesh(stalkGeo, stalkMat);
+    stalk.castShadow = true;
+    root.add(stalk);
+    owned.push(stalkGeo, stalkMat);
   } else {
     const mainGeo = new CylinderGeometry(0.07, 0.115, 2.7, 7);
     const mainStem = new Mesh(mainGeo, woodyMat);
@@ -1045,16 +1156,24 @@ function buildPupationStem(
   chrysalis.rotation.z = CHRYSALIS_LEAN;
   chrysalis.visible = false;
 
-  const cocoon = pupa === 'cocoon' ? buildCocoon() : null;
-  const customChrysalis = cocoon ? null : assets.instantiate('chrysalis.orange_tip');
+  const cocoon = pupa === 'cocoon' ? buildCocoon(assets.instantiate('cocoon.emperor')) : null;
+  const loose = pupa === 'loose' ? buildLooseCase(assets) : null;
+  const customChrysalis = cocoon || loose ? null : assets.instantiate(models.chrysalis);
   let lid: Mesh | null = null;
 
   const cap = customChrysalis?.getObjectByName('CaseLid');
-  const thorn = customChrysalis?.getObjectByName('ThornCase');
+  const large = customChrysalis?.getObjectByName('SwallowtailCase');
+  const thorn = large ?? customChrysalis?.getObjectByName('ThornCase');
+  const fit = large ? SWALLOWTAIL_FIT : THORN_FIT;
   if (cap instanceof Mesh) lid = cap;
   if (cocoon) {
     chrysalis.add(cocoon.root);
     owned.push(cocoon);
+  } else if (loose) {
+    const moss = buildMoss();
+    root.add(moss.mesh);
+    chrysalis.add(loose.root);
+    owned.push(loose, moss);
   } else if (customChrysalis) {
     chrysalis.add(customChrysalis);
   } else {
@@ -1084,13 +1203,13 @@ function buildPupationStem(
   chrysalis.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     obj.castShadow = true;
-    if (cocoon) return;
+    if (cocoon || loose) return;
     const material = obj.material.clone();
     obj.material = material;
     owned.push(material);
     if (thorn) {
-      material.color.setHex(0xbde379);
-      material.emissive.setHex(0x273913);
+      material.color.setHex(fit.colour);
+      material.emissive.setHex(fit.glow);
       material.emissiveIntensity = 0.18;
     }
     skins.push({
@@ -1103,7 +1222,12 @@ function buildPupationStem(
   nest.add(chrysalis);
 
   // The silk: a few turns round the stem and the body, drawn on as it is spun.
-  const silkGeo = new TubeGeometry(new SilkLoop(!!thorn), 132, thorn ? 0.0035 : 0.0065, 4);
+  const silkGeo = new TubeGeometry(
+    new SilkLoop(thorn ? fit.silk : null),
+    132,
+    thorn ? fit.silk.thick : 0.0065,
+    4,
+  );
   const silkMat = new MeshBasicMaterial({ color: 0xfffaf0 });
   const silk = new Mesh(silkGeo, silkMat);
   silk.visible = false;
@@ -1123,6 +1247,14 @@ function buildPupationStem(
      */
     form(progress: number) {
       const soft = (1 - progress) ** 2;
+      if (loose) {
+        // Flat in the moss, with its head where the caterpillar's was.
+        this.lean = 0;
+        loose.form(progress);
+        chrysalis.position.set(MOSS_OUT, CASE_HEIGHT, 0);
+        chrysalis.rotation.y = stem.turn === -1 ? 0 : Math.PI;
+        return;
+      }
       if (cocoon) {
         // Spun round the caterpillar where it clings, from a thin veil to a tough case.
         this.lean = -0.06;
@@ -1133,9 +1265,10 @@ function buildPupationStem(
       if (thorn) {
         // Stride ends upright, centred 0.265 from the axis, between 0.56 and 1.59.
         // Lean out only after the switch. The tail pad then meets the bark.
-        this.lean = -0.2 * (1 - soft);
-        chrysalis.position.set(0.265, 1.05, 0);
-        chrysalis.scale.set(1 + 0.03 * soft, 1 + 0.1 * soft, 1 + 0.16 * soft);
+        const [x, y, z] = fit.soft;
+        this.lean = -fit.lean * (1 - soft);
+        chrysalis.position.set(fit.out + (0.265 - fit.out) * soft, 1.05, 0);
+        chrysalis.scale.set(1 + x * soft, 1 + y * soft, 1 + z * soft);
       } else {
         chrysalis.scale.set(1 + 0.25 * soft, 1 + 0.05 * soft, 1 + 0.25 * soft);
         chrysalis.position.x = CHRYSALIS_OUT + 0.06 * soft;
@@ -1146,24 +1279,26 @@ function buildPupationStem(
     },
     spin(progress: number) {
       nest.rotation.y = -stem.side;
-      silk.visible = progress > 0 && !cocoon;
+      silk.visible = progress > 0 && !cocoon && !loose;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
       silk.scale.x = thorn ? 1 + 0.35 * (1 - Math.min(1, progress)) : 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.
       silkGeo.setDrawRange(0, Math.floor((silkLength / 24) * Math.min(1, progress)) * 24);
     },
-    age(brown: number, hatched: number) {
+    age(brown: number, hatched: number, ripe = 0) {
       if (cocoon) return cocoon.open(hatched);
+      if (loose) return loose.open(hatched);
       for (const { material, base, glow, glowLevel } of skins) {
         material.color.copy(base);
-        if (thorn) material.color.lerp(DRY_CASE, brown);
+        if (thorn) material.color.lerp(fit.dry, brown);
         else material.color.multiply(ageTint.copy(FRESH).lerp(BROWNED, brown));
+        if (large) material.color.lerp(RIPE, 0.85 * ripe * (1 - hatched));
         // An empty case is dry and pale, and lets the light through.
         material.color.lerp(EMPTY, hatched * 0.75);
         material.emissive.copy(glow).lerp(EMPTY, hatched);
         material.emissiveIntensity = glowLevel * (1 - 0.6 * brown) * (1 - hatched) + 0.22 * hatched;
       }
-      if (lid) lid.rotation.z = -0.5 * hatched;
+      if (lid) lid.rotation.z = -(thorn ? fit.open : 0.5) * hatched;
     },
     dispose() {
       ringGeo.dispose();
@@ -1176,14 +1311,13 @@ function buildPupationStem(
 }
 
 const FRESH = new Color(0xffffff);
-const DRY_CASE = new Color(0xdf955c);
 const BROWNED = new Color(1.12, 0.66, 0.6);
 const EMPTY = new Color(0xd6c6a0);
 const ageTint = new Color();
 
 /** Three turns round the stem and the body beside it, just below the middle. */
 class SilkLoop extends Curve<Vector3> {
-  constructor(private readonly fitted: boolean) {
+  constructor(private readonly fitted: PupaFit['silk'] | null) {
     super();
   }
 
@@ -1191,18 +1325,19 @@ class SilkLoop extends Curve<Vector3> {
     const angle = t * Math.PI * 6 + 2.4;
     if (this.fitted) {
       // Tangents between two circular sections, round the cane and wing cases.
+      const { waist, deep, at, height, slope } = this.fitted;
       const a = angle % (2 * Math.PI);
-      const turn = Math.acos((0.166 - 0.102) / 0.283);
+      const turn = Math.acos((0.166 - waist) / at);
       const side = a < Math.PI ? 1 : -1;
       const u = side > 0 ? a : 2 * Math.PI - a;
       const across = Math.min(1, Math.max(0, (u - 0.9) / 1.2));
       const arc = u < 0.9 ? u * turn / 0.9
         : turn + Math.max(0, u - 2.1) * (Math.PI - turn) / (Math.PI - 2.1);
-      const radius = 0.102 + 0.064 * across;
+      const x = at * (1 - across) + (deep + (0.166 - deep) * across) * Math.cos(arc);
       return target.set(
-        0.283 * (1 - across) + radius * Math.cos(arc),
-        1.074 + 0.04 * t + 0.012 * Math.cos(angle),
-        side * radius * Math.sin(arc),
+        x,
+        height + slope * x + 0.04 * t + 0.012 * Math.cos(angle),
+        side * (waist + (0.166 - waist) * across) * Math.sin(arc),
       );
     }
     return target.set(

@@ -94,6 +94,142 @@
       "targetHeight": 1.7,
       "yOffset": 0,
       "rotationY": 0
+    },
+    "caterpillar.marbled_white": {
+      "glb": "./models/marbled-white-larva.glb",
+      "targetHeight": 0.48,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "chrysalis.marbled_white": {
+      "glb": "./models/marbled-white-case.glb",
+      "targetHeight": 0.402,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.red_fescue": {
+      "glb": "./models/red-fescue.glb",
+      "targetHeight": 2.35,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.knapweed": {
+      "glb": "./models/knapweed.glb",
+      "targetHeight": 2.07,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "predator.ground_beetle": {
+      "glb": "./models/ground-beetle.glb",
+      "targetHeight": 0.517,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "butterfly.marbled_white_female": {
+      "glb": "./models/marbled-white-female.glb",
+      "targetHeight": 0.4869515,
+      "later": true,
+      "yOffset": -0.2999932,
+      "rotationY": 0
+    },
+    "butterfly.marbled_white_male": {
+      "glb": "./models/marbled-white-male.glb",
+      "targetHeight": 0.4426832,
+      "later": true,
+      "yOffset": -0.2727211,
+      "rotationY": 0
+    },
+    "caterpillar.emperor": {
+      "glb": "./models/emperor-larva.glb",
+      "targetHeight": 0.48,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "caterpillar.swallowtail": {
+      "glb": "./models/swallowtail-larva.glb",
+      "targetHeight": 0.48,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "butterfly.swallowtail_female": {
+      "glb": "./models/swallowtail-female.glb",
+      "targetHeight": 0.6,
+      "later": true,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "butterfly.swallowtail_male": {
+      "glb": "./models/swallowtail-male.glb",
+      "targetHeight": 0.55,
+      "later": true,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "chrysalis.swallowtail": {
+      "glb": "./models/swallowtail-chrysalis.glb",
+      "targetHeight": 1.0,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.milk_parsley": {
+      "glb": "./models/milk-parsley.glb",
+      "targetHeight": 2.33,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.ragged_robin": {
+      "glb": "./models/ragged-robin.glb",
+      "targetHeight": 1.8,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "habitat.reed_stem": {
+      "glb": "./models/reed-stem.glb",
+      "targetHeight": 2.64,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "predator.stretch_spider": {
+      "glb": "./models/stretch-spider.glb",
+      "targetHeight": 0.3,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "cocoon.emperor": {
+      "glb": "./models/emperor-cocoon.glb",
+      "targetHeight": 1.0,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.bramble": {
+      "glb": "./models/bramble.glb",
+      "targetHeight": 1.5,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.bog_asphodel": {
+      "glb": "./models/bog-asphodel.glb",
+      "targetHeight": 1.5,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "shelter.birch_bark": {
+      "glb": "./models/birch-bark.glb",
+      "targetHeight": 0.85,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "habitat.gorse": {
+      "glb": "./models/gorse.glb",
+      "targetHeight": 1.8,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "habitat.birch": {
+      "glb": "./models/birch.glb",
+      "targetHeight": 7.0,
+      "yOffset": 0,
+      "rotationY": 0
     }
   }
 }

@@ -7,16 +7,27 @@ import {
   BRAMBLE,
   COMMON_WASP,
   CUCKOOFLOWER,
+  DOWNLAND_HABITAT,
   EMPEROR_MOTH_SPECIES,
+  FEN_HABITAT,
   GARLIC_MUSTARD,
+  GROUND_BEETLE,
   HEATHER,
+  KNAPWEED,
+  MARBLED_WHITE_SPECIES,
   MEADOW_BUTTERCUP,
+  MILK_PARSLEY,
   MOOR_HABITAT,
   ORANGE_TIP_SPECIES,
+  RAGGED_ROBIN,
+  RED_FESCUE,
+  STRETCH_SPIDER,
+  SWALLOWTAIL_SPECIES,
   WOODLAND_EDGE_HABITAT,
   type HabitatConfig,
   type SpeciesConfig,
 } from './species';
+import type { SeasonName } from '../game/seasons';
 
 /** The two halves of a life that a player lives, finishes and photographs. */
 export type Stage = 'caterpillar' | 'adult';
@@ -55,6 +66,8 @@ export interface Level {
   habitat: HabitatConfig;
   /** Short name of the place, for the title card and the journal. */
   place: string;
+  /** When the crawl and the flight happen, for the birds. Spring for both, unless it says otherwise. */
+  songs?: { crawl: SeasonName; flight: SeasonName };
   /** What to do, on the title card. Plain HTML. */
   intro: string;
   /** Words that finish the game's own messages. */
@@ -262,7 +275,177 @@ const EMPEROR_MOTH: Level = {
     'He never eats as a moth. All his strength comes from what he ate as a caterpillar.',
 };
 
-export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH];
+const MARBLED_WHITE: Level = {
+  id: 'marbled_white',
+  number: 3,
+  wings: 'Butterfly',
+  species: MARBLED_WHITE_SPECIES,
+  habitat: DOWNLAND_HABITAT,
+  place: 'Chalk Downland',
+  songs: { crawl: 'spring', flight: 'summer' },
+  intro: `
+    By night, push into a tuft of <strong>Red Fescue</strong> to climb its tall stem, and eat the
+    leaves. A <strong>beetle</strong> hunts on the ground below. When the birds begin to sing, dawn
+    is coming: climb down and hold <strong>Hide</strong> at the foot of the grass before sunrise.
+    Then fly over the summer flowers, and scatter your eggs.`,
+  words: {
+    food: 'the leaves up the tall grass',
+    shelter: 'the foot of a grass tuft',
+    blend: 'the grass',
+    eggSite: 'Red Fescue',
+    takeOff: 'July, and the downs are in flower. Take to the air!',
+    climbing: 'Into the moss, to turn into a chrysalis…',
+    photo: 'Tap the camera for a photo of her to keep in your journal.',
+  },
+  flight: {
+    badge: 'Eggs',
+    meter: 'Energy',
+    flowers: 'a purple flower',
+    counted: 'Eggs in the right grass',
+    wonTitle: 'Sown Across the Downs',
+    done: 'Eggs scattered',
+  },
+  guide: [
+    {
+      swatch: 'fescue',
+      name: RED_FESCUE.commonName,
+      scientificName: RED_FESCUE.scientificName,
+      text: 'Food plant — push into a tuft to climb its tall stem, and eat the leaves on the way up. Its foot is also your hiding place: hold <strong>Hide</strong> there (or <strong>Space</strong>).',
+    },
+    {
+      swatch: 'knapweed',
+      name: KNAPWEED.commonName,
+      scientificName: KNAPWEED.scientificName,
+      text: 'No use to a caterpillar, but Marbled White butterflies love purple flowers.',
+    },
+    {
+      swatch: 'dawn',
+      name: 'Sunrise',
+      text: 'Birds hunt by sight. When they start to sing, climb down and hide until it is dark again.',
+    },
+    {
+      swatch: 'dropping',
+      name: 'Letting go',
+      text: 'High on a stem, <strong>Hide</strong> lets go. You fall, curl into a ring and lie still for a moment, as the real caterpillar does. It is the fastest way down.',
+    },
+    {
+      swatch: 'beetle',
+      name: GROUND_BEETLE.commonName,
+      scientificName: GROUND_BEETLE.scientificName,
+      text: `${GROUND_BEETLE.fieldNote} Climb out of its reach, or hide in the foot of a tuft.`,
+    },
+    {
+      swatch: 'fescue-young',
+      name: 'Caterpillar',
+      text: 'Green or brown, with pale lines and a light brown head. It hatches in summer, sleeps until spring, and only then has its first proper meal.',
+    },
+    {
+      swatch: 'loose-case',
+      name: 'Chrysalis',
+      text: 'It lies loose on the ground in moss, for about three weeks.',
+    },
+    {
+      swatch: 'marbled',
+      name: 'Marbled White',
+      scientificName: MARBLED_WHITE_SPECIES.scientificName,
+      text: 'Chequered black and white. Males and females look alike from above. She is larger, with a yellowish tinge under her wings.',
+    },
+    {
+      swatch: 'white-egg',
+      name: 'Eggs',
+      text: 'She does not stick them to a plant. She lets them fall among the grass, from a perch or as she flies.',
+    },
+  ],
+  journalNote:
+    'The caterpillar goes to sleep for the winter as soon as it hatches, and eats nothing until spring.',
+};
+
+const SWALLOWTAIL: Level = {
+  id: 'swallowtail',
+  number: 4,
+  wings: 'Butterfly',
+  species: SWALLOWTAIL_SPECIES,
+  habitat: FEN_HABITAT,
+  place: 'Norfolk Broads',
+  songs: { crawl: 'summer', flight: 'spring' },
+  intro: `
+    Eat ferny <strong>Milk-parsley</strong> among the reeds. <strong>Spiders</strong> wait along the
+    stems, and feel you walk. While you are small, stop and hold <strong>Hide</strong> when one stirs.
+    Once you have your bright colours, raise your <strong>Horn</strong> just as it pounces. Then fly
+    over the fen, drink from pink flowers, and lay your eggs on the tallest plants.`,
+  words: {
+    food: 'Milk-parsley',
+    shelter: 'nothing at all',
+    blend: 'the leaves',
+    eggSite: 'a tall Milk-parsley',
+    takeOff: 'Late May on the Broads. Your wings are dry, so take to the air!',
+    climbing: 'Up the old reed, to spin a girdle of silk…',
+    photo: 'One egg to go. Tap the camera for a photo of her to keep in your journal.',
+  },
+  flight: {
+    badge: 'Eggs',
+    meter: 'Energy',
+    flowers: 'a pink flower',
+    counted: 'Eggs laid',
+    wonTitle: 'High Above the Reeds',
+    done: 'Eggs laid',
+  },
+  guide: [
+    {
+      swatch: 'milk-parsley',
+      name: MILK_PARSLEY.commonName,
+      scientificName: MILK_PARSLEY.scientificName,
+      text: 'The only plant British Swallowtail caterpillars eat. Tall and ferny, with flat heads of tiny white flowers.',
+    },
+    {
+      swatch: 'ragged-robin',
+      name: RAGGED_ROBIN.commonName,
+      scientificName: RAGGED_ROBIN.scientificName,
+      text: 'No use to a caterpillar, but Swallowtail butterflies love pink flowers.',
+    },
+    {
+      swatch: 'stretch-spider',
+      name: STRETCH_SPIDER.commonName,
+      scientificName: STRETCH_SPIDER.scientificName,
+      text: `${STRETCH_SPIDER.fieldNote} In the game it feels you move, so rain hides your footsteps.`,
+    },
+    {
+      swatch: 'dropping',
+      name: 'Young caterpillar',
+      text: 'Black with a white saddle, so that it passes for a bird dropping. Hold <strong>Hide</strong> (or <strong>Space</strong>) to keep still.',
+    },
+    {
+      swatch: 'horn',
+      name: 'The horn',
+      text: 'A forked orange organ that pops out behind the head and smells of rotting pineapple. It puts off insects and small spiders. It needs a rest after each time.',
+    },
+    {
+      swatch: 'swallowtail-larva',
+      name: 'Grown caterpillar',
+      text: 'After the third moult it is bright green, with black bands and orange spots.',
+    },
+    {
+      swatch: 'reed',
+      name: 'Chrysalis',
+      text: 'Held low on a reed by a silk girdle all winter. It can live through a spell under water.',
+    },
+    {
+      swatch: 'swallowtail',
+      name: 'Swallowtail',
+      scientificName: SWALLOWTAIL_SPECIES.scientificName,
+      text: 'Our largest butterfly, yellow and black with a tail on each hind wing. She keeps her wings beating even while she drinks: tap <strong>Left</strong> and <strong>Right</strong> in turn.',
+    },
+    {
+      swatch: 'yellow',
+      name: 'Eggs',
+      text: 'Laid one at a time, on Milk-parsley that stands out in the open. Yellow at first, and darker as they get ready to hatch.',
+    },
+  ],
+  journalNote:
+    'In Britain the Swallowtail breeds only in the Norfolk Broads. Its chrysalis can live through a spell under water.',
+};
+
+export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH, MARBLED_WHITE, SWALLOWTAIL];
 
 export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [];
 
@@ -274,14 +457,14 @@ export function findLevel(id: string | null | undefined): Level | undefined {
 export function modelKeys({ species, habitat }: Level): Set<string> {
   return new Set([
     species.caterpillarModelKey,
-    // The cocoon and most of the moor's plants are built in code, so there is nothing to fetch.
-    ...(species.pupa === 'chrysalis' ? [species.chrysalisModelKey] : []),
+    // Stands in for any caterpillar whose own model does not load. One with a
+    // changing coat has only its own.
+    ...(species.coat ? [] : ['caterpillar.orange_tip']),
+    species.chrysalisModelKey,
     species.predator.modelKey,
     species.adult.femaleModelKey,
     species.adult.maleModelKey,
-    ...[...species.hostPlants, ...species.distractorPlants]
-      .filter((plant) => plant.id !== 'bramble' && plant.id !== 'bog_asphodel')
-      .map((plant) => plant.modelKey),
+    ...[...species.hostPlants, ...species.distractorPlants].map((plant) => plant.modelKey),
     ...habitat.modelKeys,
   ]);
 }

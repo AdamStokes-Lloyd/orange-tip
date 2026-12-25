@@ -3,8 +3,10 @@
 // keypress (as required by mobile browsers).
 
 import { createBirdsong, type Birdsong } from './birdsong';
-import type { BirdMoment } from './game/birds';
+import type { BirdMoment, Haunt } from './game/birds';
+import type { WingSide } from './game/gusts';
 import type { SeasonName } from './game/seasons';
+import { fillWithRain } from './rainSound';
 
 export interface NatureAudio {
   unlock(): void;
@@ -18,9 +20,18 @@ export interface NatureAudio {
   playPredatorDodged(): void;
   /** Wing hum, from silent (0) to right beside the ear (1), heard from the left (-1) or right (1). */
   setHum(level: number, side: number): void;
-  /** The birds in the wood. Call every frame, with the direction to the right of the screen. */
+  /** Dry feet over dead grass, in the same way: the beetle. */
+  setRustle(level: number, side: number): void;
+  /** Rain on leaves and water, from none (0) to its heaviest (1). */
+  setRain(level: number): void;
+  /** The birds of the place. Call every frame, with the direction to the right of the screen. */
   setBirds(moment: BirdMoment, right: { x: number; z: number }): void;
   playHit(): void;
+  /** Taking hold of a grass stem. */
+  playGrass(): void;
+  /** Letting go of it, and the soft landing. */
+  playDrop(): void;
+  playLanding(): void;
   playPupationComplete(): void;
   /** A few notes and a breath of weather as each season arrives. */
   playSeason(season: SeasonName): void;
@@ -29,7 +40,12 @@ export interface NatureAudio {
   /** A current caught, rising with each one in a row. */
   playCatch(chain: number, clean: boolean): void;
   playFlutter(): void;
-  playSip(): void;
+  /** The two sides of a wingbeat sound a little different. */
+  playSip(side?: WingSide): void;
+  /** Eight light feet shifting on a stem. */
+  playStir(): void;
+  /** The Swallowtail's horn pops out. */
+  playHorn(): void;
   playEggLaid(): void;
   playWeary(): void;
   /** A soft chord that swells as a moth nears the middle of a scent, from none (0) to full (1). */
@@ -37,7 +53,7 @@ export interface NatureAudio {
   playShutter(): void;
 }
 
-export function createNatureAudio(): NatureAudio {
+export function createNatureAudio(haunt: Haunt): NatureAudio {
   let ctx: AudioContext | null = null;
   let masterGain: GainNode | null = null;
   let muted = false;
@@ -46,6 +62,8 @@ export function createNatureAudio(): NatureAudio {
   let chord: GainNode | null = null;
   let scentLevel = 0;
   let hum: { set(level: number, side: number): void } | null = null;
+  let rustle: { set(level: number, side: number): void } | null = null;
+  let rain: { set(level: number): void } | null = null;
 
   function ensureContext(): AudioContext | null {
     if (muted) return null;
@@ -64,7 +82,7 @@ export function createNatureAudio(): NatureAudio {
     if (!ambienceStarted && ctx && masterGain) {
       ambienceStarted = true;
       startWoodlandBreeze(ctx, masterGain);
-      birdsong = createBirdsong(ctx, masterGain);
+      birdsong = createBirdsong(ctx, masterGain, haunt);
     }
     return ctx;
   }
@@ -144,6 +162,78 @@ export function createNatureAudio(): NatureAudio {
     };
   }
 
+  // Six feet over dry grass: short ticks in uneven bursts, with a rest between.
+  function startRustle(audio: AudioContext, destination: AudioNode) {
+    const length = Math.floor(audio.sampleRate * 2.6);
+    const buffer = audio.createBuffer(1, length, audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let at = 0; at < length; ) {
+      const tick = Math.floor(audio.sampleRate * (0.012 + 0.02 * Math.random()));
+      const loud = 0.35 + 0.65 * Math.random();
+      for (let i = 0; i < tick && at + i < length; i++) {
+        data[at + i] = (Math.random() * 2 - 1) * loud * (1 - i / tick) ** 2;
+      }
+      const rest = Math.random() < 0.12 ? 0.16 : 0.03 + 0.045 * Math.random();
+      at += tick + Math.floor(audio.sampleRate * rest);
+    }
+    const feet = audio.createBufferSource();
+    feet.buffer = buffer;
+    feet.loop = true;
+    const grass = audio.createBiquadFilter();
+    grass.type = 'bandpass';
+    grass.frequency.value = 2600;
+    grass.Q.value = 0.7;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    feet.connect(grass);
+    grass.connect(gain);
+    const pan = audio.createStereoPanner?.() ?? null;
+    if (pan) {
+      gain.connect(pan);
+      pan.connect(destination);
+    } else gain.connect(destination);
+    feet.start();
+    let lastLevel = 0;
+    return {
+      set(level: number, side: number) {
+        if (level === 0 && lastLevel === 0) return;
+        lastLevel = level;
+        const now = audio.currentTime;
+        gain.gain.setTargetAtTime(0.75 * level ** 1.4, now, 0.09);
+        // Quicker as it closes in.
+        feet.playbackRate.setTargetAtTime(0.85 + 0.5 * level, now, 0.15);
+        pan?.pan.setTargetAtTime(side, now, 0.09);
+      },
+    };
+  }
+
+  function startRain(audio: AudioContext, destination: AudioNode) {
+    const buffer = audio.createBuffer(2, Math.floor(audio.sampleRate * 5), audio.sampleRate);
+    for (const side of [0, 1]) fillWithRain(buffer.getChannelData(side), audio.sampleRate);
+    const drops = audio.createBufferSource();
+    drops.buffer = buffer;
+    drops.loop = true;
+    // A light shower is all high patter. A heavy one fills in below it.
+    const air = audio.createBiquadFilter();
+    air.type = 'highpass';
+    air.frequency.value = 900;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    drops.connect(air);
+    air.connect(gain);
+    gain.connect(destination);
+    drops.start();
+    let last = 0;
+    return {
+      set(level: number) {
+        if (level === last || (level !== 0 && level !== 1 && Math.abs(level - last) < 0.02)) return;
+        last = level;
+        gain.gain.setTargetAtTime(0.42 * level ** 1.3, audio.currentTime, 0.25);
+        air.frequency.setTargetAtTime(900 - 650 * level, audio.currentTime, 0.4);
+      },
+    };
+  }
+
   function tone(
     freqStart: number,
     freqEnd: number,
@@ -172,10 +262,10 @@ export function createNatureAudio(): NatureAudio {
     osc.stop(now + duration + 0.02);
   }
 
-  function noiseBurst(duration: number, filterFreq: number, volume: number) {
+  function noiseBurst(duration: number, filterFreq: number, volume: number, delay = 0) {
     const audio = ensureContext();
     if (!audio || !masterGain) return;
-    const now = audio.currentTime;
+    const now = audio.currentTime + delay;
     const length = Math.max(1, Math.floor(audio.sampleRate * duration));
     const buffer = audio.createBuffer(1, length, audio.sampleRate);
     const data = buffer.getChannelData(0);
@@ -281,6 +371,22 @@ export function createNatureAudio(): NatureAudio {
       }
       hum.set(level, side);
     },
+    setRustle(level, side) {
+      if (!ctx || !masterGain) return;
+      if (!rustle) {
+        if (level === 0) return;
+        rustle = startRustle(ctx, masterGain);
+      }
+      rustle.set(level, side);
+    },
+    setRain(level) {
+      if (!ctx || !masterGain) return;
+      if (!rain) {
+        if (level === 0) return;
+        rain = startRain(ctx, masterGain);
+      }
+      rain.set(level);
+    },
     setBirds(moment, right) {
       if (!muted && ctx?.state === 'running') birdsong?.update(moment, right);
     },
@@ -290,6 +396,16 @@ export function createNatureAudio(): NatureAudio {
     playHit() {
       tone(220, 95, 0.24, 'sawtooth', 0.13);
       noiseBurst(0.14, 900, 0.18);
+    },
+    playGrass() {
+      breath(1500, 2600, 0.24, 0.1);
+    },
+    playDrop() {
+      breath(1500, 480, 0.42, 0.14);
+    },
+    playLanding() {
+      noiseBurst(0.1, 420, 0.3);
+      noiseBurst(0.16, 1700, 0.08);
     },
     playPupationComplete() {
       const notes = [392, 493.88, 587.33, 783.99];
@@ -329,8 +445,18 @@ export function createNatureAudio(): NatureAudio {
       noiseBurst(0.07, 700, 0.1);
       noiseBurst(0.05, 520, 0.07);
     },
-    playSip() {
-      tone(520, 700, 0.12, 'sine', 0.06);
+    playSip(side) {
+      const lift = side === 'right' ? 1.19 : 1;
+      tone(520 * lift, 700 * lift, 0.12, 'sine', 0.06);
+    },
+    playStir() {
+      [0, 0.06, 0.15, 0.2, 0.3].forEach((at, i) => noiseBurst(0.02, 3000 + 350 * (i % 3), 0.16, at));
+    },
+    playHorn() {
+      // A wet pop, and a puff of scent after it.
+      tone(170, 520, 0.09, 'triangle', 0.16);
+      noiseBurst(0.05, 1300, 0.12, 0.03);
+      breath(2600, 900, 0.5, 0.07);
     },
     playEggLaid() {
       const notes = [523.25, 659.25, 783.99];

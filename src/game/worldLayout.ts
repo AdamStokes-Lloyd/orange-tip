@@ -5,12 +5,15 @@
 
 import {
   findPlantSpecies,
+  type ChoosyRules,
   type HabitatConfig,
   type PlantKind,
+  type ScatterRules,
   type ShelterKind,
   type SpeciesConfig,
 } from '../data/species';
 import type { WorldCollider } from './collision';
+import type { GrassPatch } from './scatter';
 
 export interface PlantInstance {
   id: string;
@@ -25,6 +28,17 @@ export interface PlantInstance {
   solidRadius: number;
   bitesTotal: number;
   bitesRemaining: number;
+  /** Drawn this much taller or shorter than the rest, where that matters. */
+  size?: number;
+}
+
+/** Still water on the floor of the fen. The caterpillar goes round it. */
+export interface Pool {
+  id: string;
+  x: number;
+  z: number;
+  /** It is this far across to the water's edge, and drawn with an uneven bank just outside that. */
+  radius: number;
 }
 
 export interface ShelterInstance {
@@ -43,6 +57,8 @@ export interface PupationStem {
    * the caterpillar, which goes up whichever side it reaches first.
    */
   side: number;
+  /** For one that lies loose on the ground: which way round the stem its head points. */
+  turn?: 1 | -1;
   x: number;
   z: number;
   /** Trigger radius to start climbing the stem once mature. */
@@ -69,6 +85,8 @@ export interface WorldLayout {
   pupationStem: PupationStem;
   bushes: PerimeterBush[];
   colliders: WorldCollider[];
+  /** None in most places. */
+  pools: Pool[];
 }
 
 type PlacedCircle = { x: number; z: number; r: number };
@@ -80,6 +98,10 @@ const STALK_HEIGHT: Record<PlantKind, number> = {
   heather: 1.4,
   bramble: 1.2,
   bog_asphodel: 1.25,
+  red_fescue: 1.6,
+  knapweed: 1.6,
+  milk_parsley: 1.8,
+  ragged_robin: 1.4,
 };
 
 const FERN_COVER_RADIUS = 1.85;
@@ -148,6 +170,8 @@ export function createWorldLayout(
   // Reserve extra space so the r=2.8 victory camera orbit stays unobstructed.
   occupied.push({ x: pupationStem.x, z: pupationStem.z, r: PUPATION_ORBIT_CLEARANCE });
 
+  const pools = habitat.pools ? placePools(rand, habitat.pools, habitat, occupied) : [];
+
   // Place a welcoming starter host plant and nearby fern ahead of spawn.
   const starterHost = species.hostPlants[0];
   if (starterHost) {
@@ -168,6 +192,97 @@ export function createWorldLayout(
     occupied.push({ x, z, r: 1.45 });
   }
 
+  if (habitat.shelterCount === 0) plantTufts(rand, species, habitat, plants, occupied);
+  else placeCoverAndFood(rand, species, habitat, stemAngle, pupationStem, plants, shelters, occupied);
+
+  // Place non-host wildflowers (Meadow Buttercups) as realistic distractions.
+  for (let i = 0; i < habitat.distractorCount; i++) {
+    const distractor =
+      species.distractorPlants[i % species.distractorPlants.length];
+    if (!distractor) break;
+    const pos = placeNearAngle(
+      rand,
+      rand() * Math.PI * 2,
+      3.5,
+      habitat.gladeRadius - 2.1,
+      1.3,
+      habitat.gladeRadius - 1.9,
+      occupied,
+    );
+    if (!pos) continue;
+
+    plants.push({
+      id: `plant-${plants.length}`,
+      kind: distractor.id,
+      isHost: false,
+      x: pos.x,
+      z: pos.z,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.05,
+      solidRadius: distractor.stalkRadius,
+      bitesTotal: 0,
+      bitesRemaining: 0,
+    });
+    occupied.push({ x: pos.x, z: pos.z, r: 1.3 });
+  }
+
+  // Generate deterministic perimeter bushes cleanly outside the playable glade so
+  // visuals and boundary collisions match with zero clipping.
+  const bushes = buildPerimeterBushes(habitat.gladeRadius, seed ^ 0x51a7);
+  const colliders = buildColliders(plants, shelters, pupationStem, bushes, pools);
+
+  return {
+    seed,
+    gladeRadius: habitat.gladeRadius,
+    plants,
+    shelters,
+    pupationStem,
+    bushes,
+    colliders,
+    pools,
+  };
+}
+
+/** Far enough apart, and from the edge, that there is always a way round. */
+function placePools(
+  rand: () => number,
+  count: number,
+  habitat: HabitatConfig,
+  occupied: PlacedCircle[],
+): Pool[] {
+  const pools: Pool[] = [];
+  const first = rand() * Math.PI * 2;
+  // Leaves the way to the first plant clear.
+  const start = { x: -0.9, z: -3.7, r: 2 };
+  for (let i = 0; i < count; i++) {
+    const radius = 1.25 + 0.95 * rand();
+    const at = placeNearAngle(
+      rand,
+      first + (i / count) * Math.PI * 2,
+      5.2,
+      habitat.gladeRadius - radius - 3.2,
+      radius + 1.1,
+      habitat.gladeRadius - radius - 2.6,
+      [...occupied, start],
+    );
+    if (!at) continue;
+    pools.push({ id: `pool-${pools.length}`, ...at, radius });
+    occupied.push({ ...at, r: radius + 0.75 });
+  }
+  return pools;
+}
+
+/** Ferns and fallen leaves all round, with every food plant within reach of one. */
+function placeCoverAndFood(
+  rand: () => number,
+  species: SpeciesConfig,
+  habitat: HabitatConfig,
+  stemAngle: number,
+  pupationStem: Readonly<PupationStem>,
+  plants: PlantInstance[],
+  shelters: ShelterInstance[],
+  occupied: PlacedCircle[],
+) {
   const starterShelter = makeShelter('shelter-0', 'fern', 2.2, -3.5, rand() * Math.PI * 2);
   shelters.push(starterShelter);
   occupied.push({
@@ -316,52 +431,38 @@ export function createWorldLayout(
     occupied.push({ x: pos.x, z: pos.z, r: 1.2 });
     totalHostNutrition += plantSpecies.nutrition * plantSpecies.bites;
   }
+}
 
-  // Place non-host wildflowers (Meadow Buttercups) as realistic distractions.
-  for (let i = 0; i < habitat.distractorCount; i++) {
-    const distractor =
-      species.distractorPlants[i % species.distractorPlants.length];
-    if (!distractor) break;
-    const pos = placeNearAngle(
-      rand,
-      rand() * Math.PI * 2,
-      3.5,
-      habitat.gladeRadius - 2.1,
-      1.3,
-      habitat.gladeRadius - 1.9,
-      occupied,
-    );
-    if (!pos) continue;
-
+/** Open grassland: the food plants are the shelter too, so they only have to be spread out. */
+function plantTufts(
+  rand: () => number,
+  species: SpeciesConfig,
+  habitat: HabitatConfig,
+  plants: PlantInstance[],
+  occupied: PlacedCircle[],
+) {
+  const count = habitat.hostPlantCount;
+  const least = 4;
+  const most = habitat.gladeRadius - 2;
+  for (let i = plants.length; i < count; i++) {
+    const plant = species.hostPlants[i % species.hostPlants.length];
+    // A turn of the golden angle at a time leaves no big gap to cross.
+    const out = Math.sqrt(least ** 2 + (i / count) * (most ** 2 - least ** 2));
+    const at = placeNearAngle(rand, i * 2.39996, out - 0.8, out + 0.8, 1.5, most, occupied);
+    if (!at) continue;
     plants.push({
       id: `plant-${plants.length}`,
-      kind: distractor.id,
-      isHost: false,
-      x: pos.x,
-      z: pos.z,
+      kind: plant.id,
+      isHost: true,
+      ...at,
       rotation: rand() * Math.PI * 2,
-      radius: 1.05,
-      solidRadius: distractor.stalkRadius,
-      bitesTotal: 0,
-      bitesRemaining: 0,
+      radius: HOST_FEED_RADIUS,
+      solidRadius: plant.stalkRadius,
+      bitesTotal: plant.bites,
+      bitesRemaining: plant.bites,
     });
-    occupied.push({ x: pos.x, z: pos.z, r: 1.3 });
+    occupied.push({ ...at, r: 1.5 });
   }
-
-  // Generate deterministic perimeter bushes cleanly outside the playable glade so
-  // visuals and boundary collisions match with zero clipping.
-  const bushes = buildPerimeterBushes(habitat.gladeRadius, seed ^ 0x51a7);
-  const colliders = buildColliders(plants, shelters, pupationStem, bushes);
-
-  return {
-    seed,
-    gladeRadius: habitat.gladeRadius,
-    plants,
-    shelters,
-    pupationStem,
-    bushes,
-    colliders,
-  };
 }
 
 /**
@@ -371,7 +472,7 @@ export function createWorldLayout(
 export function openOut(
   layout: WorldLayout,
   species: SpeciesConfig,
-  { radius, plants, shelters }: NonNullable<HabitatConfig['range']>,
+  { radius, plants, shelters, flowers = 0, pools = 0 }: NonNullable<HabitatConfig['range']>,
 ): WorldLayout {
   const rand = mulberry32(layout.seed ^ 0x3007);
   const occupied: PlacedCircle[] = [];
@@ -381,6 +482,7 @@ export function openOut(
     gladeRadius: radius,
     plants: [...layout.plants],
     shelters: [...layout.shelters],
+    pools: [...layout.pools],
   };
   // A turn of the golden angle at a time spreads them evenly, with no rows.
   const spot = (i: number, count: number, r: number) => {
@@ -388,6 +490,13 @@ export function openOut(
     const out = Math.sqrt(inner ** 2 + ((i + 0.5) / count) * ((radius - 3) ** 2 - inner ** 2));
     return placeNearAngle(rand, angle, out - 1.5, out + 1.5, r, radius - 3, occupied);
   };
+  for (let i = 0; i < pools; i++) {
+    const r = 3.2 + 2.6 * rand();
+    const at = spot(i + 0.3, pools, r + 0.6);
+    if (!at) continue;
+    occupied.push({ ...at, r: r + 0.6 });
+    wide.pools.push({ id: `far-pool-${i}`, ...at, radius: r });
+  }
   for (let i = 0; i < plants; i++) {
     const kind = species.hostPlants[i % species.hostPlants.length];
     const at = spot(i, plants, 1.6);
@@ -405,11 +514,157 @@ export function openOut(
       bitesRemaining: kind.bites,
     });
   }
+  for (let i = 0; i < flowers; i++) {
+    const kind = species.distractorPlants[i % species.distractorPlants.length];
+    const at = spot(i + 0.7, flowers, 1.4);
+    if (!at) continue;
+    occupied.push({ ...at, r: 1.4 });
+    wide.plants.push({
+      id: `far-flower-${i}`,
+      kind: kind.id,
+      isHost: false,
+      ...at,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.05,
+      solidRadius: kind.stalkRadius,
+      bitesTotal: 0,
+      bitesRemaining: 0,
+    });
+  }
   for (let i = 0; i < shelters; i++) {
     const at = spot(i + 0.5, shelters, 2.2);
     if (!at) continue;
     occupied.push({ ...at, r: 2.2 });
     wide.shelters.push(makeShelter(`far-shelter-${i}`, 'fern', at.x, at.z, rand() * Math.PI * 2));
+  }
+  return wide;
+}
+
+/**
+ * Lets some of the food plants stand clear of the rest, for a female who lays
+ * only on those. The tall ones are as far from each other as they can be.
+ */
+export function growUneven(
+  layout: WorldLayout,
+  { tall, low, tallCount }: ChoosyRules,
+): WorldLayout {
+  const rand = mulberry32(layout.seed ^ 0x7a11);
+  const between = ([least, most]: readonly [number, number]) => least + rand() * (most - least);
+  const hosts = layout.plants.filter((plant) => plant.isHost);
+  // Not beside the empty chrysalis, or she would have nothing to look for.
+  const chosen: { x: number; z: number }[] = [layout.pupationStem];
+  const picked = new Set<string>();
+  while (picked.size < Math.min(tallCount, hosts.length)) {
+    let best = hosts[0];
+    let bestGap = -1;
+    for (const plant of hosts) {
+      if (picked.has(plant.id)) continue;
+      const gap = Math.min(...chosen.map((at) => Math.hypot(at.x - plant.x, at.z - plant.z)));
+      if (gap > bestGap) [best, bestGap] = [plant, gap];
+    }
+    picked.add(best.id);
+    chosen.push(best);
+  }
+  return {
+    ...layout,
+    plants: layout.plants.map((plant) =>
+      plant.isHost ? { ...plant, size: between(picked.has(plant.id) ? tall : low) } : plant,
+    ),
+  };
+}
+
+/** Open country with the food plant in separate patches. */
+export interface PatchyLayout extends WorldLayout {
+  patches: GrassPatch[];
+}
+
+const TUFTS_PER_PATCH = 3;
+
+/**
+ * The same clearing with open grassland round it, for a female who scatters her
+ * eggs. The food plant grows in thick patches, and `plants` flowers stand between
+ * them, besides the ones already in the clearing.
+ * Everything the caterpillar knew is still where it was.
+ */
+export function openGrassland(
+  layout: WorldLayout,
+  species: SpeciesConfig,
+  { radius, plants }: NonNullable<HabitatConfig['range']>,
+  { patches: count, size, gap }: ScatterRules,
+): PatchyLayout {
+  const rand = mulberry32(layout.seed ^ 0xfe5c);
+  const [grass] = species.hostPlants;
+  const { pupationStem } = layout;
+  const wide: PatchyLayout = {
+    ...layout,
+    gladeRadius: radius,
+    plants: [...layout.plants],
+    patches: [],
+  };
+  const far = radius - 3;
+  // Leaves the empty chrysalis in the open.
+  const occupied: PlacedCircle[] = [{ x: pupationStem.x, z: pupationStem.z, r: 0.5 }];
+
+  function addPatch(at: { x: number; z: number }, r: number) {
+    const patch = { id: `patch-${wide.patches.length}`, x: at.x, z: at.z, radius: r };
+    wide.patches.push(patch);
+    occupied.push({ ...at, r: r + gap / 2 });
+    const first = rand() * Math.PI * 2;
+    let tufts = 0;
+    for (let attempt = 0; attempt < 30 && tufts < TUFTS_PER_PATCH; attempt++) {
+      const angle = first + (attempt / TUFTS_PER_PATCH) * Math.PI * 2 + (rand() - 0.5) * 0.7;
+      const out = r * (0.35 + 0.35 * rand());
+      const x = at.x + Math.cos(angle) * out;
+      const z = at.z + Math.sin(angle) * out;
+      // Something may have grown here since the caterpillar's day.
+      if (wide.plants.some((plant) => Math.hypot(plant.x - x, plant.z - z) < 1.2)) continue;
+      wide.plants.push({
+        id: `${patch.id}-tuft-${tufts++}`,
+        kind: grass.id,
+        isHost: true,
+        x,
+        z,
+        rotation: rand() * Math.PI * 2,
+        radius: HOST_FEED_RADIUS,
+        solidRadius: grass.stalkRadius,
+        bitesTotal: grass.bites,
+        bitesRemaining: grass.bites,
+      });
+    }
+  }
+
+  // The first is in the middle of the clearing, straight ahead as she takes off.
+  const tufts = layout.plants.filter((plant) => plant.isHost);
+  const middle = tufts.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  addPatch(middle ?? { x: 0, z: 0 }, size[0]);
+  const inner = 13;
+  // A turn of the golden angle at a time spreads them evenly, with no rows.
+  for (let i = 0; i < count - 1; i++) {
+    const r = size[0] + rand() * (size[1] - size[0]);
+    const most = far - r;
+    const out = Math.sqrt(inner ** 2 + ((i + 0.5) / (count - 1)) * (most ** 2 - inner ** 2));
+    const at = placeNearAngle(rand, i * 2.39996, out - 2, out + 2, r + gap / 2, most, occupied);
+    if (at) addPatch(at, r);
+  }
+
+  const taken = wide.patches.map(({ x, z, radius: r }) => ({ x, z, r }));
+  for (let i = 0; i < plants; i++) {
+    const flower = species.distractorPlants[i % species.distractorPlants.length];
+    const out = Math.sqrt(inner ** 2 + ((i + 0.5) / plants) * (far ** 2 - inner ** 2));
+    const at = placeNearAngle(rand, i * 2.39996 + 1.2, out - 2, out + 2, 1.6, far, taken);
+    if (!at) continue;
+    taken.push({ ...at, r: 1.6 });
+    wide.plants.push({
+      id: `far-flower-${i}`,
+      kind: flower.id,
+      isHost: false,
+      ...at,
+      rotation: rand() * Math.PI * 2,
+      radius: 1.05,
+      solidRadius: flower.stalkRadius,
+      bitesTotal: 0,
+      bitesRemaining: 0,
+    });
   }
   return wide;
 }
@@ -458,8 +713,13 @@ function buildColliders(
   shelters: readonly ShelterInstance[],
   pupationStem: PupationStem,
   bushes: readonly PerimeterBush[],
+  pools: readonly Pool[],
 ): WorldCollider[] {
   const colliders: WorldCollider[] = [];
+
+  for (const { id, x, z, radius } of pools) {
+    colliders.push({ id, kind: 'pool', x, z, radius, height: 0 });
+  }
 
   for (const plant of plants) {
     colliders.push({

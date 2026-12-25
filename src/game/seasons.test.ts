@@ -7,6 +7,7 @@ import {
   SEASONS_LENGTH,
   seasonsAt,
   type SeasonLook,
+  WEEKS,
 } from './seasons';
 
 const DT = 1 / 60;
@@ -60,6 +61,35 @@ describe('the year in the chrysalis', () => {
     const look = seasonsAt(REGROW_AT);
     expect(look.growth).toBe(0);
     expect(look.light).toBe(0);
+  });
+
+  it('stays in the summer for one that waits only weeks', () => {
+    const titles = new Set<string>();
+    let last = WEEKS.look(0);
+    for (let t = 0; t <= WEEKS.length + DT; t += DT) {
+      const look = WEEKS.look(t);
+      titles.add(WEEKS.title(t));
+      expect(look).toMatchObject({ season: 'summer', autumn: 0, cold: 0, snow: 0, growth: 1 });
+      expect(Math.abs(look.light - last.light) / DT).toBeLessThan(1.4);
+      if (look.emerging > 0.15) expect(look.light).toBe(1);
+      last = look;
+    }
+    expect([...titles]).toEqual(['June', 'July']);
+    expect(WEEKS.look(0).hour).toBeCloseTo(PLAY_HOUR, 6);
+    expect(last.hour).toBeCloseTo(PLAY_HOUR, 6);
+    expect(last.emerging).toBe(1);
+    expect(WEEKS.look(WEEKS.regrowAt).light).toBe(0);
+  });
+
+  it('floods only in the cold half, without a leap, and is dry again before she comes out', () => {
+    let last = 0;
+    for (const [t, look] of year()) {
+      expect(Math.abs(look.flood - last) / DT).toBeLessThan(0.7);
+      if (look.season === 'summer' || t >= EMERGE_AT) expect(look.flood).toBe(0);
+      last = look.flood;
+    }
+    expect(seasonsAt(12.5).flood).toBe(1);
+    expect(WEEKS.look(4).flood).toBe(0);
   });
 
   it('brings her out only once the snow has gone and it is day for good', () => {

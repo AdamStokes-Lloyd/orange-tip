@@ -21,7 +21,7 @@ def export(name, objects, *, vertex_color='MATERIAL'):
     print(name, path.stat().st_size, 'bytes', sum(len(o.data.loop_triangles) for o in objects), 'triangles')
 
 
-def painted(name, geo, coords, pigment, rough):
+def painted(name, geo, coords, pigment, rough, quality=91):
     """Pack a small, reusable colour map. No external dependencies in the .blend."""
     scene = bpy.context.scene
     h,w = pigment.shape[:2]
@@ -31,7 +31,7 @@ def painted(name, geo, coords, pigment, rough):
     img.pixels.foreach_set(pixels.ravel())
     scene.view_settings.view_transform = 'Standard'
     scene.render.image_settings.file_format = 'JPEG'
-    scene.render.image_settings.quality = 91
+    scene.render.image_settings.quality = quality
     with tempfile.TemporaryDirectory() as folder:
         filename = str(Path(folder)/(name+'.jpg'))
         img.save_render(filename)

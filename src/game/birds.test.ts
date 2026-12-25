@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createBirdRules, type Bird, type BirdCall, type BirdMoment } from './birds';
+import { birdsOf, createBirdRules, type Bird, type BirdCall, type BirdMoment, type Haunt } from './birds';
 import { SEASONS_LENGTH, seasonsAt } from './seasons';
 
 const SPRING: BirdMoment = { season: 'spring', light: 1, yearPassing: false };
@@ -14,8 +14,9 @@ function listen(
   momentAt: (t: number) => BirdMoment,
   seed = 7,
   seconds: (bird: Bird) => number = () => 3,
+  haunt: Haunt = 'woodland',
 ) {
-  const rules = createBirdRules(rolls(seed));
+  const rules = createBirdRules(haunt, rolls(seed));
   const heard: (BirdCall & { at: number; season: string; light: number })[] = [];
   for (let t = 0; t < length; t += 1 / 60) {
     const moment = momentAt(t);
@@ -58,6 +59,22 @@ it('gives the year an owl on two nights, a robin in the cold, and a chorus in sp
       expect(new Set(birds)).toEqual(new Set(['robin']));
     }
     expect(day.some((call) => call.season === 'spring')).toBe(true);
+  }
+});
+
+it('gives open country its own birds, and lets it fall silent for the winter', () => {
+  const during = (haunt: Haunt) => listen(SEASONS_LENGTH, yearAt, 3, undefined, haunt);
+  const cold = (haunt: Haunt) =>
+    during(haunt).filter((call) => call.season === 'autumn' || call.season === 'winter');
+  expect(cold('moor')).toEqual([]);
+  expect(cold('downland').every((call) => call.bird === 'tawny-owl')).toBe(true);
+  expect(new Set(cold('fen').map((call) => call.bird))).toEqual(new Set(['cettis-warbler']));
+  const morning = (haunt: Haunt) =>
+    new Set(listen(240, () => SPRING, 5, undefined, haunt).map((call) => call.bird));
+  expect(morning('moor')).toEqual(new Set(['curlew', 'skylark', 'meadow-pipit', 'cuckoo']));
+  expect(morning('fen').size).toBe(5);
+  for (const haunt of ['moor', 'downland', 'fen'] as const) {
+    for (const bird of morning(haunt)) expect(birdsOf(haunt)).toContain(bird);
   }
 });
 

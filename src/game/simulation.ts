@@ -8,13 +8,23 @@ import {
   type PlantKind,
   type SpeciesConfig,
 } from '../data/species';
-import {
-  resolveCircleCollisions,
-  type CollisionContact,
-  type WorldCollider,
-} from './collision';
+import type { CollisionContact, WorldCollider } from './collision';
 import { planClimb, type Climb } from './climb';
 import { isUnder } from './cover';
+import {
+  crawl,
+  createInitialCaterpillar,
+  createInitialStats,
+  keepClear,
+  moult,
+} from './larva';
+import { createHorn, type HornState } from './horn';
+import type { NightClock } from './night';
+import { createNightSimulation, type Footing, type Posture } from './nightSimulation';
+import { createShowers, type Showers, type ShowerState } from './showers';
+import { createSpiders, type Spider } from './spiders';
+import type { GrassStem } from './stems';
+import type { SwoopState } from './swoop';
 import { createWasp, type PredatorSimState } from './wasp';
 import {
   createWorldLayout,
@@ -39,6 +49,8 @@ export interface SimInput {
   wishZ: number;
   /** True while the player is holding Hide / Freeze. */
   hideHeld: boolean;
+  /** The stick's own up (1) and down (-1), for going up and down a stem. */
+  climb?: number;
 }
 
 export interface CaterpillarState {
@@ -76,6 +88,30 @@ export interface CaterpillarState {
   graceTimer: number;
   /** Reserved for future species like Cinnabar moth feeding on ragwort. */
   toxicity: number;
+  /** True while the horn behind its head is raised, if it has one. */
+  hornOut?: boolean;
+  /** Set for one that climbs: how it is holding on. */
+  posture?: Readonly<Posture>;
+}
+
+/** What only a caterpillar of the night has to do with. */
+export interface NightState {
+  readonly clock: NightClock;
+  readonly bird: Readonly<SwoopState>;
+  readonly stems: readonly GrassStem[];
+  readonly footing: Footing;
+  /** How far up a stem it is. */
+  readonly height: number;
+  /** The leaf it is eating. */
+  readonly eating: Readonly<{ stem: number; leaf: number }> | null;
+  readonly caughtBy: 'beetle' | 'bird' | null;
+}
+
+/** What only a caterpillar of the fen has to do with. */
+export interface FenState {
+  readonly horn: Readonly<HornState>;
+  readonly spiders: readonly Readonly<Spider>[];
+  readonly weather: Readonly<ShowerState>;
 }
 
 export interface RunStats {
@@ -101,6 +137,23 @@ export type GameEvent =
   | { type: 'pupation_ready' }
   | { type: 'pupating_started' }
   | { type: 'pupation_complete' }
+  // The rest happen only to a caterpillar that climbs by night.
+  | { type: 'climbing' }
+  | { type: 'let_go' }
+  | { type: 'landed' }
+  | { type: 'first_light' }
+  | { type: 'sunrise' }
+  | { type: 'nightfall' }
+  | { type: 'bird_seen' }
+  | { type: 'bird_missed' }
+  // And these only to one that lives among spiders, in the rain.
+  | { type: 'spider_stirs' }
+  | { type: 'horn_raised' }
+  /** Tapped again before it had rested. */
+  | { type: 'horn_tired' }
+  | { type: 'horn_worked' }
+  | { type: 'rain_starts' }
+  | { type: 'rain_stops' }
   | { type: 'game_over' };
 
 export interface GameSimulation {
@@ -118,20 +171,19 @@ export interface GameSimulation {
   readonly activeContacts: readonly CollisionContact[];
   readonly pupationProgress: number;
   readonly stats: Readonly<RunStats>;
+  /** Null by day. */
+  readonly night: NightState | null;
+  /** Null everywhere but in the fen. */
+  readonly fen: FenState | null;
   start(): void;
   reset(newSeed?: number): void;
   step(dt: number, input: SimInput): GameEvent[];
 }
 
-// Asymmetric proleg grip: brisk acceleration, crisp mossy braking when stopping/hiding.
-const ACCEL_EASE = 8.0;
-const BRAKE_EASE = 16.0;
-const HIDE_BRAKE_EASE = 24.0;
-
 export const MUNCH_DURATION = 20 / 24; // One Feed cycle at the Blender scene frame rate.
 const WRONG_PLANT_COOLDOWN = 4.0;
 const OPEN_HIDE_HINT_COOLDOWN = 6.0;
-const PUPATION_DURATION = 7.2;
+export const PUPATION_DURATION = 7.2;
 /** Pupation progress when the climb ends and the larva starts to spin its girdle. */
 export const PUPATION_CLIMB_END = 0.38;
 /**
@@ -154,9 +206,11 @@ export function isLarvaVisible(pupationProgress: number): boolean {
 export function isChrysalisVisible(pupationProgress: number): boolean {
   return pupationProgress >= PUPATION_CHRYSALIS;
 }
+const DRY: ShowerState = { rain: 0, wet: 0, cloud: 0, rainbow: 0, untilRain: Infinity };
 const SHELTER_FRINGE_GRACE = 0.22;
 const GRACE_DURATION = 2.4;
-const GLADE_MARGIN = 0.55;
+/** It rears up to raise its horn, and hardly moves along meanwhile. */
+const HORN_PACE = 0.2;
 /** Below this speed a hiding caterpillar counts as still. */
 const STILL_SPEED = 0.08;
 
@@ -165,6 +219,7 @@ export function createGameSimulation(
   habitat: HabitatConfig,
   seed: number = Date.now(),
 ): GameSimulation {
+  if (species.night) return createNightSimulation(species, habitat, seed);
   let layout = createWorldLayout(species, habitat, seed);
   let phase: GamePhase = 'title';
   let pupationTimer = 0;
@@ -178,8 +233,21 @@ export function createGameSimulation(
   let climb: Climb | null = null;
 
   const caterpillar: CaterpillarState = createInitialCaterpillar(species);
-  const wasp = createWasp(species.predator, layout);
+  const spiders = species.horn ? createSpiders(species.predator, species.horn, layout) : null;
+  const wasp = spiders ?? createWasp(species.predator, layout);
+  const horn = species.horn ? createHorn(species.horn) : null;
+  let showers: Showers | null = habitat.showers ? createShowers(habitat.showers, seed) : null;
   const stats: RunStats = createInitialStats();
+  const fen: FenState | null =
+    spiders && horn && {
+      horn: horn.state,
+      get spiders() {
+        return spiders.all;
+      },
+      get weather() {
+        return showers?.state ?? DRY;
+      },
+    };
 
   function resetState(newSeed: number, nextPhase: GamePhase) {
     layout = createWorldLayout(species, habitat, newSeed);
@@ -192,14 +260,19 @@ export function createGameSimulation(
     prevContactIds = new Set<string>();
 
     Object.assign(caterpillar, createInitialCaterpillar(species));
+    caterpillar.hornOut = false;
     wasp.reset(layout);
+    horn?.reset();
+    if (habitat.showers) showers = createShowers(habitat.showers, newSeed);
     Object.assign(stats, createInitialStats());
-
   }
 
   function step(rawDt: number, input: SimInput): GameEvent[] {
     const dt = Math.max(0, Math.min(0.05, rawDt));
     const events: GameEvent[] = [];
+    // The weather waits for the first step, like everything else that is new.
+    const change = phase === 'title' ? null : showers?.step(dt);
+    if (change) events.push({ type: change });
 
     if (phase === 'title' || phase === 'complete' || phase === 'caught') {
       activeContacts = [];
@@ -251,6 +324,7 @@ export function createGameSimulation(
       openHideHintTimer = Math.max(0, openHideHintTimer - dt);
     }
 
+    if (horn) input = useHorn(dt, input, events);
     updateCaterpillarMovement(dt, input, events);
     updateShelterState(dt, input.hideHeld, events);
     updateFeeding(dt, events);
@@ -264,66 +338,31 @@ export function createGameSimulation(
     return events;
   }
 
+  /** Once it is big, the button that made it lie still raises the horn instead. */
+  function useHorn(dt: number, input: SimInput, events: GameEvent[]): SimInput {
+    const done = horn!.step(dt, input.hideHeld, caterpillar.instar);
+    if (done === 'raised') events.push({ type: 'horn_raised' });
+    else if (done === 'tired') events.push({ type: 'horn_tired' });
+    caterpillar.hornOut = horn!.state.out > 0;
+    if (!horn!.state.grown) return input;
+    const pace = caterpillar.hornOut ? HORN_PACE : 1;
+    return {
+      ...input,
+      wishX: input.wishX * pace,
+      wishZ: input.wishZ * pace,
+      hideHeld: false,
+    };
+  }
+
   function updateCaterpillarMovement(
     dt: number,
     input: SimInput,
     events: GameEvent[],
   ) {
-    const push = Math.min(1, Math.hypot(input.wishX, input.wishZ));
-    caterpillar.isHiding = input.hideHeld;
-
-    let targetSpeed = 0;
-    // Holding Hide curls the caterpillar down and slows movement to a quiet creep.
-    const speedFactor = input.hideHeld ? 0.16 : 1;
-    // Limit turning rate while hiding so segments don't knot in place.
-    const effectiveTurnSpeed = input.hideHeld
-      ? species.turnSpeed * 0.25
-      : species.turnSpeed;
-
-    if (push > 0.01) {
-      const nx = input.wishX / push;
-      const nz = input.wishZ / push;
-      // yaw = 0 faces world -Z; positive yaw turns clockwise towards +X.
-      const desiredYaw = Math.atan2(nx, -nz);
-      let turn = desiredYaw - caterpillar.yaw;
-      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-      const maxTurn = effectiveTurnSpeed * dt;
-      caterpillar.yaw += Math.max(-maxTurn, Math.min(maxTurn, turn));
-
-      const facing = Math.max(0.32, Math.cos(turn));
-      targetSpeed = species.maxSpeed * push * facing * speedFactor;
-    }
-
-    // Asymmetric proleg grip: quick braking on moss, instant halt when hiding.
-    const easeRate = input.hideHeld
-      ? HIDE_BRAKE_EASE
-      : targetSpeed < caterpillar.speed
-        ? BRAKE_EASE
-        : ACCEL_EASE;
-    const ease = 1 - Math.exp(-easeRate * dt);
-    caterpillar.speed += (targetSpeed - caterpillar.speed) * ease;
-    if (caterpillar.speed < 0.001) caterpillar.speed = 0;
-
-    const rawX = caterpillar.x + Math.sin(caterpillar.yaw) * caterpillar.speed * dt;
-    const rawZ = caterpillar.z - Math.cos(caterpillar.yaw) * caterpillar.speed * dt;
-
-    // Resolve solid collisions against plant stalks, shelter crowns, woody stem, bushes, and glade edge.
-    const resolved = resolveCircleCollisions(
-      rawX,
-      rawZ,
-      caterpillar.bodyRadius,
-      layout.colliders,
-      layout.gladeRadius,
-      GLADE_MARGIN,
-    );
-
-    caterpillar.x = resolved.x;
-    caterpillar.z = resolved.z;
-    caterpillar.y = 0;
-    activeContacts = resolved.contacts;
+    activeContacts = crawl(dt, caterpillar, input, species, layout);
 
     const currentIds = new Set<string>();
-    for (const contact of resolved.contacts) {
+    for (const contact of activeContacts) {
       currentIds.add(contact.colliderId);
       if (!prevContactIds.has(contact.colliderId)) {
         events.push({ type: 'collision', contact });
@@ -355,6 +394,7 @@ export function createGameSimulation(
     if (
       hideHeld &&
       !insideCover &&
+      !horn &&
       wasp.state.state === 'warning' &&
       openHideHintTimer <= 0
     ) {
@@ -369,12 +409,13 @@ export function createGameSimulation(
       caterpillar.isHiding &&
       !caterpillar.inShelter &&
       caterpillar.speed < STILL_SPEED &&
-      layout.plants.some(
+      // A small one that passes for a bird dropping can lie still anywhere.
+      (!!horn || layout.plants.some(
         (plant) =>
           plant.isHost &&
           plant.bitesRemaining > 0 &&
           Math.hypot(caterpillar.x - plant.x, caterpillar.z - plant.z) <= plant.radius,
-      );
+      ));
   }
 
   function clearBite() {
@@ -491,37 +532,12 @@ export function createGameSimulation(
   }
 
   function checkInstarUpgrade(events: GameEvent[]) {
-    let targetInstar = 1;
-    for (let i = 0; i < species.instarThresholds.length; i++) {
-      if (caterpillar.growth >= species.instarThresholds[i]) {
-        targetInstar = i + 1;
-      }
+    const shed = moult(caterpillar, species);
+    for (const instar of shed) {
+      events.push({ type: 'instar_up', instar, note: species.instarNotes[instar - 1] });
     }
-    let grew = false;
-    while (caterpillar.instar < targetInstar) {
-      caterpillar.instar += 1;
-      caterpillar.bodyScale = species.instarScales[caterpillar.instar - 1];
-      caterpillar.bodyRadius = species.baseBodyRadius * caterpillar.bodyScale;
-      grew = true;
-      events.push({
-        type: 'instar_up',
-        instar: caterpillar.instar,
-        note: species.instarNotes[caterpillar.instar - 1],
-      });
-    }
-    if (grew) {
-      // Immediately push the newly grown body cleanly outside any adjacent stalk.
-      const resolved = resolveCircleCollisions(
-        caterpillar.x,
-        caterpillar.z,
-        caterpillar.bodyRadius,
-        layout.colliders,
-        layout.gladeRadius,
-        GLADE_MARGIN,
-      );
-      caterpillar.x = resolved.x;
-      caterpillar.z = resolved.z;
-    }
+    // Immediately push the newly grown body cleanly outside any adjacent stalk.
+    if (shed.length > 0) keepClear(caterpillar, layout);
   }
 
   function updatePupationCheck(events: GameEvent[]) {
@@ -549,8 +565,18 @@ export function createGameSimulation(
   }
 
   function updatePredator(dt: number, events: GameEvent[]) {
+    const about = horn && {
+      rain: showers?.state.rain ?? 0,
+      grown: horn.state.grown,
+      hornOut: horn.state.out > 0,
+    };
     wasp.hunt(dt, caterpillar, (outcome) => {
-      if (outcome === 'noticed') {
+      if (outcome === 'stirs') {
+        events.push({ type: 'spider_stirs' });
+      } else if (outcome === 'repelled') {
+        stats.strikesDodged += 1;
+        events.push({ type: 'horn_worked' });
+      } else if (outcome === 'noticed') {
         events.push({ type: 'predator_warning' });
       } else if (outcome === 'struck') {
         events.push({ type: 'predator_strike' });
@@ -572,7 +598,7 @@ export function createGameSimulation(
           events.push({ type: 'game_over' });
         }
       }
-    });
+    }, about ?? undefined);
   }
 
   return {
@@ -605,6 +631,10 @@ export function createGameSimulation(
       return Math.min(1, pupationTimer / PUPATION_DURATION);
     },
     stats,
+    night: null,
+    get fen() {
+      return fen;
+    },
     start() {
       if (phase === 'title') {
         phase = 'playing';
@@ -620,43 +650,4 @@ export function createGameSimulation(
 function smoothstep(t: number): number {
   const x = Math.max(0, Math.min(1, t));
   return x * x * (3 - 2 * x);
-}
-
-function createInitialCaterpillar(species: SpeciesConfig): CaterpillarState {
-  const initialScale = species.instarScales[0];
-  return {
-    x: 0,
-    z: 0,
-    y: 0,
-    yaw: 0,
-    speed: 0,
-    bodyRadius: species.baseBodyRadius * initialScale,
-    growth: 0,
-    instar: 1,
-    bodyScale: initialScale,
-    isHiding: false,
-    inShelter: false,
-    isHidden: false,
-    isBlending: false,
-    hiddenDuration: 0,
-    isMunching: false,
-    munchProgress: 0,
-    munchTargetId: null,
-    onEatenPlant: false,
-    vitality: species.maxVitality,
-    maxVitality: species.maxVitality,
-    graceTimer: 0,
-    toxicity: 0,
-  };
-}
-
-function createInitialStats(): RunStats {
-  return {
-    hostBitesTaken: 0,
-    plantsFinished: 0,
-    wrongPlantsTouched: 0,
-    strikesDodged: 0,
-    hitsTaken: 0,
-    elapsedSeconds: 0,
-  };
 }

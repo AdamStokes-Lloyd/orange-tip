@@ -95,7 +95,7 @@ Sixty simulated flights each, 25 December 2026: following the stream wins every 
 
 The grass and heather used to spring up a short way ahead of him, which Adam noticed. On the moor they now fade in grain by grain, further off (`src/fadeIn.ts`).
 
-**Made of code or borrowed until it has models:** the caterpillar is the Orange-tip's, recoloured in `src/caterpillarCoat.ts`. It has no tufts of hair. The cocoon, bramble, bog asphodel, birch bark, gorse, birches, boulders and heather carpet are all built or painted in code. The two moths and the flowering heather are Astra's models.
+**Models:** the caterpillar, cocoon, plants, birch and both moths have models of their own ([how they were made](../art/orange-tip/README.md)). The boulders and the heather carpet are built in code.
 
 **Not certain:**
 
@@ -103,6 +103,100 @@ The grass and heather used to spring up a short way ahead of him, which Adam not
 - Whether a female stops giving off scent once she has paired. The game does not claim it: another male is simply there already.
 - The adults cannot feed. [A UK breeder's care page](https://bugsandbutterflies.uk/pages/emperor-moth-care) says they have no working mouthparts, which agrees with the sources in the species list. Butterfly Conservation does not say either way.
 - The falling leaves in autumn are the woodland's oak leaves.
+
+## The Marbled White level
+
+Level three, built on 25 December 2026. Its one new idea is the climb: up a tall grass stem to feed in the dark, and back down before the sun rises. Adam wondered whether climbing should be in the first level. It is here instead, so that the first level stays the simplest one, and because this caterpillar really does live like that.
+
+**What it does in life**, and so in the game ([UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=galathea), [Butterfly Conservation](https://butterfly-conservation.org/butterflies/marbled-white)):
+
+- It hatches in summer, sleeps until spring without eating, and hides at the foot of the grass by day once it is large.
+- When disturbed it lets go, falls and rolls into a ring.
+- The chrysalis lies loose on the ground in moss for about three weeks. The butterfly then climbs a dry stalk to spread her wings.
+- She scatters her eggs over the grass, from a perch or on the wing.
+
+**The night.** The rules are in `src/game/nightSimulation.ts`. The other levels do not use it.
+
+- Pushing into a tuft takes hold of its stem. Up climbs and down turns round and comes back. It stops at each leaf until the leaf is eaten.
+- A night is 38 seconds. The birds start to sing 11 seconds before sunrise. A dial under the goal shows the moon crossing.
+- Anywhere above the foot of the stem, **Hide** becomes **Let go**. The fall is the quick way down, and it lies in a ring for a moment afterwards.
+- A Violet Ground Beetle hunts on the ground, so the safe place from one danger is the wrong place for the other.
+- After sunrise a small brown bird comes for anything still in the open. Holding Hide at the foot of a tuft sleeps through the day, and puts one wound right.
+
+Forty simulated crawls for each kind of player, 25 December 2026:
+
+| Player | Time | Nights | Hits |
+| --- | --- | --- | --- |
+| Climbs down | 70 s | 2.0 | 0 |
+| Lets go | 67 s | 2.0 | 0 |
+| Slow hands | 77 s | 2.4 | 0 |
+| Ignores the beetle | 70 s | 2.1 | 0.7 |
+| Ignores the dawn | 57 s, but the bird catches 13 of 40 | 1.0 | 2.1 |
+
+**The flight.** She drops 18 eggs over ten patches of red grass, three to a patch. An egg keeps some of her speed, so she has to let go early. In 300 simulated flights each, players who catch nearly every wind always finish, in 75 seconds. Those who catch half finish 99% of the time in 117 seconds. Those who catch none finish 42% of the time in 148 seconds.
+
+**The downs** (`src/downland.ts`, `src/downlandPlants.ts`, `src/downlandSky.ts`) are a carpet of clumps cut from one painted sheet. Only those near the camera and in front of it are drawn, so the level is lighter than the moor. The night sky is drawn from the time on the clock.
+
+**Not certain:**
+
+- No source gives the number of skins it sheds. The game uses five stages, as for the other species.
+- No source names its predators. The beetle and the bird are our inference, from [what the beetle eats](https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/beetles/violet-ground-beetle) and from birds that feed in open grassland. The bird is not named in the game.
+- No source describes this species climbing a stalk to dry its wings. Butterflies in general do.
+- The leaves are drawn wider than fescue leaves, so that they can be seen at night.
+- How dark the night should be. It has been judged only on a computer screen, and needs a real phone, outdoors too.
+
+## The Swallowtail level
+
+Level four, begun on 25 December 2026. Its new idea is a change of skin that changes the rules. A small caterpillar is safe when it lies still, because it looks like a bird dropping. After its third moult it is bright green and hides from nobody, but it has a horn.
+
+**What it does in life**, and so in the game ([UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=machaon), [Butterfly Conservation](https://butterfly-conservation.org/butterflies/swallowtail)):
+
+- In Britain it breeds only in the Norfolk Broads, and its caterpillar eats only Milk-parsley.
+- The young caterpillar looks like a bird dropping. After the third moult it has bright warning colours.
+- When alarmed it pushes out a forked orange horn behind its head, which smells like rotting pineapple. In swallowtails generally this horn [works against ants and small spiders](https://en.wikipedia.org/wiki/Osmeterium).
+- The chrysalis is low on a stem, held by a silk girdle.
+- The female picks plants that stand in the open, and lays her eggs one at a time. She likes pink flowers such as Ragged-Robin, and goes on beating her wings while she drinks.
+
+**The crawl.** The rules are in `src/game/spiders.ts`, `src/game/horn.ts` and `src/game/showers.ts`. The other levels do not use them.
+
+- Eight stretch-spiders each lie along a stem and feel for footsteps. Walking wakes one quickly and eating wakes it slowly. Keeping still lets it settle again.
+- The ring on the ground is as far as a spider feels, and also as far as it chases.
+- Up to the third moult, **Hide** makes the caterpillar lie still. After it, the same button is **Horn**. It works only on a spider that is already close, stays out for a second, and then has to rest.
+- Rain drums on the leaves, so the spiders feel nothing until it stops. It is the time to cross open ground.
+
+Sixty simulated crawls for each kind of player, 25 December 2026:
+
+| Player | Time | Hits | Caught |
+| --- | --- | --- | --- |
+| Careful | 71 s | 0 | 0 |
+| Quick | 64 s | 0 | 0 |
+| Slow hands | 65 s | 0 | 0 |
+| Runs away and never uses the horn | 72 s | 0.6 | 1 |
+| Raises the horn too early | 64 s | 2.4 | 30 |
+| Takes no notice of the spiders | 59 s | 2.9 | 52 |
+
+**The flight.** She lays five eggs, one to a plant, and only on the tallest Milk-parsley. A low one is refused with a reason. Nectar comes slowly when she sits still and quickly when she keeps her wings beating, so **Left** and **Right** in turn fill her up. Flying in the rain costs more strength.
+
+A hundred simulated flights for each kind of player, 25 December 2026. The first settings were far too long (200 seconds for an average player), so the fen was made a little smaller, with more tall plants:
+
+| Player | Lays all five | Time |
+| --- | --- | --- |
+| Catches most winds | 100% | 73 s |
+| Catches half | 98% | 118 s |
+| Catches half, and cannot tell tall plants from low | 97% | 155 s |
+| Catches none, and beats her wings to drink | 86% | 147 s |
+| Catches none, and sits still to drink | 76% | 171 s |
+| Catches none, and waits on a flower while it rains | 92% | 148 s |
+| Catches half, and never drinks | 48% | 74 s |
+| Catches none, and never drinks | 9% | 66 s |
+
+**Not certain:**
+
+- No source we found says that stretch-spiders eat this caterpillar. They are common in damp places and [catch insects in a loose web](https://en.wikipedia.org/wiki/Tetragnatha_extensa). Hunting on foot by feeling for steps is the game's own idea.
+- Rain hiding footsteps is the game's own idea too.
+- How long the chrysalis can stay under water. [One article](https://www.discoverwildlife.com/animal-facts/insects-invertebrates/facts-about-swallowtail-butterfly/) says long periods, and a newspaper report about the floods of 2024 says short ones. The game says only "a spell".
+- She lays on the flower head here, where she and her egg can be seen. In life the egg is stuck [under a leaf](https://www.ukbutterflies.co.uk/species.php?species=machaon). It is round and yellow, as in the game.
+- The game lets her refuse a low plant. The sources say she prefers plants in the open, not that she never uses others.
 
 ## Weather, seasons, and wet levels
 
@@ -127,7 +221,11 @@ Adam's note, 24 December 2026: the game probably needs more sound. That could be
 - Spring has all six day birds. Summer thins to wren and chiffchaff, and only the robin sings through autumn and winter. A tawny owl calls on the first two nights of the year in the chrysalis.
 - Each bird keeps one perch, so its song stays in one place as the camera turns.
 - They fall silent as the wasp comes near and start again once it has gone. That keeps the hum clear, and the hush is a warning too.
-- Later levels can have their own birds: curlew or skylark for upland, nightjar for a night level.
+- Since 25 December 2026 each place has its own birds. The moor has curlew, skylark, meadow pipit and cuckoo. The downs have skylark, yellowhammer and meadow pipit, with blackbird and song thrush joining in at dawn. The fen has reed and sedge warblers, reed bunting, cuckoo and Cetti's warbler. Only the birds of the level being played are fetched.
+- A nightjar would suit a night level.
+- The new recordings were chosen from pictures of their sound. Nobody has listened to them in the game yet.
+
+**Rain** is made in code (`src/rainSound.ts`), and is set a little quieter than the birds.
 - The mix has been measured but not yet judged by ear.
 
 **Music** is still to do. The breeze, hum and effects are made in code in `src/audio.ts`. A few soft notes at big moments may suit the calm better than a constant loop. Any recording must allow use in a game that might one day be sold, and nothing may cover the wasp's hum.
@@ -258,6 +356,15 @@ Adam's thinking on 24 December 2026 leans towards a slight, gradual rise. A full
 How many levels a full game should have is a separate open question, [below](#open-question-how-many-levels).
 
 Whichever way it goes, Version 1 should remain a fair, readable first clearing. Do not ramp this level while the question is open.
+
+**How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. The balance is still to be decided. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
+
+| Level | Catches most winds | Catches half |
+| --- | --- | --- |
+| 3, Marbled White | 2 min 25 s | 3 min 7 s |
+| 4, Swallowtail | 2 min 24 s | 3 min 2 s |
+
+A suggestion, not agreed yet: keep most levels at two to three minutes, and make every fourth or fifth one a longer journey of five or six. A long one should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
 
 ## Open question: how many levels
 
