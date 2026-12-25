@@ -18,16 +18,20 @@ The playable Orange-tip uses the [Stride rig](../art/orange-tip/README.md). It h
 
 ### The wasp
 
-The game draws a simple stand-in until `"predator.common_wasp"` in the manifest has a `"glb"`. The model needs:
+The [common wasp](../art/orange-tip/README.md#common-wasp) uses the `firstLight` marker to preserve its flight origin. The game uses the procedural body if the file is missing. For a replacement, keep these features.
 
 - **Facing and origin.** Head towards **-Z**, wings level, flying pose with the legs hanging. The game places the middle of the body on the flight path, so keep `yOffset` at about minus half of the total height.
 - **Two wing objects named `WingLeft` and `WingRight`** (left and right as the wasp sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rocks them about their own Z axis to make the blur. Leave them out and the wasp still flies, but its wings stay still.
 - **Size.** The stand-in is about 1.2 units long, a little under half of a full-grown caterpillar. `targetHeight` sets the scale from the model's height, wings and legs included.
 - **View from above.** Players often see it from overhead, so the yellow and black bands on the back matter most.
 
+### The climbing stem
+
+The [cane](../art/orange-tip/README.md#the-climbing-cane) uses `habitat.pupation_stem`. Keep its origin at ground level, the bark radius at 0.16 through height 1.5 and the main fork towards -X. The ring and beacon belong to the game.
+
 ### The chrysalis
 
-The game draws a simple stand-in until `"chrysalis.orange_tip"` has a `"glb"`.
+The [supplied case](../art/orange-tip/README.md#orange-tip-chrysalis) uses `ThornCase` for the fitted silk, colour wash and upright handover. Its `CaseLid` pivots about local Z on the outer lip. The `firstLight` marker keeps these authored transforms. For a generic replacement, use the following settings.
 
 - **Colour it fresh green.** The game darkens it to brown over the year, then to pale and papery once it is empty.
 - **Leave out the silk.** The game spins the girdle round it.
@@ -36,12 +40,12 @@ The game draws a simple stand-in until `"chrysalis.orange_tip"` has a `"glb"`.
 
 ### The butterflies
 
-Two models, `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. The game draws painted stand-ins until they arrive.
+The [adult Blender scenes](../art/orange-tip/README.md#adult-orange-tips) supply `"butterfly.orange_tip_female"` and `"butterfly.orange_tip_male"`. A missing model falls back to a painted butterfly of the same sex.
 
 - **The player is the female.** Her wing tips are grey-black, with no orange. Only the male has orange tips. Both have the mottled green underside, which shows when the wings close on a flower.
 - **Facing and origin.** Head towards **-Z**, wings spread flat, body level, middle of the body at the origin of the flight path.
-- **Two wing objects named `WingLeft` and `WingRight`** (left and right as she sees them). Each joins its forewing and hindwing, with the origin at the hinge. The game rotates them about their own Z axis to beat, glide and close.
-- **Size.** The stand-ins are about 2 units across. `targetHeight` scales from the model's height with its wings flat, so adjust it until the span matches.
+- **Wing hinges.** The game rotates `WingLeft` and `WingRight` about their local Z axes to beat, glide and close. The optional children `ForeLeft`, `HindLeft`, `ForeRight` and `HindRight` sweep back independently and use the `Flex` shape key. The `Legs` and `Proboscis` meshes use `Perch` and `Sip` respectively.
+- **Size.** The supplied wings span about 2 units. The `firstLight` marker preserves the authored scale and thorax origin. For unmarked replacements, adjust `targetHeight` and `yOffset` with the wings spread.
 - **View from behind and above.** That is how players see her nearly all the time.
 
 ## 2. Drop the `.glb` into `public/models/`
@@ -65,4 +69,4 @@ Change the matching `"glb"` field from `null` to its relative path:
 }
 ```
 
-The asset loader automatically scales your mesh to match `targetHeight`, sits its base cleanly on `y = 0`, applies `yOffset` and `rotationY`, and falls back to the built-in procedural mesh if a file is missing or fails to load.
+For unmarked assets, the loader automatically scales your mesh to match `targetHeight`, sits its base cleanly on `y = 0`, applies `yOffset` and `rotationY`, and falls back to the built-in procedural mesh if a file is missing or fails to load.

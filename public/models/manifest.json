@@ -8,7 +8,7 @@
       "rotationY": 0
     },
     "chrysalis.orange_tip": {
-      "glb": null,
+      "glb": "./models/orange-tip-case.glb",
       "targetHeight": 0.9,
       "yOffset": -0.45,
       "rotationY": 0
@@ -31,6 +31,14 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "habitat.pupation_stem": {
+      "glb": "./models/pupation-stem.glb",
+      "targetHeight": 2.7
+    },
+    "habitat.meadow": {
+      "glb": "./models/meadow-grasses.glb",
+      "targetHeight": 1.7
+    },
     "habitat.hedgerow": {
       "glb": "./models/woodland-hedge.glb",
       "targetHeight": 1.6
@@ -48,20 +56,22 @@
       "rotationY": 0
     },
     "predator.common_wasp": {
-      "glb": null,
+      "glb": "./models/common-wasp.glb",
       "targetHeight": 0.6,
       "yOffset": -0.35,
       "rotationY": 0
     },
     "butterfly.orange_tip_female": {
-      "glb": null,
+      "glb": "./models/orange-tip-female.glb",
       "targetHeight": 0.4,
+      "later": true,
       "yOffset": -0.2,
       "rotationY": 0
     },
     "butterfly.orange_tip_male": {
-      "glb": null,
+      "glb": "./models/orange-tip-male.glb",
       "targetHeight": 0.4,
+      "later": true,
       "yOffset": -0.2,
       "rotationY": 0
     }

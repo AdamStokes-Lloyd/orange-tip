@@ -1,5 +1,17 @@
 # Woodland Edge — First Light
 
+## Meadow grasses
+
+[Previous edge](meadow-grasses/before.jpg) · [Meadow](meadow-grasses/meadow.jpg) · [Nodding ear](meadow-grasses/ear.jpg) · [Open panicle](meadow-grasses/panicle.jpg) · [Autumn](meadow-grasses/autumn.jpg) · [Winter](meadow-grasses/winter.jpg)
+
+Open [Meadow grasses.blend](Meadow%20grasses.blend) in Blender 4.5 to edit the three forms. Adam’s photos of the pale seed head and the moth on a bowed stem guided the folded husks and arch of the ear. The wider views suggested a second, open spray of reddish spikelets rising above a mix of green blades and curled straw. The [construction script](meadow_grasses.py) exports the three meshes at a common root before arranging them side by side in Blender. The [game model](../../public/models/meadow-grasses.glb) uses vertex colours and contains 616 triangles in 31,856 bytes. The photos stay outside the project.
+
+[Ground cover](../../src/understory.ts) grows taller and sets seed more often near the hedge. The opening route stays clear of tall stems. Each head shares its tuft’s visibility range, and the grass bows under the caterpillar, moves in a light breeze and flattens in snow. Grass adds no collision boundaries.
+
+[Crawl before](meadow-grasses/before-approach.jpg) · [Crawl after](meadow-grasses/approach.jpg) · [Portrait](meadow-grasses/portrait.jpg) · [Flight before](meadow-grasses/before-flight.jpg) · [Flight after](meadow-grasses/flight.jpg)
+
+The game captures use seed `101` on High with the HUD hidden. The close-ups and seasonal views use review cameras. At 1280 × 720 the follow camera frame went from 90 draw calls and 262,004 triangles to 92 calls and 302,666 triangles. The flight frame went from 54 calls and 120,966 triangles to 56 calls and 142,624 triangles. These counts include shadows. The 420 × 760 portrait checks framing only. Phone frame rates remain untested.
+
 ## Woodland hedgerow
 
 [Previous edge](woodland-hedge/before.jpg) · [Blossom](woodland-hedge/hedgerow.jpg) · [Autumn](woodland-hedge/autumn.jpg) · [Winter](woodland-hedge/winter.jpg) · [Hawthorn](woodland-hedge/hawthorn.jpg) · [Bramble](woodland-hedge/bramble.jpg) · [Bilberry](woodland-hedge/bilberry.jpg)
@@ -12,13 +24,36 @@ Open [Woodland hedge.blend](Woodland%20hedge.blend) in Blender 4.5 for the three
 
 The captures use seed `101` on High with the HUD hidden. The seasonal views and individual shrubs use review cameras. The paired gameplay views use the follow and chase cameras at 1280 × 720. In the crawl frame the renderer went from 80 calls and 226,988 triangles to 90 calls and 262,004 triangles. In flight it went from 44 calls and 103,186 triangles to 54 calls and 120,966 triangles. These are whole frames including shadows. The 420 × 760 portrait checks framing. Frame rate on a phone still needs testing.
 
+## Adult Orange-tips
+
+[Watch a male feed and take off](adults/feeding.mp4) · [Garlic mustard](adults/male-feeding.jpg) · [Cuckooflower](adults/cuckooflower.jpg) · [Feeding detail](adults/detail.jpg) · [Resting female](adults/female-feeding.jpg)
+
+Adam’s three views of a male on a pink flower guided the shape of the folded wings, the broken olive marbling, pale hairs and ringed antennae. The [UK Wildflowers photographs](https://www.ukwildflowers.com/Web_pages/anthocharis_cardamines_orange_tip.htm) and [Butterfly Conservation Yorkshire guide](https://www.yorkshirebutterflies.org.uk/yorkshire-species/orange-tip) helped distinguish the upper wings. The photographs stay outside the project. The [scale patterns](orange_tip_wings.py) follow the veins and outlines of each wing. At rest the hindwing covers most of the male’s orange patch.
+
+Open the [female](Orange-tip%20female.blend) or [male](Orange-tip%20male.blend) in Blender 4.5. Each wing hinge carries a forewing and hindwing with separate upper and lower surfaces. The `Flex`, `Perch` and `Sip` shape keys control wing curvature, legs and proboscis. Run the following command in this directory to rebuild both scenes and the [female](../../public/models/orange-tip-female.glb) and [male](../../public/models/orange-tip-male.glb) game models. Save manual edits separately before rebuilding.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P adult_orange_tips.py
+```
+
+| View | Painted fallback | Blender adult |
+| --- | --- | --- |
+| Female | [Before](adults/before-female.jpg) | [After](adults/female.jpg) |
+| Male | [Before](adults/before-male.jpg) | [After](adults/male.jpg) |
+| Folded male | [Before](adults/before-fold.jpg) | [After](adults/male-feeding.jpg) |
+| Chase camera | [Before](adults/before-flight.jpg) | [After](adults/flight.jpg) · [Portrait](adults/portrait.jpg) |
+
+The stills use seed `101` on High with one adult and the HUD hidden. The close-ups use review cameras. The folded comparison poses the fallback at the same flower. Earlier males stayed airborne. The 10-second clip follows the running flight stage from a fixed review camera at 896 × 504 and 24 frames per second.
+
+Each model contains 10,338 triangles. The female GLB occupies 958,420 bytes and the male 959,820 bytes. In the 1280 × 720 chase view the whole frame went from 92 draw calls and 280,426 triangles to 93 calls and 300,116 triangles including shadows. The portrait checks framing at 420 × 760. Frame rates on physical phones remain untested.
+
 ## Meadow buttercup
 
 [Flower detail](meadow-buttercup/flower.jpg) · [Whole plant](meadow-buttercup/plant.jpg) · [Previous approach](meadow-buttercup/before.jpg) · [New approach](meadow-buttercup/approach.jpg) · [Portrait](meadow-buttercup/portrait.jpg) · [Landing](meadow-buttercup/landing.jpg)
 
 Open [Meadow buttercup.blend](Meadow%20buttercup.blend) in Blender 4.5 to edit the plant. The [construction script](meadow_buttercup.py) generates both the scene and the [game model](../../public/models/meadow-buttercup.glb). Adam’s photographs guided the shallow main flower, the deeper side cup, two stages of bud opening and the fine rays that fade towards the petal tips. The photos stay outside the project. All ten petals share a generated 384 × 384 texture. Their folds catch the moving light.
 
-The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. The adult is the existing placeholder.
+The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. These earlier captures show the painted adult.
 
 The export uses two meshes, 8,610 triangles and 291,892 bytes. In the paired 1280 × 720 approach shots, the renderer reported 103 draw calls and 184,936 triangles with the procedural fallback, then 80 calls and 226,988 triangles with the new model. These are whole-frame counts, including shadows. Device performance still needs a phone test.
 
@@ -71,6 +106,7 @@ blender -b --factory-startup --python-exit-code 1 -P first_light.py
 blender -b --factory-startup --python-exit-code 1 -P shelter_and_mustard.py
 blender -b --factory-startup --python-exit-code 1 -P meadow_buttercup.py
 blender -b --factory-startup --python-exit-code 1 -P woodland_hedge.py
+blender -b --factory-startup --python-exit-code 1 -P meadow_grasses.py
 blender -b --factory-startup --python-exit-code 1 -P floor.py
 ```
 
@@ -180,3 +216,27 @@ blender -b "Meadow light.blend" --python-exit-code 1 -P check_scene.py
 ```
 
 [First bite](First%20bite.blend) and [the original render](First%20bite.png) remain unchanged. The original script is in commit `d42ab7f`.
+
+## The climbing cane
+
+[Climb](pupation-stem/climb.jpg) | [From above](pupation-stem/above.jpg)
+
+Run [pupation_stem.py](pupation_stem.py) in Blender 4.5 to rebuild [Pupation stem.blend](Pupation%20stem.blend) and the [game model](../../public/models/pupation-stem.glb). The grain follows a straight cylinder through the last foothold at 1.5 units. Above it the cane bows towards a broken rim. The fork and curled copper leaves mark the side the caterpillar avoids. The vertex-coloured mesh uses 61,628 bytes, 1,820 triangles and one draw per colour pass.
+
+These 576 px Cycles studies use the game meshes, a posed Stride climb with the follow camera and a separate overhead view with the beacon. The light and plain ground are for inspection. They omit the woodland and screen effects. Draw counts here and below count mesh primitives once, excluding shadows and game effects.
+
+## Orange-tip chrysalis
+
+[Last larval frame](orange-tip-case/before.jpg) | [First case frame](orange-tip-case/after.jpg) | [Orbit](orange-tip-case/orbit.jpg) | [Autumn](orange-tip-case/autumn.jpg) | [Snow](orange-tip-case/snow.jpg) | [Spring](orange-tip-case/spring.jpg) | [Emergence](orange-tip-case/emerge.jpg) | [Empty case](orange-tip-case/empty.jpg)
+
+Run [orange_tip_case.py](orange_tip_case.py) in Blender 4.5 for [Orange-tip case.blend](Orange-tip%20case.blend) and the [game model](../../public/models/orange-tip-case.glb). The wing margins meet a keeled, tapering cap. Six folds lead down to the tail pad. The two vertex-coloured meshes use 68,992 bytes, 2,480 triangles and two draws per colour pass. The game supplies the fresh green wash, winter brown, silk and opening angle.
+
+The Cycles studies use successive 60 Hz poses across the handover, the orbit and season cameras, and the posed female at 19.6 seconds. The empty view holds the camera on the case and omits the female. Autumn colour and snow are approximations on the mesh, without the weather particles or woodland.
+
+## Common wasp
+
+[Close hover](common-wasp/hover.jpg) | [From above](common-wasp/overhead.jpg) | [Hunting distance](common-wasp/hunt.jpg)
+
+Run [common_wasp.py](common_wasp.py) in Blender 4.5 to build [Common wasp.blend](Common%20wasp.blend) and the [game model](../../public/models/common-wasp.glb). The yellow mask carries a dark anchor. A narrow waist joins the thorax to scalloped bands that remain visible between the swept wings. Each hinge carries a forewing and hindwing with fine veins. The legs trail further back towards the rear pair.
+
+The vertex-coloured export uses 167,660 bytes and 5,902 triangles. The body and two single-pass transparent wings take three draws per colour pass. The Cycles studies freeze three points of the game's wing stroke under soft light. The distance view is about 7.5 units away. These stills do not measure phone frame rate or show motion blur.

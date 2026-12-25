@@ -40,6 +40,8 @@ export interface HudController {
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
+  /** The butterflies are still on their way, and the flight starts when they land. */
+  setFlightWaiting(waiting: boolean): void;
   /** Call when full screen has been entered or left. */
   syncFullscreen(): void;
   dispose(): void;
@@ -516,6 +518,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
   return {
     showToast,
     syncFullscreen,
+    setFlightWaiting(waiting) {
+      skipBtn.disabled = waiting;
+      skipBtn.textContent = waiting ? 'Fetching the butterflies…' : 'Try the Butterfly Flight';
+    },
     nudgeView() {
       nudging = true;
       showToast('Lost among the leaves? Tap View to look from above.');

@@ -5,6 +5,7 @@ import {
   Float32BufferAttribute,
   Frustum,
   Matrix4,
+  Mesh,
   type PerspectiveCamera,
   Quaternion,
   Sphere,
@@ -20,7 +21,8 @@ import {
   Vector3,
 } from 'three';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
-import { followSeasons } from './seasonShade';
+import type { AssetManager } from './assets/assetManager';
+import { followSeasons, seasonUniforms } from './seasonShade';
 
 // Sample the same broad pools of light on the soil and everything rooted in it.
 export function canopyLight(x: number, z: number) {
@@ -36,9 +38,10 @@ export function canopyLight(x: number, z: number) {
 // The ground stays walkable. Press the small vegetation beneath the curved
 // body, including when turning. Compare to the trail in 3D so the grass
 // springs back as the larva climbs. Shadow and colour passes share this code.
-const press = (drop: boolean) => `
+const press = (drop: boolean, stalk: boolean) => `
   #include <begin_vertex>
-  vec3 sampleAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+  // Keep a stalk and all its spikelets on the same side of the trail.
+  vec3 sampleAt = ${stalk ? 'instanceMatrix[3].xyz' : '(instanceMatrix * vec4(position, 1.0)).xyz'};
   sampleAt.y = 0.0;
   vec3 delta = sampleAt - back[0];
   float nearest = dot(delta,delta);
@@ -52,16 +55,45 @@ const press = (drop: boolean) => `
   }
 `;
 
+// Bend in world space so neighbouring tufts, dew and shadows move together.
+// Use the game camera for the sightline even in the sun's depth pass.
+const breeze = `
+  vec3 p = (instanceMatrix * vec4(transformed, 1.)).xyz;
+  vec2 lane = grassEye.xz - grassTarget.xz;
+  float along = clamp(dot(sampleAt.xz - grassTarget.xz, lane) / max(dot(lane, lane), .001), 0., 1.);
+  float gap = length(sampleAt.xz - grassTarget.xz - along * lane);
+  float clearView = mix(1., smoothstep(.04, .76, gap), .84 * smoothstep(.02, .38, along));
+  float h = max(0., p.y);
+  float height = (min(h, .19) + max(0., h - .19) * clearView) * (1. - .82 * grassCold);
+  float gust = sin(grassTime * 1.46 + dot(p.xz, vec2(.83, .46)));
+  float ripple = sin(grassTime * 2.24 - dot(p.xz, vec2(.4, 1.72)));
+  vec3 offset = vec3(.058 * gust, 0., .027 * ripple) * height * height;
+  offset.y = height - h;
+  // The instance axes include non-uniform scale. Project back to local space.
+  mat3 axes = mat3(instanceMatrix);
+  transformed += (offset * axes) / vec3(dot(axes[0], axes[0]), dot(axes[1], axes[1]), dot(axes[2], axes[2]));
+`;
+
 export function addUnderstory(
   scene: Scene,
   layout: WorldLayout,
   atlas: Texture | null = null,
+  assets?: AssetManager,
 ) {
   const random = mulberry32(layout.seed ^ 8045);
   const material = new MeshLambertMaterial({
     vertexColors: true,
     side: DoubleSide,
   });
+  const grasses = material.clone();
+  const stalks = material.clone();
+  const meadow = assets?.instantiate('habitat.meadow');
+  function model(name: string): BufferGeometry | undefined {
+    const obj = meadow?.getObjectByName(name);
+    return obj instanceof Mesh && obj.geometry.hasAttribute('color')
+      ? obj.geometry.clone()
+      : undefined;
+  }
   const cutouts = new MeshPhongMaterial({
     map: atlas,
     vertexColors: true,
@@ -74,6 +106,10 @@ export function addUnderstory(
   // Leaves and moss are cut out of the atlas. Without it they are plain white cards.
   cutouts.visible = atlas !== null;
   const shadow = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  const grassShadow = shadow.clone();
+  const grassTime = { value: 0 };
+  const grassEye = { value: new Vector3() };
+  const grassTarget = { value: new Vector3() };
   const back = Array.from({ length: 6 }, () => new Vector3(0, 100, 0));
   const meshes: InstancedMesh[] = [];
   const dewMaterial = new MeshPhongMaterial({
@@ -84,19 +120,51 @@ export function addUnderstory(
     opacity: 0.51,
     depthWrite: false,
   });
-  for (const mat of [material, cutouts, shadow, dewMaterial]) {
+  for (const mat of [
+    material,
+    cutouts,
+    shadow,
+    dewMaterial,
+    grasses,
+    stalks,
+    grassShadow,
+  ]) {
+    const moves =
+      mat === stalks ||
+      mat === grasses ||
+      mat === grassShadow ||
+      mat === dewMaterial;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.back = { value: back };
       // A drop has its origin on the blade, unlike the other meshes.
-      const deform = press(mat === dewMaterial);
+      if (moves)
+        Object.assign(shader.uniforms, {
+          grassTime,
+          grassEye,
+          grassTarget,
+          grassCold: seasonUniforms.uCold,
+        });
+      const deform =
+        press(mat === dewMaterial, mat === stalks) + (moves ? breeze : '');
       shader.vertexShader =
         'uniform vec3 back[6];\n' +
+        (moves
+          ? 'uniform float grassTime, grassCold; uniform vec3 grassEye, grassTarget;\n'
+          : '') +
         shader.vertexShader.replace('#include <begin_vertex>', deform);
     };
     mat.customProgramCacheKey = () =>
-      mat === dewMaterial ? 'dew' : 'ground-cover';
+      mat === stalks
+        ? 'stalk'
+        : mat === dewMaterial
+          ? 'dew'
+          : moves
+            ? 'grass'
+            : 'ground-cover';
   }
   followSeasons(material);
+  followSeasons(grasses);
+  followSeasons(stalks);
   followSeasons(cutouts);
   // Reject whole tufts behind or well outside the camera, allowing for
   // displaced tips, shadows and small camera moves between compactions.
@@ -129,7 +197,15 @@ export function addUnderstory(
 
   // Scatter in drifts, with a few colonies framing the starter path. Only
   // the taller clumps need a wide exclusion around the food and shelters.
-  type Kind = 'grass' | 'litter' | 'wood' | 'moss' | 'spores' | 'spring';
+  type Kind =
+    | 'grass'
+    | 'litter'
+    | 'wood'
+    | 'moss'
+    | 'spores'
+    | 'spring'
+    | 'ear'
+    | 'panicle';
   const banks = [
     [-1.08, 0.73],
     [1.24, 0.36],
@@ -143,82 +219,138 @@ export function addUnderstory(
     const r = Math.sqrt(random()) * (layout.gladeRadius + 1);
     banks.push([r * Math.cos(a), r * Math.sin(a)]);
   }
+  const tuft = model('ArchingTuft');
+  const ear = model('NoddingEar');
+  const panicle = model('OpenPanicle');
+  const meadowRandom = mulberry32(layout.seed ^ 0x5092);
+  type Stem = { x: number; z: number; height: number; tuftIndex: number };
+  const stems = { ear: [] as Stem[], panicle: [] as Stem[] };
+  const innerCount = 385;
+  const fringeCount = 360;
+
   function scatter(
     name: string,
     kind: Kind,
     count: number,
     size: number,
     range = 1,
+    authored?: BufferGeometry,
   ) {
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new Float32BufferAttribute(coords, 3));
-    geo.setAttribute('color', new Float32BufferAttribute(colours, 3));
-    if (uv.length) geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-    const mesh = new InstancedMesh(geo, uv.length ? cutouts : material, count);
+    const seedHead = kind === 'ear' || kind === 'panicle';
+    const tall = kind === 'grass' || kind === 'spring' || seedHead;
+    const geo = authored ?? new BufferGeometry();
+    if (!authored) {
+      geo.setAttribute('position', new Float32BufferAttribute(coords, 3));
+      geo.setAttribute('color', new Float32BufferAttribute(colours, 3));
+      if (uv.length) geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+    }
+    const mesh = new InstancedMesh(
+      geo,
+      seedHead ? stalks : tall ? grasses : uv.length ? cutouts : material,
+      count,
+    );
     coords.length = colours.length = indices.length = uv.length = 0;
-    const tall = kind === 'grass' || kind === 'spring';
     mesh.name = name;
     mesh.receiveShadow = true;
     mesh.castShadow = kind === 'grass' || kind === 'wood';
-    if (mesh.castShadow) mesh.customDepthMaterial = shadow;
+    if (mesh.castShadow) mesh.customDepthMaterial = tall ? grassShadow : shadow;
     let i = 0;
-    for (let n = 0; n < count * 6 && i < count; n++) {
-      const a = random() * tau;
-      const bank = banks[n % banks.length];
-      const colony = kind === 'moss' || kind === 'spores';
-      const grouped = colony || random() < 0.58;
-      const r = grouped
-        ? 0.65 * random() ** 0.68 + (colony ? 0 : 0.47)
-        : Math.sqrt(random()) * (layout.gladeRadius + 2);
-      const x = r * Math.sin(a) + (grouped ? bank[0] : 0);
-      const z = r * Math.cos(a) + (grouped ? bank[1] : 0);
-      const scale = (0.55 + 0.74 * random()) * size;
-      if (kind === 'spring' && Math.hypot(x, z) < 4.7) continue;
-      // Leave a winding gap to the first host and clear the spawn trail.
-      if (
-        z > -4 &&
-        z < 2.8 &&
-        Math.abs(x - (z < 0 ? 0.23 * z : 0.09)) < (tall || colony ? 0.7 : 0.42)
-      )
-        continue;
-      if (
-        Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) < 0.88
-      )
-        continue;
-      if (
-        layout.plants.some(
-          (p) => Math.hypot(x - p.x, z - p.z) < (tall || colony ? 0.86 : 0.42),
-        )
-      )
-        continue;
-      if (
-        layout.shelters.some(
-          (s) => Math.hypot(x - s.x, z - s.z) < (tall ? s.coverRadius : 0.4),
-        )
-      )
-        continue;
-
-      dummy.position.set(x, 0, z);
-      dummy.rotation.y = a + random() * tau;
-      dummy.scale.set(scale, scale * (0.69 + 0.46 * random()), scale);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      const shade =
-        (0.78 + 0.48 * random()) * (0.44 + 0.67 * canopyLight(x, z));
-      if (kind === 'litter') {
-        const dry = random();
+    const heads = seedHead ? stems[kind] : null;
+    if (heads) {
+      for (const root of heads) {
+        dummy.position.set(root.x, 0, root.z);
+        dummy.rotation.y = meadowRandom() * tau;
+        const height = root.height * (0.83 + 0.36 * meadowRandom());
+        dummy.scale.set(0.82 + meadowRandom() * 0.34, height, 0.93);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
         colour.setRGB(
-          0.36 + 0.73 * dry,
-          0.41 + 0.67 * dry,
-          0.52 + 0.59 * random(),
+          0.92 + 0.31 * meadowRandom(),
+          1,
+          0.76 + 0.34 * meadowRandom(),
         );
-      } else {
-        colour.setRGB(0.72 + 0.51 * random(), 1, 0.86 + 0.3 * random());
+        mesh.setColorAt(
+          i++,
+          colour.multiplyScalar(0.77 + 0.49 * canopyLight(root.x, root.z)),
+        );
       }
-      mesh.setColorAt(i, colour.multiplyScalar(shade));
-      i++;
+    } else {
+      for (let n = 0; n < count * 6 && i < count; n++) {
+        const a = random() * tau;
+        const bank = banks[n % banks.length];
+        const colony = kind === 'moss' || kind === 'spores';
+        const grouped = colony || random() < 0.58;
+        const r = grouped
+          ? 0.65 * random() ** 0.68 + (colony ? 0 : 0.47)
+          : Math.sqrt(random()) * (layout.gladeRadius + 2);
+        // A broken fringe of taller grasses runs into the feet of the hedge.
+        const fringe = kind === 'spring' && i >= innerCount;
+        const distance = fringe ? layout.gladeRadius - 2.5 + 5.5 * random() : r;
+        const x = distance * Math.sin(a) + (grouped && !fringe ? bank[0] : 0);
+        const z = distance * Math.cos(a) + (grouped && !fringe ? bank[1] : 0);
+        const scale = (0.55 + 0.74 * random()) * size;
+        if (kind === 'spring' && Math.hypot(x, z) < 4.7) continue;
+        // Leave a winding gap to the first host and clear the spawn trail.
+        if (
+          z > -4 &&
+          z < 2.8 &&
+          Math.abs(x - (z < 0 ? 0.23 * z : 0.09)) <
+            (tall || colony ? 0.7 : 0.42)
+        )
+          continue;
+        if (
+          Math.hypot(x - layout.pupationStem.x, z - layout.pupationStem.z) <
+          0.88
+        )
+          continue;
+        if (
+          layout.plants.some(
+            (p) =>
+              Math.hypot(x - p.x, z - p.z) < (tall || colony ? 0.86 : 0.42),
+          )
+        )
+          continue;
+        if (
+          layout.shelters.some(
+            (s) => Math.hypot(x - s.x, z - s.z) < (tall ? s.coverRadius : 0.4),
+          )
+        )
+          continue;
+
+        if (kind === 'spring' && tuft) {
+          const edge = Math.hypot(x, z) > layout.gladeRadius - 3;
+          const open = meadowRandom() < 0.38;
+          if (meadowRandom() < (edge ? 0.68 : 0.29)) {
+            // Let both stems share the tuft's placement and culling threshold.
+            const group = open ? stems.panicle : stems.ear;
+            const height = (0.53 + 0.38 * scale) * (edge ? 1.08 : 0.88);
+            group.push({ x, z, height, tuftIndex: i });
+            if (meadowRandom() < 0.35)
+              group.push({ x, z, height: height * 0.83, tuftIndex: i });
+          }
+        }
+        dummy.position.set(x, 0, z);
+        dummy.rotation.y = a + random() * tau;
+        dummy.scale.set(scale, scale * (0.69 + 0.46 * random()), scale);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        const shade =
+          (0.78 + 0.48 * random()) * (0.44 + 0.67 * canopyLight(x, z));
+        if (kind === 'litter') {
+          const dry = random();
+          colour.setRGB(
+            0.36 + 0.73 * dry,
+            0.41 + 0.67 * dry,
+            0.52 + 0.59 * random(),
+          );
+        } else {
+          colour.setRGB(0.72 + 0.51 * random(), 1, 0.86 + 0.3 * random());
+        }
+        mesh.setColorAt(i, colour.multiplyScalar(shade));
+        i++;
+      }
     }
     mesh.count = i;
     let droplets: InstancedMesh | undefined;
@@ -264,10 +396,15 @@ export function addUnderstory(
       for (let n = 0; n < i; n++) {
         const dx = x - matrices[16 * n + 12],
           dz = z - matrices[16 * n + 14];
-        const limit = distance * (0.66 + ((n * 61) % 101) * 0.0044);
+        const source = heads ? heads[n].tuftIndex : n;
+        const limit = distance * (0.66 + ((source * 61) % 101) * 0.0044);
         if (dx * dx + dz * dz > limit * limit) continue;
         if (lastFov > 0) {
-          bounds.center.set(x - dx, 0.23, z - dz);
+          bounds.center.set(
+            x - dx,
+            seedHead || kind === 'spring' ? 1 : 0.23,
+            z - dz,
+          );
           if (!frustum.intersectsSphere(bounds)) continue;
         }
         for (let k = 0; k < 16; k++)
@@ -304,16 +441,16 @@ export function addUnderstory(
 
   for (let j = 0; j < 6; j++) {
     const a = j * 2.4;
-    const width = radial(a + 1.57, 0.009 + 0.014 * random(), 0);
-    const h = 0.24 + 0.36 * random();
-    const lean = 0.1 + 0.25 * random();
-    const shade = j === 2 ? 0xc1b35b : j % 2 ? 0x81aa39 : 0x4c8f39;
+    const width = radial(a + 1.57, 0.007 + 0.01 * random(), 0);
+    const h = 0.23 + 0.34 * random();
+    const lean = 0.12 + 0.29 * random();
+    const shade = j === 2 ? 0xb1a955 : j % 2 ? 0x8db647 : 0x62953c;
     for (let k = 0; k <= 3; k++) {
       const t = k / 3;
       const center = radial(
         a,
-        0.04 + lean * t * t,
-        h * (1.48 * t - 0.58 * t * t) - 0.008,
+        0.025 + lean * t * t,
+        h * (1.87 * t - (j % 3 === 0 ? 1.46 : 0.94) * t * t) - 0.008,
       );
       if (k === 3) {
         const tip = pt(center, shade, 1.61);
@@ -472,12 +609,14 @@ export function addUnderstory(
   }
   scatter('Moss capsules', 'spores', 132, 0.94, 0.68);
 
-  // Narrow, arching spring leaves break up the distant edge of the floor.
+  // Keep the fallback and its random draws so placements match with or
+  // without the meadow asset.
   for (let j = 0; j < 7; j++) {
     const a = j * 2.4;
     const reach = 0.31 + 0.35 * random();
     const h = 0.25 + 0.33 * random();
     const width = 0.043 + 0.032 * random();
+    if (tuft) continue;
     for (let k = 0; k <= 5; k++) {
       const t = k / 5;
       const mid = radial(
@@ -496,7 +635,18 @@ export function addUnderstory(
       if (k) quad(i - 2, i - 1, i + 1, i);
     }
   }
-  scatter('Spring ground foliage', 'spring', 385, 1.04, 1.87);
+  scatter(
+    'Spring ground foliage',
+    'spring',
+    innerCount + (tuft ? fringeCount : 0),
+    1.04,
+    1.87,
+    tuft,
+  );
+  if (ear && stems.ear.length)
+    scatter('Nodding ears', 'ear', stems.ear.length, 1, 1.87, ear);
+  if (panicle && stems.panicle.length)
+    scatter('Open panicles', 'panicle', stems.panicle.length, 1, 1.87, panicle);
 
   // The rootlets stay below proleg height outside each solid fern crown.
   // Build once per layout, independent of how the fronds sway above them.
@@ -562,7 +712,11 @@ export function addUnderstory(
       radius: number,
       trail?: readonly Vector3[],
       camera?: PerspectiveCamera,
+      time = 0,
     ) {
+      grassTime.value = time;
+      grassTarget.value.set(x, 0, z);
+      grassEye.value.copy(camera?.position ?? grassTarget.value);
       for (let i = 0; i < back.length; i++) {
         if (trail?.[i]) back[i].copy(trail[i]);
         else back[i].set(0, 100, 0);
@@ -604,6 +758,9 @@ export function addUnderstory(
         mesh.dispose();
       }
       material.dispose();
+      grasses.dispose();
+      stalks.dispose();
+      grassShadow.dispose();
       cutouts.dispose();
       shadow.dispose();
       dewMaterial.dispose();

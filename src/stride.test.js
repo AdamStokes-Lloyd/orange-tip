@@ -8,8 +8,10 @@ import { addHedgerow } from './hedgerow';
 import { seasonsAt } from './game/seasons';
 import { addUnderstory } from './understory';
 import { quality } from './quality';
+import { createWaspVisual } from './wasp';
 import { createFloraVisuals } from './flora';
 import { createFlightSimulation } from './game/flight';
+import { createFlightStage } from './flightStage';
 import { createWorldLayout } from './game/worldLayout';
 import { ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT } from './data/species';
 import { MUNCH_DURATION } from './game/simulation';
@@ -47,13 +49,69 @@ beforeAll(async () => {
     createElement: () => ({
       getContext: () => ({
         createRadialGradient: () => ({ addColorStop() {} }),
+        createLinearGradient: () => ({ addColorStop() {} }),
+        beginPath() {},
+        ellipse() {},
+        fill() {},
         fillRect() {},
       }),
     }),
   });
   await assets.loadManifest();
+  await assets.loadLater();
 });
 afterAll(() => vi.unstubAllGlobals());
+
+it('flies both adult models and folds only the visiting male onto his swaying flower', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(45, 1.6, .1, 60);
+  const species = ORANGE_TIP_SPECIES;
+  const habitat = WOODLAND_EDGE_HABITAT;
+  const flora = createFloraVisuals(scene, createWorldLayout(species, habitat, 101), assets);
+  const stage = createFlightStage(scene, camera, assets, species, habitat,
+    101, 0, false, flora.bloomPosition);
+  const adults = scene.children.filter(o => o.getObjectByName('OrangeTipAdult'));
+  expect(adults).toHaveLength(1 + species.adult.maleCount);
+  const [female, ...males] = adults;
+  const wing = a => a.getObjectByName('ForeRight');
+  const morph = (a, name) => a.getObjectByName(name).morphTargetInfluences[0];
+  expect(wing(female).material.map).not.toBe(wing(males[0]).material.map);
+  expect(wing(males[0]).geometry).toBe(wing(males[1]).geometry);
+  for (const a of adults) {
+    expect(wing(a).parent.name).toBe('WingRight');
+    expect(a.getObjectByName('HindLeft').parent.name).toBe('WingLeft');
+    expect(wing(a).material.map).toBeTruthy();
+    expect(wing(a).geometry.attributes.uv).toBeDefined();
+  }
+  const step = t => {
+    flora.update(t, stage.sim.layout.plants, false, 1, null, 0);
+    stage.update(1 / 30, t, { steerX: 0, steerY: 0, press: null });
+  };
+  let i = -1;
+  let frame = 0;
+  while (i === -1 && frame < 600) {
+    step(++frame / 30);
+    i = stage.sim.males.findIndex(m => m.feedingAt !== null);
+  }
+  expect(i).toBeGreaterThanOrEqual(0);
+  const male = males[i];
+  for (let n = 0; n < 40; n++) step(++frame / 30);
+  const point = new Vector3();
+  expect(flora.bloomPosition(stage.sim.males[i].feedingAt, point)).toBe(true);
+  expect(male.position.distanceTo(point.add(new Vector3(0, .203, 0)))).toBeLessThan(.03);
+  expect(morph(male, 'Legs')).toBeGreaterThan(.99);
+  expect(morph(male, 'Proboscis')).toBeGreaterThan(.99);
+  expect(morph(female, 'Proboscis')).toBe(0);
+  expect(morph(males[(i + 1) % males.length], 'Proboscis')).toBe(0);
+  expect(wing(male).rotation.y).toBeLessThan(-1);
+  expect(male.getObjectByName('WingRight').rotation.z).toBeGreaterThan(1.17);
+  for (let n = 0; n < 270; n++) step(++frame / 30);
+  expect(morph(male, 'Proboscis')).toBeLessThan(.01);
+  expect(Math.abs(wing(male).rotation.y)).toBeLessThan(.01);
+  stage.dispose();
+  flora.dispose();
+  expect(scene.children).toHaveLength(0);
+});
 
 it('ships a single mobile skin with independent skeletons and four actions', () => {
   const model = assets.instantiate(key);
@@ -596,4 +654,175 @@ it('changes whole sprays with the seasons without trimming the cached model', ()
   expect(scene.children).toHaveLength(1);
   expect(scene.children[0].count).toBe(layout.bushes.length);
   fallback.dispose();
+});
+
+it('keeps seed heads with their tussocks and clear of the first route at every quality', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const original = structuredClone(layout.colliders);
+  const floor = addUnderstory(scene, layout, null, assets);
+  const tuft = scene.getObjectByName('Spring ground foliage');
+  const ears = scene.getObjectByName('Nodding ears');
+  const sprays = scene.getObjectByName('Open panicles');
+  const roots = (mesh) => Array.from({ length: mesh.count }, (_, i) => {
+    const m = mesh.instanceMatrix.array;
+    return [m[16 * i + 12], m[16 * i + 14]];
+  });
+  for (const mesh of [tuft, ears, sprays]) {
+    expect(mesh.isInstancedMesh).toBe(true);
+    expect(mesh.geometry.index.count / 3).toBeLessThan(320);
+    expect(mesh.geometry.hasAttribute('color')).toBe(true);
+  }
+  const all = [...roots(ears), ...roots(sprays)];
+  const edge = all.filter(([x, z]) => Math.hypot(x, z) > layout.gladeRadius - 3);
+  expect(edge.length).toBeGreaterThan(all.length / 2);
+  for (const [x, z] of all) {
+    expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(4.699);
+    expect(layout.plants.some(p => Math.hypot(x - p.x, z - p.z) < .859)).toBe(false);
+    expect(layout.shelters.some(s => Math.hypot(x - s.x, z - s.z) < s.coverRadius - .001)).toBe(false);
+  }
+  const camera = new PerspectiveCamera(45, 1.6, .1, 60);
+  camera.position.set(0, 1, -7);
+  camera.lookAt(0, .7, -16);
+  for (const level of Object.values(quality)) {
+    floor.focus(0, -11, level.detailRadius, undefined, camera);
+    const present = new Set(roots(tuft).map(String));
+    for (const mesh of [ears, sprays]) {
+      expect(mesh.count).toBeGreaterThan(0);
+      expect(roots(mesh).every(root => present.has(String(root)))).toBe(true);
+    }
+  }
+  expect(layout.colliders).toEqual(original);
+  floor.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('advances the same breeze for grass, shadows and dew even with a stationary camera', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const floor = addUnderstory(scene, layout, null, assets);
+  const grass = scene.getObjectByName('Woodland grasses');
+  const wind = (mat) => {
+    const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '' };
+    mat.onBeforeCompile(shader);
+    return shader.uniforms.grassTime;
+  };
+  const time = wind(grass.material);
+  expect(wind(grass.customDepthMaterial)).toBe(time);
+  expect(wind(scene.getObjectByName('Dew').material)).toBe(time);
+  expect(wind(scene.getObjectByName('Open panicles').material)).toBe(time);
+  expect(wind(scene.getObjectByName('Moss colonies').material)).toBeUndefined();
+  floor.focus(0, 0, 9, undefined, undefined, 1);
+  const version = grass.instanceMatrix.version;
+  expect(time.value).toBe(1);
+  floor.focus(0, 0, 9, undefined, undefined, 2);
+  expect(time.value).toBe(2);
+  expect(grass.instanceMatrix.version).toBe(version);
+  floor.dispose();
+});
+
+it('keeps the cane on the climb cylinder from every approach', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const flora = createFloraVisuals(scene, layout, assets);
+  const cane = scene.getObjectByName('PupationCane');
+  const { x, z, solidRadius } = layout.pupationStem;
+  scene.updateMatrixWorld();
+  for (const y of [.02, .55, 1.05, 1.5]) {
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24;
+      const direction = new Vector3(Math.cos(a), 0, Math.sin(a));
+      const origin = new Vector3(x, y, z).addScaledVector(direction, .21);
+      const hits = new Raycaster(origin, direction.negate()).intersectObject(cane);
+      expect(hits.some(h => Math.abs(.21 - h.distance - solidRadius) < .005)).toBe(true);
+    }
+  }
+  flora.dispose();
+});
+
+it('forms on the last foothold, ages independently and opens above the silk', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const flora = createFloraVisuals(scene, layout, assets);
+  const stem = layout.pupationStem;
+  stem.side = 1.23;
+  const body = scene.getObjectByName('ThornCase');
+  const lid = scene.getObjectByName('CaseLid');
+  const update = progress => {
+    flora.update(0, layout.plants, false, progress, null, 0);
+    scene.updateMatrixWorld();
+  };
+  const bounds = () => {
+    const points = [];
+    for (const mesh of [body, lid]) {
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        points.push(new Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld));
+      }
+    }
+    return points;
+  };
+  update(PUPATION_CHRYSALIS - .001);
+  expect(body.parent.parent.visible).toBe(false);
+  update(PUPATION_CHRYSALIS);
+  expect(body.parent.parent.visible).toBe(true);
+  const heights = bounds().map(p => p.y);
+  expect(Math.min(...heights)).toBeCloseTo(.56, 1);
+  expect(Math.max(...heights)).toBeCloseTo(1.59, 1);
+  update(1);
+  const gap = bounds().map(p => Math.hypot(p.x - stem.x, p.z - stem.z) - stem.solidRadius);
+  expect(Math.min(...gap)).toBeGreaterThan(-.01);
+  expect(Math.min(...gap)).toBeLessThan(.005);
+  expect(body.material.color.g).toBeGreaterThan(body.material.color.r);
+  flora.setSeason({ growth: 0, brown: 1, hatched: 0, stir: 0 });
+  expect(body.material.color.g).toBeLessThan(body.material.color.r);
+  expect(lid.rotation.z).toBeCloseTo(0);
+  flora.setSeason({ growth: 1, brown: 1, hatched: 1, stir: 0 });
+  expect(lid.rotation.z).toBeCloseTo(-.5);
+  const copy = assets.instantiate('chrysalis.orange_tip').getObjectByName('CaseLid');
+  expect(copy.rotation.z).toBeCloseTo(0);
+  expect(copy.material).not.toBe(lid.material);
+  flora.dispose();
+});
+
+it('beats the two smoky wings around fixed hinges on the hunting path', () => {
+  const scene = new Scene();
+  const visual = createWaspVisual(scene, assets, 'predator.common_wasp');
+  const left = scene.getObjectByName('WingLeft');
+  const right = scene.getObjectByName('WingRight');
+  const body = scene.getObjectByName('CommonWasp');
+  const state = { x: 1, y: 2, z: 3, pitch: 0, yaw: 0, roll: 0, state: 'patrol' };
+  visual.update(state, 0);
+  const hinge = left.getWorldPosition(new Vector3());
+  expect(hinge.x).toBeLessThan(1);
+  expect(right.getWorldPosition(new Vector3()).x).toBeGreaterThan(1);
+  expect(body.getWorldPosition(new Vector3()).toArray()).toEqual([1, 2, 3]);
+  visual.update(state, .016);
+  expect(left.rotation.z).toBeGreaterThan(.5);
+  expect(left.rotation.z).toBeCloseTo(-right.rotation.z);
+  expect(left.getWorldPosition(new Vector3()).distanceTo(hinge)).toBeLessThan(.0001);
+  expect(left.material.transparent).toBe(true);
+  expect(left.material.forceSinglePass).toBe(true);
+  visual.dispose();
+  expect(scene.children).toHaveLength(0);
+});
+
+it.each([
+  ['habitat.pupation_stem', 150000, 2500, 1],
+  ['chrysalis.orange_tip', 120000, 2500, 2],
+  ['predator.common_wasp', 250000, 6000, 3],
+])('keeps %s within the mobile asset budget', (slot, bytes, triangles, draws) => {
+  const model = assets.instantiate(slot);
+  const path = new URL(manifest.assets[slot].glb).pathname;
+  expect(readFileSync('public' + path).length).toBeLessThan(bytes);
+  let count = 0;
+  let calls = 0;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    count += o.geometry.index.count / 3;
+    calls++;
+    expect(o.geometry.attributes.color).toBeDefined();
+  });
+  expect(count).toBeLessThan(triangles);
+  expect(calls).toBe(draws);
 });

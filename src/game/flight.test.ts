@@ -282,6 +282,55 @@ describe('currents', () => {
 });
 
 describe('males', () => {
+  it('takes turns on nectar flowers, folds up for a few seconds and leaves the crop intact', () => {
+    const sim = fly(101);
+    const initial = structuredClone(sim.flowers);
+    const feeding = sim.males.map(() => 0);
+    const approaching = new Set<number>();
+    const departures = new Set<number>();
+    for (let frame = 0; frame < 60 * 60; frame++) {
+      sim.step(DT, LET_GO);
+      const occupied = new Set<string>();
+      sim.males.forEach((male, i) => {
+        if (male.feedingAt === null) {
+          if (male.landing > 0) approaching.add(i);
+          if (feeding[i]) {
+            expect(male.targetId).toBeNull();
+            expect(male.landing).toBe(0);
+            expect(feeding[i] * DT).toBeGreaterThanOrEqual(5);
+            expect(feeding[i] * DT).toBeLessThan(8.1);
+            departures.add(i);
+          }
+          feeding[i] = 0;
+          return;
+        }
+        const flower = sim.flowers.find(f => f.id === male.feedingAt)!;
+        if (feeding[i] === 0) {
+          expect(approaching.delete(i)).toBe(true);
+          expect(male.landing).toBe(1);
+        }
+        expect(flower.nectar).toBeGreaterThan(0);
+        expect(occupied.has(flower.id)).toBe(false);
+        occupied.add(flower.id);
+        expect([male.x, male.y, male.z]).toEqual([flower.x, flower.top, flower.z]);
+        feeding[i]++;
+      });
+    }
+    expect(departures.size).toBe(sim.males.length);
+    expect(sim.flowers).toEqual(initial);
+  });
+
+  it('vacates a bloom before the player can settle on it', () => {
+    const sim = fly(101);
+    run(sim, 20, () => LET_GO, () => sim.males.some(m => m.feedingAt !== null));
+    const male = sim.males.find(m => m.feedingAt !== null)!;
+    const bloom = sim.flowers.find(f => f.id === male.feedingAt)!;
+    Object.assign(sim.butterfly, { x: bloom.x, z: bloom.z });
+    sim.step(DT, LET_GO);
+    expect(male.feedingAt).toBeNull();
+    expect(Math.hypot(male.x - bloom.x, male.z - bloom.z)).toBeGreaterThan(0);
+  });
+
   it('stay around the clearing and come close enough to be seen', () => {
     let seen = 0;
     for (let seed = 1; seed <= 10; seed++) {

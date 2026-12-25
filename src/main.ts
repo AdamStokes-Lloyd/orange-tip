@@ -31,6 +31,9 @@ import { createVibration } from './vibration';
 import { createWaspVisual, humLevel } from './wasp';
 import { createWorld, loadWorldTextures, type WorldTextures } from './world';
 
+/** Longest wait for the butterfly models before flying with the plain ones. */
+const WINGS_WAIT_MS = 15000;
+
 /** Seconds without food before a small caterpillar counts as lost. */
 const LOST_AFTER = 14;
 
@@ -143,6 +146,7 @@ async function boot() {
       sim.layout.seed,
       sim.pupationStem.side,
       emerging,
+      (id, out) => flora.bloomPosition(id, out),
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
     const lastYear = flora;
@@ -249,7 +253,14 @@ async function boot() {
       fullscreen.enterOnce();
       audio.unlock();
       guideOpen = false;
-      startFlight();
+      if (wingsReady) return startFlight();
+      hud.setFlightWaiting(true);
+      const enough = new Promise((resolve) => setTimeout(resolve, WINGS_WAIT_MS));
+      void Promise.race([wings, enough]).then(() => {
+        hud.setFlightWaiting(false);
+        // They may have started as a caterpillar in the meantime.
+        if (!flight && sim.phase === 'title') startFlight();
+      });
     },
     onSkipSeasons() {
       if (seasons) startFlight();
@@ -304,6 +315,12 @@ async function boot() {
   // The silk and the chrysalis are hidden until the end of the crawl. Get them
   // ready now, while the loading screen is still up.
   renderer.compile(world.scene, follow.camera);
+
+  // Nothing flies until the flight, so the title does not wait for butterflies.
+  let wingsReady = false;
+  const wings = assets.loadLater().then(() => {
+    wingsReady = true;
+  });
 
   let last = performance.now();
   let elapsed = 0;

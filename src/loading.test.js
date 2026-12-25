@@ -103,6 +103,31 @@ it('asks once more for a list or a model that failed', async () => {
   expect(assets.hasCustomModel('other')).toBe(true);
 });
 
+it('starts without the models marked for later, then fetches them once', async () => {
+  const listed = manifest();
+  listed.assets.other.later = true;
+  serve(
+    {
+      [url('fern')]: { chunks: [[0, fern]] },
+      [url('other')]: { chunks: [[3000, fern]] },
+    },
+    () => Promise.resolve(Response.json(listed)),
+  );
+  const seen = [];
+  const assets = createAssetManager();
+  const loading = assets.loadManifest((fraction) => seen.push(fraction));
+  await vi.advanceTimersByTimeAsync(100);
+  await loading;
+  expect(seen.at(-1)).toBe(1);
+  expect(assets.hasCustomModel('fern')).toBe(true);
+  expect(assets.hasCustomModel('other')).toBe(false);
+  const later = assets.loadLater();
+  expect(assets.loadLater()).toBe(later);
+  await vi.advanceTimersByTimeAsync(5000);
+  await later;
+  expect(assets.hasCustomModel('other')).toBe(true);
+});
+
 it('gives up on the list after a second failure', async () => {
   const listing = vi.fn(() => Promise.resolve(new Response('', { status: 404 })));
   serve({}, listing);
