@@ -62,6 +62,8 @@ export interface FloraSeason {
 }
 
 export interface FloraVisuals {
+  /** Centre of an open flower on the moving plant, when known. */
+  bloomPosition(id: string, out: Vector3): boolean;
   setSeason(season: Readonly<FloraSeason>): void;
   update(
     time: number,
@@ -90,6 +92,7 @@ interface PlantVisualEntry {
   edibleParts: Group[];
   stemVisible: boolean[];
   authoredPods: boolean;
+  bloom: Vector3 | null;
   activeStem: number;
   swayPhase: number;
   lastBites: number;
@@ -249,6 +252,13 @@ export function createFloraVisuals(
       root,
       edibleParts,
       authoredPods: !!arm,
+      // Local centres from blossom 3 in first_light.py and flower 5 in
+      // shelter_and_mustard.py, with Blender's Z converted to Three's Y.
+      bloom: custom?.getObjectByName('Cuckooflower')
+        ? new Vector3(-0.352, 1.774, 0.176)
+        : custom?.getObjectByName('GarlicMustard')
+          ? new Vector3(0.159, 2.29, 0.006)
+          : null,
       stemVisible: edibleParts.map(() => true),
       activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
@@ -375,6 +385,12 @@ export function createFloraVisuals(
   }
   let restless = 0;
   return {
+    bloomPosition(id, out) {
+      const plant = plantEntries.find(p => p.id === id);
+      if (!plant?.bloom) return false;
+      plant.root.localToWorld(out.copy(plant.bloom));
+      return true;
+    },
     setSeason(season) {
       plantEntries.forEach((entry, i) => {
         // Not all on the same day: each has its own head start.

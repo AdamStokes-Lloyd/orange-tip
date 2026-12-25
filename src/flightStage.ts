@@ -13,7 +13,7 @@ import {
   RingGeometry,
   type Scene,
   SphereGeometry,
-  type Vector3,
+  Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
 import { createButterflyVisual, type ButterflyPose } from './butterfly';
@@ -50,6 +50,7 @@ export function createFlightStage(
   side: number,
   /** She is still in the chrysalis, so leave the camera where it is. */
   emerging = false,
+  bloomPosition?: (id: string, out: Vector3) => boolean,
 ): FlightStage {
   const sim = createFlightSimulation(species, habitat, seed);
   sim.layout.pupationStem.side = side;
@@ -70,6 +71,10 @@ export function createFlightStage(
     climb: 0, spread: 1,
   };
   const malePose: ButterflyPose = { ...pose };
+  const bloom = new Vector3();
+  function flowerCentre(id: string | null) {
+    return id && bloomPosition?.(id, bloom) ? bloom : undefined;
+  }
 
   function draw(dt: number, time: number) {
     const { butterfly } = sim;
@@ -87,14 +92,19 @@ export function createFlightStage(
       bank: butterfly.glideBank * Math.min(1, butterfly.glide) + butterfly.wobble * 0.6,
       soar: butterfly.glide > 0 ? 1 : 0,
       rest: resting ? 1 : 0,
+      drinking: butterfly.drinking,
+      bloom: resting ? flowerCentre(butterfly.plantId) : undefined,
     });
     female.update(dt, time, pose);
     shade.place(0, butterfly.x, butterfly.y, butterfly.z);
     sim.males.forEach((male, i) => {
-      Object.assign(malePose, male, { bank: 0, soar: 0, rest: 0 });
+      const feeding = male.feedingAt !== null;
+      Object.assign(malePose, male, {
+        rest: male.landing, drinking: feeding, bloom: flowerCentre(male.targetId),
+      });
       males[i].update(dt, time, malePose);
       // Never let one fill the screen by passing just in front of the lens.
-      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > 2;
+      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > (male.landing ? 0.65 : 2);
       shade.place(i + 1, male.x, male.y, male.z);
     });
     eggs.update(time);

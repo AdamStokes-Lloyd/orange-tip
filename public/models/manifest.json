@@ -58,13 +58,13 @@
       "rotationY": 0
     },
     "butterfly.orange_tip_female": {
-      "glb": null,
+      "glb": "./models/orange-tip-female.glb",
       "targetHeight": 0.4,
       "yOffset": -0.2,
       "rotationY": 0
     },
     "butterfly.orange_tip_male": {
-      "glb": null,
+      "glb": "./models/orange-tip-male.glb",
       "targetHeight": 0.4,
       "yOffset": -0.2,
       "rotationY": 0

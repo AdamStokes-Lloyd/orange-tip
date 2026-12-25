@@ -63,7 +63,7 @@ All eight slots in the [manifest](../../public/models/manifest.json) are current
 
 1. **Prove the first bite.** Use lightweight test meshes, then finish the three subjects above. Review them on the phone before committing to a library of assets.
 2. **Complete the playable life stage.** Refine the five growth stages using references. Add garlic mustard, meadow buttercup, the curled oak shelter, wasp, woody stem and thorn-shaped chrysalis. Make the silk girdle catch the light during the final orbit. Check the transition frame by frame for a floating or doubled insect.
-3. **Make the adult reveal.** Build separate upper and lower wing patterns, hinged forewings and hindwings, antennae, legs and a curling proboscis. Show the mottled underside when perched. Use the grey-black-tipped **female** for egg laying and the orange-tipped **male** for a passing encounter, following [The Wildlife Trusts’ identification guide](https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/butterflies/orange-tip). Add an egg at the host plant to close the cycle. Adult play needs new game logic and asset slots.
+3. **Make the adult reveal.** The [adult models and review captures](../../art/orange-tip/README.md#adult-orange-tips) cover emergence, gliding and folded wings. The player flies the grey-black-tipped **female** and lays eggs on host plants. Orange-tipped **males** patrol and occasionally stop for nectar. Check that the hindwing conceals most of the orange at rest.
 4. **Expand by habitat.** Start with the Small Heath’s fine grasses or the Cinnabar’s ragwort. Give each level a recognisable plant silhouette, light and movement before adding incidental wildlife.
 
 ## Release checks for the first scene

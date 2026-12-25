@@ -143,6 +143,7 @@ async function boot() {
       sim.layout.seed,
       sim.pupationStem.side,
       emerging,
+      (id, out) => flora.bloomPosition(id, out),
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
     const lastYear = flora;
