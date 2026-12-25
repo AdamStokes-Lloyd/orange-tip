@@ -100,11 +100,11 @@ export function createFlightStage(
     sim.males.forEach((male, i) => {
       const feeding = male.feedingAt !== null;
       Object.assign(malePose, male, {
-        rest: feeding ? 1 : 0, drinking: feeding, bloom: flowerCentre(male.feedingAt),
+        rest: male.landing, drinking: feeding, bloom: flowerCentre(male.targetId),
       });
       males[i].update(dt, time, malePose);
       // Never let one fill the screen by passing just in front of the lens.
-      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > (feeding ? 0.65 : 2);
+      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > (male.landing ? 0.65 : 2);
       shade.place(i + 1, male.x, male.y, male.z);
     });
     eggs.update(time);

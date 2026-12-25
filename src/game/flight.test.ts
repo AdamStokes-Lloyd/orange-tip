@@ -286,13 +286,17 @@ describe('males', () => {
     const sim = fly(101);
     const initial = structuredClone(sim.flowers);
     const feeding = sim.males.map(() => 0);
+    const approaching = new Set<number>();
     const departures = new Set<number>();
     for (let frame = 0; frame < 60 * 60; frame++) {
       sim.step(DT, LET_GO);
       const occupied = new Set<string>();
       sim.males.forEach((male, i) => {
         if (male.feedingAt === null) {
+          if (male.landing > 0) approaching.add(i);
           if (feeding[i]) {
+            expect(male.targetId).toBeNull();
+            expect(male.landing).toBe(0);
             expect(feeding[i] * DT).toBeGreaterThanOrEqual(5);
             expect(feeding[i] * DT).toBeLessThan(8.1);
             departures.add(i);
@@ -301,6 +305,10 @@ describe('males', () => {
           return;
         }
         const flower = sim.flowers.find(f => f.id === male.feedingAt)!;
+        if (feeding[i] === 0) {
+          expect(approaching.delete(i)).toBe(true);
+          expect(male.landing).toBe(1);
+        }
         expect(flower.nectar).toBeGreaterThan(0);
         expect(occupied.has(flower.id)).toBe(false);
         occupied.add(flower.id);

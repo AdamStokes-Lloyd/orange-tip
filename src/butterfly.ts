@@ -137,10 +137,11 @@ export function createButterflyVisual(
       // Move onto the swaying blossom without shifting the simulation or camera.
       if (pose.bloom) {
         target.set(pose.bloom.x - pose.x, pose.bloom.y - pose.y, pose.bloom.z - pose.z);
+        target.multiplyScalar(pose.rest);
       } else {
         target.set(0, 0, 0);
       }
-      offset.lerp(target, 1 - Math.exp(-12 * dt));
+      offset.lerp(target, 1 - Math.exp(-(pose.bloom ? 12 : 6) * dt));
       const lift = rest * (legs ? 0.16 : 0.12) + (tongue ? 0.043 * sip : 0);
       root.position.set(
         pose.x,

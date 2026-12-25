@@ -9,6 +9,9 @@ export interface MaleState {
   z: number;
   yaw: number;
   turnRate: number;
+  /** Begin folding the wings and extending the legs on final approach. */
+  landing: number;
+  targetId: string | null;
   /** Only set once his feet reach the bloom. */
   feedingAt: string | null;
 }
@@ -43,6 +46,8 @@ export function createMales(
         z: Math.sin(angle) * radius,
         yaw: rand() * Math.PI * 2,
         turnRate: 0,
+        landing: 0,
+        targetId: null as string | null,
         feedingAt: null as string | null,
       },
       /** Males work round the woodland edge, each his own way. */
@@ -53,6 +58,7 @@ export function createMales(
       visit: null as Readonly<FlowerState> | null,
       wait: 3 + i * 6 + 2 * rand(),
       sip: 0,
+      lift: 0,
       interest: 0,
       boredom: 4 + rand() * 5,
       phase: rand() * 6,
@@ -116,11 +122,14 @@ export function createMales(
     state.z += dz * advance;
     const height = flower.top + Math.min(0.7, range * 0.36);
     state.y += (height - state.y) * (1 - Math.exp(-6 * dt));
+    state.targetId = flower.id;
+    state.landing = 0.85 * Math.max(0, 1 - range / 0.48);
     if (range < 0.015 && Math.abs(off) < 0.06) {
       state.x = flower.x;
       state.y = flower.top;
       state.z = flower.z;
       state.turnRate = 0;
+      state.landing = 1;
       state.feedingAt = flower.id;
     }
   }
@@ -150,6 +159,9 @@ export function createMales(
           }
           // The player always has priority, including during her approach.
           patrol.visit = null;
+          state.targetId = null;
+          state.landing = 0;
+          patrol.lift = state.feedingAt !== null ? 1 : 0;
           state.feedingAt = null;
           patrol.wait = 13 + 10 * rand();
           patrol.boredom = 4;
@@ -182,10 +194,13 @@ export function createMales(
         const turn = Math.max(-1, Math.min(1, off * 1.6)) * TURN_SPEED + wander;
         state.turnRate += (turn - state.turnRate) * (1 - Math.exp(-6 * dt));
         state.yaw += state.turnRate * dt;
-        state.x += Math.sin(state.yaw) * PATROL_SPEED * dt;
-        state.z -= Math.cos(state.yaw) * PATROL_SPEED * dt;
+        // Rise clear of the petals before gathering forward speed.
+        const speed = PATROL_SPEED * (1 - 0.8 * patrol.lift);
+        state.x += Math.sin(state.yaw) * speed * dt;
+        state.z -= Math.cos(state.yaw) * speed * dt;
         const height = patrol.goalY + Math.sin(patrol.phase * 2.2) * 0.3;
-        state.y += (height - state.y) * (1 - Math.exp(-1.6 * dt));
+        state.y += (height - state.y) * (1 - Math.exp(-1.6 * dt)) + 1.8 * patrol.lift * dt;
+        patrol.lift = Math.max(0, patrol.lift - dt / 0.45);
       }
     },
   };
