@@ -14,6 +14,7 @@ import {
   ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
 
@@ -36,6 +37,7 @@ export interface ButterflyPose {
   /** 0 crumpled as she leaves the chrysalis, 1 fully spread. */
   spread: number;
   drinking?: boolean;
+  bloom?: Readonly<Vector3>;
 }
 
 export interface ButterflyVisual {
@@ -76,6 +78,8 @@ export function createButterflyVisual(
   const legs = shape('Legs', 'Perch');
   const tongue = shape('Proboscis', 'Sip');
   let sip = 0;
+  const offset = new Vector3();
+  const target = new Vector3();
   const wings = ['Left', 'Right'].flatMap((hand, index) => {
     const part = root.getObjectByName('Wing' + hand);
     if (!part) return [];
@@ -122,22 +126,30 @@ export function createButterflyVisual(
         wing.part.scale.setScalar(0.16 + 0.84 * pose.spread);
         if (wing.fore && wing.hind) {
           // Tuck the forewing between the two marbled hindwings at rest.
-          const fold = rest * (1 - 0.13 * ease);
-          wing.fore.rotation.y = -wing.side * 0.96 * fold;
-          wing.hind.rotation.y = -wing.side * 0.15 * fold;
+          const fold = rest * (1 - 0.058 * ease);
+          wing.fore.rotation.y = -wing.side * 1.155 * fold;
+          wing.hind.rotation.y = -wing.side * 0.36 * fold;
           const flex = beating * (0.5 + 0.5 * Math.cos(phase));
           wing.flexFore?.(flex);
           wing.flexHind?.(flex * 0.92);
         }
       }
+      // Move onto the swaying blossom without shifting the simulation or camera.
+      if (pose.bloom) {
+        target.set(pose.bloom.x - pose.x, pose.bloom.y - pose.y, pose.bloom.z - pose.z);
+      } else {
+        target.set(0, 0, 0);
+      }
+      offset.lerp(target, 1 - Math.exp(-12 * dt));
+      const lift = rest * (legs ? 0.16 : 0.12) + (tongue ? 0.043 * sip : 0);
       root.position.set(
         pose.x,
         // The body rises on the downstroke, over a slower wavering.
-        pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + rest * (legs ? 0.16 : 0.12),
+        pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + lift,
         pose.z,
-      );
+      ).add(offset);
       root.rotation.set(
-        0.12 * beating - 0.05 * soar + (0.1 * rest - 0.2 * sip) * (1 - Math.min(1, pose.climb)) + pose.climb,
+        0.12 * beating - 0.05 * soar + (0.1 * rest - (tongue ? 0.2 * sip : 0)) * (1 - Math.min(1, pose.climb)) + pose.climb,
         -pose.yaw,
         roll,
       );

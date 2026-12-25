@@ -90,9 +90,11 @@ def atlas(male):
                             (.421,-.439,.070,.073),(.293,-.382,.060,.066),
                             (.753,-.359,.052,.073),(.630,-.517,.049,.073),
                             (.495,-.566,.054,.061),(.363,-.542,.045,.057)]:
-                field += 2.8*np.exp(-((xx-a)/w)**2-((yy-b)/h)**2)
-        olive = mix(np.array([42,48,30]),[171,163,66],.44+dust+.12*noise(23))
-        windows = fade((field-.64)*3.4)
+                field += 2.36*np.exp(-((xx-a)/w)**2-((yy-b)/h)**2)
+        olive = mix(np.array([58,61,32]),[195,184,75],.51+dust+.12*noise(23))
+        # Broken, narrow bands run between veins rather than a few flat spots.
+        field += .39*noise(36)+.22*noise(104)-1.08*veins
+        windows = fade((field-1.21)*3.1)
         for under in (False,True):
             colour = mix(np.array([246,244,226]),[219,227,220],.5+.28*noise(5))
             colour = mix(colour,[45,52,49],(.29-root)*3.7+dust*fade(1-root*2.6))
@@ -107,10 +109,10 @@ def atlas(male):
                     if under:
                         saffron = mix(saffron,[255,206,66],.54)
                     colour = mix(colour,saffron,orange)
-                cap = xx+.29*yy+.018*grain+.012*stipple+veins*.036
+                cap = xx+.29*yy+.013*grain+.011*stipple+veins*.047
                 if under:
-                    fringe = fade((cap-.998)*18)
-                    colour = mix(colour,mix(olive,[240,238,205],fade(field*2+.28)),fringe)
+                    fringe = fade((cap-(.989 if male else .978))*36)
+                    colour = mix(colour,mix(olive,[240,238,205],fade(field*1.7+.48)),fringe)
                 else:
                     mask = fade((cap-(1.10 if male else .994))*29)
                     colour = mix(colour,[35,34,32],mask*fade(.94+dust*.36))
@@ -119,11 +121,11 @@ def atlas(male):
             elif under:
                 colour = mix(olive,colour,windows)
             else:
-                colour = mix(colour,[118,130,99],(.15+.12*noise(6))*(1-windows))
+                colour = mix(colour,[118,130,99],(.21+.08*noise(6))*(1-windows))
             colour = mix(colour,[63,59,44],veins*(.16 if under else .22))
             colour = mix(colour,[52,49,41],ribs*fade((.022-edge)*70))
             hairs = np.sin(790*x+430*y+noise(56))
-            colour = mix(colour,[255,251,227],fade((.009-edge+.004*hairs)*190)*(.95-.7*fade(ribs)))
+            colour = mix(colour,[255,251,227],fade((.012-edge+.006*hairs)*190)*(.95-.7*fade(ribs)))
             colour += (grain*9+stipple*3+hairs*2)[...,None]
             row,col = int(under)*n,int(fore)*n
             img[row:row+n,col:col+n] = colour

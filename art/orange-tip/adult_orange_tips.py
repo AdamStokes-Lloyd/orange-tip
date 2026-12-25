@@ -42,11 +42,13 @@ def wings(male):
             cx,cy = (.484,.262) if fore else (.411,-.268)
             for lower in (False,True):
                 def point(x,y):
+                    uv.append(((int(fore)+(x+.04)/1.1)/2,
+                               (int(lower)+(y+(.13 if fore else .71))/.87)/2))
+                    x *= .968 if fore else 1.066
+                    y *= .94 if fore else 1.034
                     z = (.016 if fore else -.016)+.014*x+.024*sin(x*pi)
                     z += .005*sin(38*y-12*x)*x*x
                     geo.pt((side*x,y,z))
-                    uv.append(((int(fore)+(x+.04)/1.1)/2,
-                               (int(lower)+(y+(.13 if fore else .71))/.87)/2))
                     bent.append((side*x,y,z-.115*x*x*(1-.7*y)))
                 centre = len(geo.v)
                 point(cx,cy)
@@ -84,32 +86,42 @@ def body(male,pigment):
     # The dorsal surface is charcoal, the hairs at the sides almost white.
     def trunk(t,l):
         angle = tau*l
-        radius = (.047 if male else .055)*(1-.30*t)*(1-.83*t**12)
-        band = (.19 if (t*8)%1 < .12 else .0)
-        return (V((radius*cos(angle),-.055-.473*t,radius*sin(angle)-.022*t)),
-                dark.lerp(silver,.36-.34*sin(angle)+band))
+        radius = (.042 if male else .049)*(1-.30*t)*(1-.83*t**12)
+        band = (.085 if (t*8)%1 < .12 else .0)
+        return (V((radius*cos(angle),-.055-.426*t,radius*sin(angle)-.022*t)),
+                dark.lerp(silver,.49-.37*sin(angle)+band))
     g.grid(33,12,trunk)
-    g.ball(V((0,.018,0)),(.074,.077,.137),Y,14,10,ash)
-    g.ball(V((0,.163,.004)),(.071,.059,.063),Y,12,9,dark)
+    g.ball(V((0,.018,0)),(.074,.077,.137),Y,14,10,silver)
+    g.ball(V((0,.163,.004)),(.071,.059,.063),Y,12,9,ash)
     # Tufts of tapered scales around the thorax, cheeks and abdomen.
-    for count,centre,radii in [(580,(0,.02,0),(.074,.133,.077)),
-                               (174,(0,.172,0),(.059,.06,.059))]:
+    for count,centre,radii in [(1160,(0,.02,0),(.078,.133,.078)),
+                               (264,(0,.172,0),(.067,.065,.066))]:
         for i in range(count):
             a,h = rand(0,tau),rand(-1,1)
             d = V((cos(a)*(1-h*h)**.5,h,sin(a)*(1-h*h)**.5))
             p = V(centre)+V(radii)*d*.93
             v = V((d.x*.62,d.y*.7-.69,d.z*.68))
-            if count < 200:
-                v = d+V((0,.4,.3))
-            colour = cream.lerp(ash,rand(.02,.48)) if d.z < .53 else ash.lerp(dark,rand(0,1))
-            if i%8 == 0:
+            if count < 300:
+                v = .68*d+V((0,.18,.12))
+            colour = cream.lerp(ash,rand(.01,.31)) if d.z < .84 or count < 300 else ash.lerp(dark,rand(0,1))
+            if i%5 == 0:
                 colour = silver
-            w = v.cross(V((rand(-1,1),rand(-1,1),rand(-1,1)))).normalized()*rand(.002,.007)
+            w = v.cross(V((rand(-1,1),rand(-1,1),rand(-1,1)))).normalized()*rand(.0016,.0036)
             k = len(g.v)
-            g.pt(p-w,colour*.51)
-            g.pt(p+w,colour*.74)
-            g.pt(p+v*rand(.022,.057),colour)
-            g.f.append((k,k+1,k+2))
+            g.pt(p-w,colour*.89)
+            g.pt(p+w,colour*.91)
+            g.pt(p+v*rand(.018,.049),colour)
+            g.f.append((k,k+1,k+2) if w.cross(v).dot(d)>0 else (k,k+2,k+1))
+    for i in range(310):
+        t,a = rand(.05,.99),rand(0,tau)
+        outward = V((cos(a),0,sin(a)))
+        p = V((0,-.055-.426*t,-.022*t))+outward*(.042 if male else .049)*(1-.30*t)
+        k = len(g.v)
+        w = Y.cross(outward)*.003
+        g.pt(p-w,ash)
+        g.pt(p+w,ash)
+        g.pt(p-Y*rand(.022,.044)+outward*.01,cream if i%3 else silver)
+        g.f.append((k,k+1,k+2))
     for s in (-1,1):
         eye = V((s*.055,.183,.009))
         g.ball(eye,(.042,.036,.036),Z,14,10,rgb('84864b'))
@@ -125,7 +137,7 @@ def body(male,pigment):
         def antenna(t):
             return V((s*(.024+.23*t+.036*t*t),.19+.411*t,.039+.154*t+.058*sin(3*t)))
         g.line([antenna(i/48) for i in range(49)],[.005-.002*i/48 for i in range(49)],
-               5,lambda t,l: silver if round(t*48)%3 == 1 else dark)
+               5,lambda t,l: silver if round(t*48)%3 == 1 else ash)
         g.line([antenna(.93+i*.016) for i in range(9)],
                [.004,.007,.010,.012,.013,.013,.012,.008,.001],7,
                lambda t,l: cream if t>.52 else dark)
@@ -161,7 +173,7 @@ def tongue(pigment):
             a = t*9
             r = .033-.018*t
             if opened:
-                return V((0,.21+.13*sin(t*2.6)-.072*t,-.028-.188*t**1.4))
+                return V((0,.21+.041*sin(t*3.08)-.215*t,-.028-.184*t**1.25))
             return V((0,.21+r*sin(a),-.061+r*cos(a)))
         g.line([at(i/32) for i in range(33)],[.006-.003*i/32 for i in range(33)],6,rgb('432b1d'))
         return g
