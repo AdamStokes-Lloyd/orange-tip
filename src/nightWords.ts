@@ -36,6 +36,8 @@ function hide(sim: GameSimulation): NightStatus['hide'] {
   if (isUp(sim) && night!.height > HIDE_HEIGHT) return { title: 'Let go', note: 'Drop down' };
   if (caterpillar.isHidden) return { title: 'Hide', note: 'Hidden in the grass' };
   if (caterpillar.inShelter) return { title: 'Hide', note: 'In the grass · hold!' };
+  // Lying still in the open does not fool a bird.
+  if (night!.clock.part === 'day') return { title: 'Hide', note: 'Get into a tuft' };
   return { title: 'Hide', note: caterpillar.isBlending ? 'Lying still' : 'Hold to freeze' };
 }
 
@@ -51,8 +53,11 @@ function pill(sim: GameSimulation): NightStatus['pill'] {
   if (clock.part === 'asleep') return { text: 'Sleeping the day away…', tone: 'safe' };
   if (clock.part === 'day') {
     if (caterpillar.isHidden) return { text: 'Hidden. Stay still until dark', tone: 'safe' };
-    const news = bird.state === 'away' || bird.state === 'leaving' ? 'The sun is up' : 'A bird';
-    return { text: `${news}! ${shelterWords(sim)}`, tone: 'danger' };
+    if (bird.state === 'away' || bird.state === 'leaving') {
+      return { text: `The sun is up! ${shelterWords(sim)}`, tone: 'danger' };
+    }
+    const high = isUp(sim) && sim.night!.height > HIDE_HEIGHT;
+    return { text: `A bird! ${high ? 'Let go now!' : shelterWords(sim)}`, tone: 'danger' };
   }
   if (predator.state === 'warning' || predator.state === 'strike') {
     const name = species.predator.shortName;
@@ -75,7 +80,9 @@ function pill(sim: GameSimulation): NightStatus['pill'] {
     };
   }
   if (phase === 'ready_to_pupate') return { text: 'Fully grown! Find the soft moss', tone: 'golden' };
-  if (footing === 'ring') return { text: 'Curled in a ring, lying still', tone: 'safe' };
+  if (footing === 'ring' && caterpillar.isHidden) {
+    return { text: caterpillar.isHiding ? 'Hidden. Let go of Hide to uncurl' : 'Curled up and hidden', tone: 'safe' };
+  }
   if (caterpillar.isHidden) return { text: 'Hidden at the foot of the grass', tone: 'safe' };
   return null;
 }
@@ -83,7 +90,7 @@ function pill(sim: GameSimulation): NightStatus['pill'] {
 /** Said the first time each of these happens, and never again in the same life. */
 const ONCE: Partial<Record<GameEvent['type'], string>> = {
   climbing: 'Hold the stick up to climb, and down to turn round and come back.',
-  landed: 'You curled into a ring and lay still, just as the real caterpillar does.',
+  landed: 'You curled into a ring, as the real caterpillar does. Hold Hide to stay curled up.',
 };
 
 export interface NightNotes {

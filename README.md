@@ -30,7 +30,7 @@ The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [
 ## Controls
 
 - **Phone:** touch anywhere on the left half of the screen and slide your thumb to crawl; hold the **Hide** button on the bottom-right when under a fern or fallen oak leaf. Tap **View** to look from above, or drag the right side of the screen to swing the camera.
-- **Climbing (level 3):** push into a tuft of tall grass, then up to climb and down to come back. High on a stem, **Hide** lets go.
+- **Climbing (level 3):** push into a tuft of tall grass, then up to climb and down to come back. High on a stem, **Hide** lets go: you fall among the leaves at the foot, curled up and hidden. Hold it to stay curled, or push the stick to uncurl.
 - **Photos:** tap the camera button, drag to look round, pinch or use the slider to move closer, then press the shutter.
 - **In flight:** the left thumb steers, and letting go lands on the flower below. Tap **Left** or **Right** as a wind reaches that wing (**Q** and **E** on a computer). In level 3, tap **Egg** (**Space**) to let an egg fall.
 - **Computer:** **W A S D** or the **Arrow keys** to crawl; hold **Space** or **Shift** to hide. Press **C** to look from above, or drag the right side to swing the camera.

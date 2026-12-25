@@ -47,6 +47,10 @@ export function createBeetle(species: PredatorSpecies, firstLayout: WorldLayout)
   let startX = 0;
   let startZ = 0;
   let struck = false;
+  let glanceFrom = 0;
+  /** The plant it is on its way round, and which way round. */
+  let rounding = -1;
+  let roundSide = 1;
 
   const beetle = {} as PredatorSimState;
   reset(firstLayout);
@@ -87,6 +91,7 @@ export function createBeetle(species: PredatorSpecies, firstLayout: WorldLayout)
     stop = next;
     recent = [next, ...recent].slice(0, RECENT_STOPS);
     travelTime = 0;
+    rounding = -1;
   }
 
   function enter(state: PredatorState) {
@@ -95,19 +100,37 @@ export function createBeetle(species: PredatorSpecies, firstLayout: WorldLayout)
     if (state !== 'warning' && state !== 'strike') beetle.warningProgress = 0;
   }
 
-  /** Turns towards a heading and walks that way, bending round the stalks of plants. */
+  /** The plant whose stalks it is among, or -1. */
+  function plantAt(): number {
+    let nearest = -1;
+    let nearestGap = Infinity;
+    layout.plants.forEach((plant, index) => {
+      const gap = Math.hypot(beetle.x - plant.x, beetle.z - plant.z);
+      if (gap > plant.solidRadius + 0.75 || gap < 1e-4 || gap >= nearestGap) return;
+      nearest = index;
+      nearestGap = gap;
+    });
+    return nearest;
+  }
+
+  /** Turns towards a heading and walks that way, going round any plant that is in it. */
   function walk(dt: number, dirX: number, dirZ: number, pace: number, turnRate = 5) {
-    for (const plant of layout.plants) {
-      const dx = beetle.x - plant.x;
-      const dz = beetle.z - plant.z;
-      const gap = Math.hypot(dx, dz);
-      const room = plant.solidRadius + 0.75;
-      if (gap > room || gap < 1e-4) continue;
-      const push = 1.6 * (1 - gap / room);
-      // Round it, and not only back from it.
-      const side = dx * dirZ - dz * dirX > 0 ? 1 : -1;
-      dirX += (dx / gap) * push + (dz / gap) * push * side;
-      dirZ += (dz / gap) * push - (dx / gap) * push * side;
+    const index = plantAt();
+    const plant = layout.plants[index];
+    if (plant) {
+      const gap = Math.hypot(beetle.x - plant.x, beetle.z - plant.z);
+      const outX = (beetle.x - plant.x) / gap;
+      const outZ = (beetle.z - plant.z) / gap;
+      const into = -(dirX * outX + dirZ * outZ);
+      if (into > 0) {
+        // It keeps to the way round that it chose. Changing its mind at every
+        // step would have it turning on the spot.
+        if (rounding !== index) roundSide = dirZ * outX - dirX * outZ < 0 ? -1 : 1;
+        rounding = index;
+        const away = into + 0.6 * (1 - gap / (plant.solidRadius + 0.75));
+        dirX += outX * away - outZ * into * roundSide;
+        dirZ += outZ * away + outX * into * roundSide;
+      }
     }
     if (Math.hypot(dirX, dirZ) > 1e-4) {
       const off = Math.atan2(dirX, -dirZ) - beetle.yaw;
@@ -155,8 +178,16 @@ export function createBeetle(species: PredatorSpecies, firstLayout: WorldLayout)
     walk(dt, (dx - dz * weave) / distance, (dz + dx * weave) / distance, pace * run);
   }
 
+  /** It stands and looks one way and then the other. */
+  function glance(dt: number) {
+    speed *= Math.exp(-9 * dt);
+    const goal = glanceFrom + Math.sin((stateTimer / LINGER) * Math.PI * 2) * 0.6;
+    beetle.yaw += (goal - beetle.yaw) * (1 - Math.exp(-10 * dt));
+  }
+
   function leave(prey?: { x: number; z: number }) {
     enter('leave');
+    glanceFrom = beetle.yaw;
     beetle.cooldownTimer = species.cooldown;
     pause = 0;
     chooseStop(prey);
@@ -275,7 +306,7 @@ export function createBeetle(species: PredatorSpecies, firstLayout: WorldLayout)
         case 'leave':
           stateTimer += dt;
           // Cheated of its meal, it casts about for a moment first.
-          if (stateTimer < LINGER) walk(dt, Math.sin(clock * 3), Math.cos(clock * 3), 0.25);
+          if (stateTimer < LINGER) glance(dt);
           else search(dt, species.cruiseSpeed * 1.25);
           clock += dt;
           if (stateTimer >= LEAVE_DURATION) enter('patrol');
