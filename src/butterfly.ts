@@ -38,6 +38,7 @@ export interface ButterflyPose {
   climb: number;
   /** 0 crumpled as she leaves the chrysalis, 1 fully spread. */
   spread: number;
+  drinking?: boolean;
 }
 
 export interface ButterflyVisual {

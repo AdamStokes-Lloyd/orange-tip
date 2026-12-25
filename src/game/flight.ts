@@ -200,8 +200,9 @@ export function createFlightSimulation(
     flowersVisited: 0,
     elapsedSeconds: 0,
   };
-  const gusts = createGusts(rand);
-  const males = createMales(adult.maleCount, layout.gladeRadius, rand);
+  const gusts = createGusts(mulberry32(seed ^ 0x67757374));
+  // A male changing his mind about a flower must never change the next gust.
+  const males = createMales(adult.maleCount, layout.gladeRadius, mulberry32(seed ^ 0xb10c), flowers);
 
   let lastTurnSide = 1;
   let pressRest = 0;

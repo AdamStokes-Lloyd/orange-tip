@@ -87,14 +87,16 @@ export function createFlightStage(
       bank: butterfly.glideBank * Math.min(1, butterfly.glide) + butterfly.wobble * 0.6,
       soar: butterfly.glide > 0 ? 1 : 0,
       rest: resting ? 1 : 0,
+      drinking: butterfly.drinking,
     });
     female.update(dt, time, pose);
     shade.place(0, butterfly.x, butterfly.y, butterfly.z);
     sim.males.forEach((male, i) => {
-      Object.assign(malePose, male, { bank: 0, soar: 0, rest: 0 });
+      const feeding = male.feedingAt !== null;
+      Object.assign(malePose, male, { rest: feeding ? 1 : 0, drinking: feeding });
       males[i].update(dt, time, malePose);
       // Never let one fill the screen by passing just in front of the lens.
-      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > 2;
+      males[i].root.visible = camera.position.distanceTo(males[i].root.position) > (feeding ? 0.65 : 2);
       shade.place(i + 1, male.x, male.y, male.z);
     });
     eggs.update(time);
