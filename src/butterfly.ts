@@ -1,6 +1,4 @@
-// Draws an adult Orange-tip: a painted placeholder until the modelled ones
-// arrive. Only the male has orange wing tips. Both have the mottled green
-// underside that hides them on a flower head.
+// Shared flight for the two Blender adults and their painted fallbacks.
 
 import {
   BackSide,
@@ -11,7 +9,6 @@ import {
   Group,
   Mesh,
   MeshLambertMaterial,
-  type Object3D,
   type Scene,
   Shape,
   ShapeGeometry,
@@ -67,13 +64,28 @@ export function createButterflyVisual(
   const placeholder = assets.hasCustomModel(modelKey) ? null : buildPlaceholder(sex);
   root.add(placeholder?.body ?? assets.instantiate(modelKey)!);
 
-  // As with the wasp, a modelled butterfly only needs these two names to fly.
-  const wings = [
-    { part: root.getObjectByName('WingLeft'), side: -1 },
-    { part: root.getObjectByName('WingRight'), side: 1 },
-  ].flatMap(({ part, side }) =>
-    part ? [{ part, side, rest: (part as Object3D).rotation.z, dip: 0 }] : [],
-  );
+  // Authored parts are optional so a simple pair of hinges can still fly.
+  function shape(name: string, key: string) {
+    const mesh = root.getObjectByName(name);
+    if (!(mesh instanceof Mesh)) return;
+    const index = mesh.morphTargetDictionary?.[key];
+    const weights = mesh.morphTargetInfluences;
+    if (index === undefined || !weights) return;
+    return (amount: number) => { weights[index] = amount; };
+  }
+  const legs = shape('Legs', 'Perch');
+  const tongue = shape('Proboscis', 'Sip');
+  let sip = 0;
+  const wings = ['Left', 'Right'].flatMap((hand, index) => {
+    const part = root.getObjectByName('Wing' + hand);
+    if (!part) return [];
+    const fore = part.getObjectByName('Fore' + hand);
+    const hind = part.getObjectByName('Hind' + hand);
+    return [{
+      part, side: index ? 1 : -1, rest: part.rotation.z, dip: 0, fore, hind,
+      flexFore: shape('Fore' + hand, 'Flex'), flexHind: shape('Hind' + hand, 'Flex'),
+    }];
+  });
   let phase = startPhase;
   let roll = 0;
   let soar = 0;
@@ -97,22 +109,35 @@ export function createButterflyVisual(
       const flap = LOWERED + (RAISED - LOWERED) * (0.5 + 0.5 * stroke);
       const held = 0.3 + 0.05 * Math.sin(time * 9 + startPhase);
       // At rest the wings close over her back, and now and then ease apart.
-      const closed = 1.36 - 0.3 * Math.max(0, Math.sin(time * 0.9 + startPhase)) ** 3;
+      const ease = Math.max(0, Math.sin(time * 0.9 + startPhase)) ** 3;
+      const closed = (legs ? 1.49 : 1.36) - 0.3 * ease;
+      legs?.(rest);
+      sip += ((pose.drinking ? rest : 0) - sip) * (1 - Math.exp(-10 * dt));
+      tongue?.(sip);
       const inAir = flap * (1 - soar) + held * soar;
       for (const wing of wings) {
         wing.dip *= Math.exp(-7 * dt);
         const angle = inAir * (1 - rest) + closed * rest - wing.dip * 1.15 * (1 - rest);
         wing.part.rotation.z = wing.rest + wing.side * angle;
         wing.part.scale.setScalar(0.16 + 0.84 * pose.spread);
+        if (wing.fore && wing.hind) {
+          // Tuck the forewing between the two marbled hindwings at rest.
+          const fold = rest * (1 - 0.13 * ease);
+          wing.fore.rotation.y = -wing.side * 0.96 * fold;
+          wing.hind.rotation.y = -wing.side * 0.15 * fold;
+          const flex = beating * (0.5 + 0.5 * Math.cos(phase));
+          wing.flexFore?.(flex);
+          wing.flexHind?.(flex * 0.92);
+        }
       }
       root.position.set(
         pose.x,
         // The body rises on the downstroke, over a slower wavering.
-        pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + rest * 0.12,
+        pose.y + (-stroke * 0.07 + Math.sin(time * 3.1 + startPhase) * 0.1) * beating + rest * (legs ? 0.16 : 0.12),
         pose.z,
       );
       root.rotation.set(
-        0.12 * beating - 0.05 * soar + 0.1 * rest * (1 - Math.min(1, pose.climb)) + pose.climb,
+        0.12 * beating - 0.05 * soar + (0.1 * rest - 0.2 * sip) * (1 - Math.min(1, pose.climb)) + pose.climb,
         -pose.yaw,
         roll,
       );
