@@ -45,7 +45,7 @@ export function wholeParsley(model: Group, sedge: Mesh | null, low: boolean): Bu
 }
 
 /** Turns whatever is white on the plant to a pale green. */
-function inBud(flowering: BufferGeometry): BufferGeometry {
+export function inBud(flowering: BufferGeometry): BufferGeometry {
   const plant = flowering.clone();
   const ink = plant.getAttribute('color');
   for (let i = 0; ink && i < ink.count; i++) {

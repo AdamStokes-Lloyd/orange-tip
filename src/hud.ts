@@ -3,6 +3,7 @@
 
 import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
+import { createToasts, type ToastTone } from './toasts';
 import type { Vibration, VibrationLevel } from './vibration';
 import type { GuideNote, Level } from './data/levels';
 import type { SpeciesConfig } from './data/species';
@@ -44,7 +45,7 @@ export interface HudController {
   showSeason(caption: { title: string; note: string } | null): void;
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null, toDrink?: boolean): void;
-  showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
+  showToast(message: string, tone?: ToastTone): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
   /** Points out the journal, once there is a new photo in it. */
@@ -144,7 +145,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <h1>${species.commonName}</h1>
         <p class="latin">${species.scientificName}</p>
         <p class="card-body">${level.intro}</p>
-        <div class="controls-hint">${controls(species)}</div>
+        <div class="controls-hint">${controls(species, level.wings)}</div>
         <div class="title-btns">
           <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
           <div class="btn-row">
@@ -165,7 +166,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           <button id="close-guide-btn" class="icon-btn" type="button" aria-label="Close field guide">×</button>
         </div>
         <div class="controls-hint">
-          ${controls(species)}
+          ${controls(species, level.wings)}
           ${
             species.adult.scent
               ? '<span><strong>Scent:</strong> Fly into the wind, along the glowing strands</span>'
@@ -299,7 +300,6 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const endFact = root.querySelector<HTMLElement>('#end-fact')!;
   const endStats = root.querySelector<HTMLElement>('#end-stats')!;
 
-  let toastTimer: number | null = null;
   let hidePointerId: number | null = null;
   let guideOpen = false;
   let lastPhase = '';
@@ -439,16 +439,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
   window.addEventListener('keydown', onKeyDown);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  function showToast(message: string, tone: 'info' | 'warn' | 'good' = 'info') {
-    toastEl.textContent = message;
-    toastEl.className = `toast tone-${tone}`;
-    if (toastTimer !== null) window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => {
-      toastEl.classList.add('hidden');
-      toastTimer = null;
-      // Long notes need longer to read.
-    }, Math.max(3400, message.length * 55));
-  }
+  const toasts = createToasts((toast) => {
+    toastEl.classList.toggle('hidden', !toast);
+    if (!toast) return;
+    toastEl.textContent = toast.message;
+    toastEl.className = `toast tone-${toast.tone}`;
+  });
+  const showToast = toasts.show;
 
   function renderVitality(current: number, max: number) {
     if (current === lastVitality && max === lastMaxVitality) return;
@@ -538,10 +535,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
     hideBtnSub.textContent = status.hide.note;
     hideBtn.classList.toggle('lets-go', status.hide.title !== 'Hide');
     setPill(status.pill?.text ?? null, status.pill?.tone);
-    // The moon crosses to where the sun will come up.
+    // The moon crosses to where the sun will come up, and goes back while it sleeps.
     nightDial.classList.toggle('day', clock.part === 'day');
     nightDial.classList.toggle('dawning', clock.dawning);
-    nightDial.style.setProperty('--passed', `${clock.part === 'asleep' ? 0 : clock.passed}`);
+    nightDial.style.setProperty('--passed', `${clock.part === 'asleep' ? clock.sky.moon : clock.passed}`);
   }
 
   function syncFen(sim: GameSimulation) {
@@ -781,7 +778,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       setPill(status.pill?.text ?? null, status.pill?.tone);
     },
     dispose() {
-      if (toastTimer !== null) window.clearTimeout(toastTimer);
+      toasts.dispose();
       startBtn.removeEventListener('click', onStartClick);
       restartBtn.removeEventListener('click', onOtherClick);
       nextBtn.removeEventListener('click', onNextClick);
@@ -805,7 +802,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 }
 
 /** On the title card, and again in the Field Guide for anyone who missed it. */
-const controls = ({ night, horn }: SpeciesConfig) => `
+const controls = ({ night, horn }: SpeciesConfig, wings: string) => `
           <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to ${horn ? 'lie still' : 'hide'}</span>
           <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>${
             night
@@ -818,7 +815,7 @@ const controls = ({ night, horn }: SpeciesConfig) => `
           }
           <span><strong>Looking:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
           <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>
-          <span><strong>Photos:</strong> Camera button · One of each stage</span>`;
+          <span><strong>Photos:</strong> Camera button · Caterpillar and ${wings.toLowerCase()}</span>`;
 
 function guideLine({ swatch, name, scientificName, text }: GuideNote): string {
   return `

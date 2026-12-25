@@ -88,6 +88,8 @@ export function createPhotoMode(options: PhotoModeOptions): PhotoMode {
   /** Arrows and rings that belong to play, put out of sight for the photo. */
   let aside: Object3D[] = [];
   const fingers = new Map<number, { x: number; y: number }>();
+  /** Whether anything here has been touched since it opened. */
+  let touched = false;
 
   function resize() {
     if (!call) return;
@@ -161,6 +163,19 @@ export function createPhotoMode(options: PhotoModeOptions): PhotoMode {
     return b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
   }
 
+  // The camera opens as a finger goes down, and the click comes as it lifts. That
+  // click belongs to the button that was there before, not to the shutter now under it.
+  root.addEventListener('pointerdown', () => (touched = true), true);
+  root.addEventListener(
+    'click',
+    (event) => {
+      // A keyboard or screen reader clicks without touching.
+      if (touched || event.detail === 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+    true,
+  );
   root.addEventListener('pointerdown', (event) => {
     if (event.target !== root && event.target !== frame) return;
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -198,6 +213,7 @@ export function createPhotoMode(options: PhotoModeOptions): PhotoMode {
     resize,
     open(next) {
       call = next;
+      touched = false;
       scene.traverse((object) => {
         if (object.userData.playOnly && object.visible) aside.push(object);
       });

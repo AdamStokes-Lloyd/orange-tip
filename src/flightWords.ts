@@ -74,6 +74,11 @@ function butterflyPill(flight: FlightSimulation, words: FlightWords): FlightStat
     if (butterfly.drinking && adult.sips) {
       return { text: 'Beat your wings: Left, Right, Left…', tone: 'golden' };
     }
+    const plant = flight.flowers.find(({ id }) => id === butterfly.plantId);
+    if (plant?.isHost && !plant.visited && !butterfly.drinking) {
+      return { text: 'Checking the plant…', tone: 'safe' };
+    }
+    if (butterfly.mode === 'settling') return null;
     if (weather && weather.rain > 0.4) return { text: 'Sheltering until the rain stops', tone: 'safe' };
     return { text: butterfly.drinking ? 'Drinking nectar' : 'Push the stick to fly on', tone: 'safe' };
   }
@@ -137,6 +142,7 @@ function scatterPill(
   if (phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
   if (butterfly.mode !== 'flying') {
     if (butterfly.drinking) return { text: 'Drinking nectar', tone: 'safe' };
+    if (butterfly.mode === 'settling') return null;
     return scatter!.over
       ? { text: 'Tap Egg to let one fall', tone: 'golden' }
       : { text: 'Push the stick to fly on', tone: 'safe' };

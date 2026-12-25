@@ -45,7 +45,7 @@ import {
 import { bogAsphodel, brambleBush, heatherBush, outOfFlower } from './moorPlants';
 import { clearSight, keepInSight } from './clearSight';
 import { buildCocoon } from './cocoon';
-import { PARSLEY_FROND, takeSedge, wholeParsley } from './milkParsley';
+import { inBud, PARSLEY_FROND, takeSedge, wholeParsley } from './milkParsley';
 import { dryStalk, fescueTuft, knapweedPlant } from './downlandPlants';
 import { milkParsley, raggedRobin } from './fenPlants';
 import { thinNearLens } from './fadeIn';
@@ -482,6 +482,14 @@ export function createFloraVisuals(
   const frame = new Matrix4();
   const up = new Vector3(0, 1, 0);
 
+  let goneOver: BufferGeometry | null = null;
+  function fadeHeads(plant: Group) {
+    const flowering = plant.getObjectByName('MilkParsley');
+    if (!(flowering instanceof Mesh)) return;
+    goneOver ??= inBud(flowering.geometry);
+    flowering.geometry = goneOver;
+  }
+
   let lockedPlant: string | null = null;
   function syncBites(entry: PlantVisualEntry, state: PlantInstance) {
     if (state.isHost && entry.lastBites !== state.bitesRemaining) {
@@ -500,7 +508,11 @@ export function createFloraVisuals(
           }
         }
         entry.activeStem = entry.stemVisible.lastIndexOf(true);
-      } else if (state.kind !== 'red_fescue' && state.kind !== 'milk_parsley') {
+      }
+      if (state.kind === 'milk_parsley') {
+        // Its white heads are what can be seen from above, so they fade once nothing is left.
+        if (state.bitesRemaining === 0) fadeHeads(entry.root);
+      } else if (entry.edibleParts.length === 0 && state.kind !== 'red_fescue') {
         const ratio =
           state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
         entry.size = (state.size ?? 1) * (0.45 + ratio * 0.55);
@@ -677,6 +689,7 @@ export function createFloraVisuals(
       oakCanopyGeo.dispose();
       for (const geo of [...moorGeos.values()].flat()) geo.dispose();
       faded?.dispose();
+      goneOver?.dispose();
       for (const geo of wholeGeos.values()) geo.dispose();
       for (const material of deadFronds.values()) material.dispose();
       coloured.dispose();
