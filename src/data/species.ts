@@ -593,8 +593,8 @@ export const MARBLED_WHITE_SPECIES: SpeciesConfig = {
   },
   instarNotes: [
     'You slept all winter without a single meal. Night is falling: climb a tall grass stem and eat!',
-    'You have grown out of your first skin. Keep climbing by night, and hide by day.',
-    'Half grown. A beetle is hunting on the ground. Listen for its rustle, and climb.',
+    'You have grown out of your first skin. A beetle hunts on the ground. Listen for its rustle, and climb.',
+    'Half grown. Keep climbing by night, and hide by day.',
     'Nearly full size. The birds will be up at sunrise, so leave time to climb down.',
     'Your last skin! Finish feeding, then find the soft moss.',
   ],

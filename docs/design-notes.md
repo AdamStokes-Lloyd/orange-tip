@@ -249,6 +249,8 @@ Adam's note, 24–25 December 2026. He has strong reference photographs of both 
 
 The caterpillar's defence is to pull its head in and swell its false eyespots, so that it looks like a small snake. That could be an alternative defensive verb to Hide: puff up and hold still until the hunter backs away. The [species list](species-list.md) already has this as “Puff up and bluff”.
 
+The Swallowtail's horn in level four turned out to be a similar idea. Adam is happy for levels to share a mechanic when there are enough of them, as long as each one's new element comes from somewhere else. Here that could be the moonlit flight.
+
 Host plants include Rosebay Willowherb and bedstraws. A stand of willowherb on rough ground would look unlike the woodland clearing or the moor.
 
 The pink-and-olive adults feed at dusk, notably on honeysuckle, so this level could pair with [the night-flying moth notes](#night-flying-moths), or be that moonlit level itself.
@@ -273,7 +275,12 @@ The mechanic is to bask on sun-warmed rocks to build warmth, alongside feeding. 
 
 That fits the real species: Wall Browns bask on rocks, walls and bare ground, and the coast is now their UK stronghold. Caterpillars feed on grasses, so the habitat could be coastal grassland with rocky outcrops. It could share the coastal setting already noted for the [Hummingbird Hawk-moth](#later-hummingbird-hawk-moth-level).
 
-This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+**Chosen for level five** on the evening of 25 December 2026. Adam's idea for the end of the flight comes from a line Adam found: "In hot weather, males patrol fast and low over the ground, seeking out females. In cooler weather, they bask on rocks." So the player is a male, and the day warms up around him:
+
+1. **Cool:** bask on the rocks, and make short flights between them while juggling warmth and energy.
+2. **Hot:** the temperature rises, basking is no longer needed, and he flies fast and low over the ground to find a female.
+
+To settle in a research run before building: the source of that line, and a rule for the caterpillar half, which has none yet. Eating grass alone would be too close to the Marbled White. Version 1 stays the spring woodland clearing.
 
 ## Later: adult stage — flight energy and finding the host plant
 
@@ -338,7 +345,7 @@ The rules themselves have not changed: 400 identical games played out the same b
 The first two are done. The rest are parked beside the later ideas above.
 
 - **Left and Right in flight.** Raised by 20 px on 25 December 2026, clear of Android's gesture bar. Not yet tried on a phone.
-- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam felt nothing on his phone, even after the buzzes were made two to three times longer and the phone was taken off silent. The likely reason is that [Android counts any vibration of up to a second](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/android/os/VibrationEffect.java) as touch feedback, and drops it if that is turned off for the whole phone. The setting in the Field Guide is now Off, On or **Strong**. Strong starts a longer vibration and cuts it short. It has to be chosen, because it goes round a choice the player made for their phone. Not yet confirmed on a real phone. iPhones do not offer it to web pages, so the switch is not shown there.
+- **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam felt nothing on his phone, even after the buzzes were made two to three times longer and the phone was taken off silent. The likely reason is that [Android counts any vibration of up to a second](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/android/os/VibrationEffect.java) as touch feedback, and drops it if that is turned off for the whole phone. The setting in the Field Guide is now Off, On or **Strong**. Strong starts a longer vibration and cuts it short. It has to be chosen, because it goes round a choice the player made for their phone. **Settled on 25 December 2026:** touch vibration was indeed off on Adam's phone, and with it on Adam feels the buzzes. The Field Guide now says to check that setting. Whether Strong alone gets round it is still not known. iPhones do not offer it to web pages, so the switch is not shown there.
 - **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded. A later endgame use is in [Far future: daily clearing as an endgame](#far-future-daily-clearing-as-an-endgame).
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
@@ -357,14 +364,16 @@ How many levels a full game should have is a separate open question, [below](#op
 
 Whichever way it goes, Version 1 should remain a fair, readable first clearing. Do not ramp this level while the question is open.
 
-**How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. The balance is still to be decided. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
+**How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
 
 | Level | Catches most winds | Catches half |
 | --- | --- | --- |
 | 3, Marbled White | 2 min 25 s | 3 min 7 s |
 | 4, Swallowtail | 2 min 24 s | 3 min 2 s |
 
-A suggestion, not agreed yet: keep most levels at two to three minutes, and make every fourth or fifth one a longer journey of five or six. A long one should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
+**Decided the same evening:** there is no fixed rule. Judge each level's length when it is planned. Adam's two leanings are that later levels could take a little longer as the difficulty rises, and that a level whose challenge comes from a new way to play may still be best at about three minutes.
+
+A long level should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
 
 ## Open question: how many levels
 

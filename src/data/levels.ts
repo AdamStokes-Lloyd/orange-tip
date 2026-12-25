@@ -300,7 +300,7 @@ const MARBLED_WHITE: Level = {
   flight: {
     badge: 'Eggs',
     meter: 'Energy',
-    flowers: 'a purple flower',
+    flowers: 'a tall purple flower',
     counted: 'Eggs in the right grass',
     wonTitle: 'Sown Across the Downs',
     done: 'Eggs scattered',

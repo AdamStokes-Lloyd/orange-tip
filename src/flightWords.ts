@@ -3,7 +3,7 @@
 // eggs fall into the grass.
 
 import type { FlightWords } from './data/levels';
-import type { FlightSimulation } from './game/flight';
+import { TIRED, type FlightSimulation } from './game/flight';
 import type { LandedEgg } from './game/scatter';
 
 export interface FlightStatus {
@@ -14,8 +14,6 @@ export interface FlightStatus {
   pill: { text: string; tone: 'safe' | 'danger' | 'golden' } | null;
 }
 
-const TIRED = 30;
-
 export function flightStatus(flight: FlightSimulation, words: FlightWords): FlightStatus {
   const { butterfly, stats, adult } = flight;
   const energy = Math.round(butterfly.energy);
@@ -23,7 +21,7 @@ export function flightStatus(flight: FlightSimulation, words: FlightWords): Flig
     ? [mothGoal(flight), mothPill(flight, energy)]
     : flight.scatter
       ? [scatterGoal(flight), scatterPill(flight, words, energy)]
-      : [butterflyGoal(flight), butterflyPill(flight, words, energy)];
+      : [butterflyGoal(flight), butterflyPill(flight, words)];
   return {
     badge: `${words.badge} ${stats.eggsLaid}/${adult.eggsToLay}`,
     meter: `${words.meter} ${energy}%`,
@@ -34,10 +32,22 @@ export function flightStatus(flight: FlightSimulation, words: FlightWords): Flig
 
 export const isTired = (flight: FlightSimulation) => Math.round(flight.butterfly.energy) < TIRED;
 
-function butterflyGoal({ butterfly, adult }: FlightSimulation) {
+function butterflyGoal({ butterfly, adult, drink }: FlightSimulation) {
   if (butterfly.mode === 'laying') return 'Laying an egg…';
   if (butterfly.drinking) return 'Drinking nectar…';
+  if (drink) return 'Find a drink';
   return adult.choosy ? 'Find the tallest Milk-parsley' : 'Find plants with no egg';
+}
+
+/** Too tired to go on: the arrow leads to a drink, and then she must be told to stop for it. */
+function tiredPill({ butterfly, drink, inReach }: FlightSimulation, where: string): FlightStatus['pill'] {
+  if (butterfly.mode !== 'flying' || Math.round(butterfly.energy) >= TIRED) return null;
+  const { weary } = butterfly;
+  const left = weary === null ? '' : `: ${Math.ceil(weary)}`;
+  if (inReach && inReach.nectar > 0) return { text: `Let go of the stick to drink${left}`, tone: 'golden' };
+  const state = weary === null ? 'Tired!' : 'Worn out!';
+  const way = drink ? 'The arrow points to a drink' : `Let go above ${where}`;
+  return { text: `${state} ${way}${left}`, tone: 'danger' };
 }
 
 function windPill({ gust, butterfly, stats }: FlightSimulation): FlightStatus['pill'] {
@@ -56,28 +66,24 @@ function windPill({ gust, butterfly, stats }: FlightSimulation): FlightStatus['p
   return null;
 }
 
-function butterflyPill(
-  flight: FlightSimulation,
-  words: FlightWords,
-  energy: number,
-): FlightStatus['pill'] {
+function butterflyPill(flight: FlightSimulation, words: FlightWords): FlightStatus['pill'] {
   const { phase, butterfly, stats, adult, weather } = flight;
   if (phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
-  if (butterfly.weary !== null && butterfly.mode === 'flying') {
-    return { text: `Worn out! Land on a flower: ${Math.ceil(butterfly.weary)}`, tone: 'danger' };
-  }
   if (butterfly.mode === 'laying') return { text: 'Laying a single egg…', tone: 'golden' };
   if (butterfly.mode !== 'flying') {
     if (butterfly.drinking && adult.sips) {
       return { text: 'Beat your wings: Left, Right, Left…', tone: 'golden' };
     }
+    const plant = flight.flowers.find(({ id }) => id === butterfly.plantId);
+    if (plant?.isHost && !plant.visited && !butterfly.drinking) {
+      return { text: 'Checking the plant…', tone: 'safe' };
+    }
+    if (butterfly.mode === 'settling') return null;
     if (weather && weather.rain > 0.4) return { text: 'Sheltering until the rain stops', tone: 'safe' };
     return { text: butterfly.drinking ? 'Drinking nectar' : 'Push the stick to fly on', tone: 'safe' };
   }
-  if (energy < TIRED) {
-    const where = adult.choosy ? words.flowers : 'a host plant';
-    return { text: `Tired: let go above ${where} to drink`, tone: 'danger' };
-  }
+  const tired = tiredPill(flight, adult.choosy ? words.flowers : 'a host plant');
+  if (tired) return tired;
   const wind = windPill(flight);
   if (wind) return wind;
   if (flight.inReach && stats.flowersVisited < 4) {
@@ -119,9 +125,10 @@ function mothPill(flight: FlightSimulation, energy: number): FlightStatus['pill'
 /** The first few eggs are talked through. After that the button and the mark are enough. */
 const LEARNING_EGGS = 4;
 
-function scatterGoal({ butterfly, scatter, stats }: FlightSimulation) {
+function scatterGoal({ butterfly, scatter, stats, drink }: FlightSimulation) {
   if (butterfly.drinking) return 'Drinking nectar…';
   const patch = scatter!.over;
+  if (drink && !patch) return 'Find a drink';
   if (patch) return patch.eggs > 0 ? `${scatter!.perPatch - patch.eggs} more here` : 'Drop eggs here';
   return stats.eggsLaid > 0 ? 'Find more red grass' : 'Drop eggs in the red grass';
 }
@@ -133,20 +140,19 @@ function scatterPill(
 ): FlightStatus['pill'] {
   const { phase, butterfly, stats, scatter, inReach } = flight;
   if (phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
-  if (butterfly.weary !== null && butterfly.mode === 'flying') {
-    return { text: `Worn out! Land and drink: ${Math.ceil(butterfly.weary)}`, tone: 'danger' };
-  }
   if (butterfly.mode !== 'flying') {
     if (butterfly.drinking) return { text: 'Drinking nectar', tone: 'safe' };
+    if (butterfly.mode === 'settling') return null;
     return scatter!.over
       ? { text: 'Tap Egg to let one fall', tone: 'golden' }
       : { text: 'Push the stick to fly on', tone: 'safe' };
   }
   // Over the right grass for only a moment, so this comes before anything else.
-  if (scatter!.over && stats.eggsLaid < LEARNING_EGGS) return { text: 'Now! Tap Egg', tone: 'golden' };
-  if (energy < TIRED) {
-    return { text: `Tired: let go above ${words.flowers} to drink`, tone: 'danger' };
+  if (scatter!.over && stats.eggsLaid < LEARNING_EGGS && butterfly.weary === null) {
+    return { text: 'Now! Tap Egg', tone: 'golden' };
   }
+  const tired = tiredPill(flight, words.flowers);
+  if (tired) return tired;
   const wind = windPill(flight);
   if (wind) return wind;
   if (inReach && inReach.nectar > 0 && energy < 70 && stats.flowersVisited < 4) {

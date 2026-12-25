@@ -143,6 +143,8 @@ export interface FlightSimulation {
    * search has gone on long enough to deserve a pointer.
    */
   readonly hint: Readonly<Place> | null;
+  /** The nearest flower with something to drink, while she is tired and in the air. */
+  readonly drink: Readonly<FlowerState> | null;
   /** The flower she would land on if the stick were let go now. */
   readonly inReach: Readonly<FlowerState> | null;
   readonly stats: Readonly<FlightStats>;
@@ -170,6 +172,10 @@ const TAKE_OFF_PUSH = 0.3;
 export const LAND_RADIUS = 1.7;
 const LAND_SPEED = 2.2;
 const SETTLE_TIME = 0.65;
+/** Let go above a flower and she lands on it, even if she drifts this far past its reach. */
+const OVERSHOOT = 0.9;
+/** How hard she slows down when there is a flower to stop for. */
+const AIMED_BRAKING = 5.5;
 /** Let go for this long above the flower she has just left, and she goes back to it. */
 const SECOND_THOUGHTS = 1.6;
 const INSPECT_TIME = 0.7;
@@ -191,6 +197,10 @@ export const WEARY_TIME = 10;
 const RAIN_COST = 0.8;
 /** Between two beats of her wings as she drinks. */
 const BEAT_REST = 0.12;
+/** With less strength than this, finding a drink comes before anything else. */
+export const TIRED = 30;
+/** A flower with less than this left is not worth sending her to. */
+const SIP_WORTH = 10;
 /** Searching this long for one egg's plant, or checking this many, earns a pointer. */
 const HINT_SECONDS = 45;
 const HINT_CHECKS = 5;
@@ -300,11 +310,16 @@ export function createFlightSimulation(
   let pressRest = 0;
   let modeTime = 0;
   let from = { x: 0, y: 0, z: 0 };
+  /** Longer from farther off, so that she never darts back to a flower. */
+  let settleTime = SETTLE_TIME;
   /** Where on the plant the feet come down. */
   let perch: Place = { x: 0, z: 0 };
   /** She has to leave a flower before she can land on it again, or wait above it a moment. */
   let leftPlantId: string | null = null;
   let hovering = 0;
+  /** The flower in reach as the stick was let go. */
+  let aimedId: string | null = null;
+  let letGo = false;
   let checked = 0;
   let checkedSinceEgg = 0;
   let searchTime = 0;
@@ -446,6 +461,10 @@ export function createFlightSimulation(
 
   function fly(dt: number, input: FlightInput, events: FlightEvent[]) {
     const gliding = butterfly.glide > 0;
+    const wasLetGo = letGo;
+    letGo = Math.hypot(input.steerX, input.steerY) <= REST_PUSH;
+    if (!letGo) aimedId = null;
+    else if (!wasLetGo) aimedId = nearestInReach()?.id ?? null;
     const push = steer(dt, input);
     updateGusts(dt, input.press, events);
     butterfly.glide = Math.max(0, butterfly.glide - dt);
@@ -499,7 +518,7 @@ export function createFlightSimulation(
       push > REST_PUSH
         ? flapping + (gliding ? (carried - flapping) * riding : 0)
         : 0;
-    const braking = push > 0.85 ? 1.8 : 3.4;
+    const braking = push > 0.85 ? 1.8 : aimedId ? AIMED_BRAKING : 3.4;
     const ease = targetSpeed < butterfly.speed ? braking : 4.5;
     butterfly.speed += (targetSpeed - butterfly.speed) * (1 - Math.exp(-ease * dt));
 
@@ -605,9 +624,19 @@ export function createFlightSimulation(
     return nearest;
   }
 
+  /** Still close enough to the flower that was in reach when the stick was let go. */
+  function aimedFlower() {
+    const flower = flowers.find(({ id }) => id === aimedId);
+    if (!flower) return null;
+    const reach = scent?.trail.source.id === flower.id ? PAIR_RADIUS : LAND_RADIUS;
+    return between(flower, butterfly) < reach + OVERSHOOT ? flower : null;
+  }
+
   function tryToLand(events: FlightEvent[]) {
-    const nearest = nearestInReach();
+    const nearest = aimedFlower() ?? nearestInReach();
     if (!nearest) return;
+    aimedId = null;
+    if (scent) scent.besideHer = nearest.id === scent.trail.source.id;
     butterfly.mode = 'settling';
     butterfly.plantId = nearest.id;
     butterfly.glide = 0;
@@ -615,6 +644,7 @@ export function createFlightSimulation(
     butterfly.turnRate = 0;
     modeTime = 0;
     from = { x: butterfly.x, y: butterfly.y, z: butterfly.z };
+    settleTime = SETTLE_TIME * Math.max(1, between(nearest, butterfly) / LAND_RADIUS);
     perch = { x: nearest.x, z: nearest.z };
     if (scent?.besideHer) {
       const { windX, windZ } = scent.trail;
@@ -646,7 +676,7 @@ export function createFlightSimulation(
     gusts.update(dt, butterfly, layout.gladeRadius);
 
     if (butterfly.mode === 'settling') {
-      const t = Math.min(1, modeTime / SETTLE_TIME);
+      const t = Math.min(1, modeTime / settleTime);
       const eased = t * t * (3 - 2 * t);
       butterfly.x = from.x + (perch.x - from.x) * eased;
       butterfly.z = from.z + (perch.z - from.z) * eased;
@@ -743,6 +773,17 @@ export function createFlightSimulation(
     }
   }
 
+  function nearestDrink(): FlowerState | null {
+    if (phase !== 'flying' || scent || butterfly.mode !== 'flying') return null;
+    if (Math.round(butterfly.energy) >= TIRED) return null;
+    let best: FlowerState | null = null;
+    for (const flower of flowers) {
+      if (flower.nectar < SIP_WORTH) continue;
+      if (!best || between(flower, butterfly) < between(best, butterfly)) best = flower;
+    }
+    return best;
+  }
+
   return {
     adult,
     layout,
@@ -759,9 +800,14 @@ export function createFlightSimulation(
     get goals() {
       return freePlants();
     },
+    get drink() {
+      return nearestDrink();
+    },
     get hint() {
       if (phase !== 'flying') return null;
       if (scent) return scentPointer();
+      const drink = nearestDrink();
+      if (drink) return drink;
       if (scatter) return searchTime < PATCH_HINT_SECONDS ? null : scatter.nearest(butterfly);
       if (searchTime < HINT_SECONDS && checkedSinceEgg < HINT_CHECKS) return null;
       return freePlants().sort((a, b) => between(a, butterfly) - between(b, butterfly))[0] ?? null;
@@ -769,7 +815,7 @@ export function createFlightSimulation(
     get inReach() {
       if (phase !== 'flying' || butterfly.mode !== 'flying') return null;
       // Only she is worth a male's landing.
-      return scent && !scent.besideHer ? null : nearestInReach();
+      return scent && !scent.besideHer ? null : (aimedFlower() ?? nearestInReach());
     },
     stats,
     step,

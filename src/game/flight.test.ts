@@ -160,8 +160,10 @@ describe('flight', () => {
   it('points to a free plant once the search has gone on too long', () => {
     const sim = fly();
     run(sim, 20, catcher);
-    expect(sim.hint).toBeNull();
+    // Nothing yet, unless she needs a drink.
+    expect(sim.hint).toBe(sim.drink);
     run(sim, 40, (s) => (s.butterfly.weary === null ? catcher(s) : LET_GO));
+    Object.assign(sim.butterfly, { energy: 100 });
     if (sim.phase === 'flying') expect(sim.goals).toContain(sim.hint);
   });
 

@@ -992,6 +992,7 @@ async function boot() {
             canvas!.clientHeight,
           )
         : null,
+      rules.drink !== null,
     );
     nudgePhoto(
       dt,
