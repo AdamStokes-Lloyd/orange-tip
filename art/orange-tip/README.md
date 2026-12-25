@@ -224,3 +224,11 @@ blender -b "Meadow light.blend" --python-exit-code 1 -P check_scene.py
 Run [pupation_stem.py](pupation_stem.py) in Blender 4.5 to rebuild [Pupation stem.blend](Pupation%20stem.blend) and the [game model](../../public/models/pupation-stem.glb). The grain follows a straight cylinder through the last foothold at 1.5 units. Above it the cane bows towards a broken rim. The fork and curled copper leaves mark the side the caterpillar avoids. The vertex-coloured mesh uses 61,628 bytes, 1,820 triangles and one draw per colour pass.
 
 These 576 px Cycles studies use the game meshes, a posed Stride climb with the follow camera and a separate overhead view with the beacon. The light and plain ground are for inspection. They omit the woodland and screen effects. Draw counts here and below count mesh primitives once, excluding shadows and game effects.
+
+## Orange-tip chrysalis
+
+[Last larval frame](orange-tip-case/before.jpg) | [First case frame](orange-tip-case/after.jpg) | [Orbit](orange-tip-case/orbit.jpg) | [Autumn](orange-tip-case/autumn.jpg) | [Snow](orange-tip-case/snow.jpg) | [Spring](orange-tip-case/spring.jpg) | [Emergence](orange-tip-case/emerge.jpg) | [Empty case](orange-tip-case/empty.jpg)
+
+Run [orange_tip_case.py](orange_tip_case.py) in Blender 4.5 for [Orange-tip case.blend](Orange-tip%20case.blend) and the [game model](../../public/models/orange-tip-case.glb). The wing margins meet a keeled, tapering cap. Six folds lead down to the tail pad. The two vertex-coloured meshes use 68,992 bytes, 2,480 triangles and two draws per colour pass. The game supplies the fresh green wash, winter brown, silk and opening angle.
+
+The Cycles studies use successive 60 Hz poses across the handover, the orbit and season cameras, and the posed female at 19.6 seconds. The empty view holds the camera on the case and omits the female. Autumn colour and snow are approximations on the mesh, without the weather particles or woodland.

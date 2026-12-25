@@ -25,9 +25,13 @@ The game draws a simple stand-in until `"predator.common_wasp"` in the manifest 
 - **Size.** The stand-in is about 1.2 units long, a little under half of a full-grown caterpillar. `targetHeight` sets the scale from the model's height, wings and legs included.
 - **View from above.** Players often see it from overhead, so the yellow and black bands on the back matter most.
 
+### The climbing stem
+
+The [cane](../art/orange-tip/README.md#the-climbing-cane) uses `habitat.pupation_stem`. Keep its origin at ground level, the bark radius at 0.16 through height 1.5 and the main fork towards -X. The ring and beacon belong to the game.
+
 ### The chrysalis
 
-The game draws a simple stand-in until `"chrysalis.orange_tip"` has a `"glb"`.
+The [supplied case](../art/orange-tip/README.md#orange-tip-chrysalis) uses `ThornCase` for the fitted silk, colour wash and upright handover. Its `CaseLid` pivots about local Z on the outer lip. The `firstLight` marker keeps these authored transforms. For a generic replacement, use the following settings.
 
 - **Colour it fresh green.** The game darkens it to brown over the year, then to pale and papery once it is empty.
 - **Leave out the silk.** The game spins the girdle round it.
