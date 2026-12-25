@@ -216,3 +216,11 @@ blender -b "Meadow light.blend" --python-exit-code 1 -P check_scene.py
 ```
 
 [First bite](First%20bite.blend) and [the original render](First%20bite.png) remain unchanged. The original script is in commit `d42ab7f`.
+
+## The climbing cane
+
+[Climb](pupation-stem/climb.jpg) | [From above](pupation-stem/above.jpg)
+
+Run [pupation_stem.py](pupation_stem.py) in Blender 4.5 to rebuild [Pupation stem.blend](Pupation%20stem.blend) and the [game model](../../public/models/pupation-stem.glb). The grain follows a straight cylinder through the last foothold at 1.5 units. Above it the cane bows towards a broken rim. The fork and curled copper leaves mark the side the caterpillar avoids. The vertex-coloured mesh uses 61,628 bytes, 1,820 triangles and one draw per colour pass.
+
+These 576 px Cycles studies use the game meshes, a posed Stride climb with the follow camera and a separate overhead view with the beacon. The light and plain ground are for inspection. They omit the woodland and screen effects. Draw counts here and below count mesh primitives once, excluding shadows and game effects.
