@@ -74,6 +74,26 @@
       "later": true,
       "yOffset": -0.2,
       "rotationY": 0
+    },
+    "moth.emperor_male": {
+      "glb": null,
+      "targetHeight": 0.45,
+      "later": true,
+      "yOffset": -0.2,
+      "rotationY": 0
+    },
+    "moth.emperor_female": {
+      "glb": null,
+      "targetHeight": 0.5,
+      "later": true,
+      "yOffset": -0.2,
+      "rotationY": 0
+    },
+    "plant.heather": {
+      "glb": null,
+      "targetHeight": 1.7,
+      "yOffset": 0,
+      "rotationY": 0
     }
   }
 }
