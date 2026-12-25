@@ -157,6 +157,16 @@ The pink-and-olive adults feed at dusk, notably on honeysuckle, so this level co
 
 This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
 
+## Later: Hummingbird Hawk-moth level
+
+Adam's idea, 25 December 2026. The level mechanic is hover-to-feed, which adds a little challenge.
+
+Unlike butterflies, which land to drink, the adult hovers in mid-air with its long proboscis in the flower. The player holds steady inside a small sweet spot in front of the flower while breezes nudge them. Hovering drains energy quickly, so it must feed often. The [species list](species-list.md) already has this as “Hover to feed”.
+
+It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws.
+
+This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+
 ## Later: adult stage — flight energy and finding the host plant
 
 Adam's idea, 24 December 2026. Parked for Version 2 and later, beside adult flight. Keep Version 1 small and finishable.
