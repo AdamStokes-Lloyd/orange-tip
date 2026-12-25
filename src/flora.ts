@@ -501,7 +501,7 @@ export function createFloraVisuals(
         );
         stemVisual.form(reveal);
         stemVisual.chrysalis.rotation.z =
-          CHRYSALIS_LEAN + Math.sin(time * 31) * 0.07 * restless;
+          stemVisual.lean + Math.sin(time * 31) * 0.07 * restless;
       } else {
         stemVisual.chrysalis.visible = false;
       }
@@ -969,6 +969,9 @@ function buildPupationStem(
   const customChrysalis = assets.instantiate('chrysalis.orange_tip');
   let lid: Mesh | null = null;
 
+  const cap = customChrysalis?.getObjectByName('CaseLid');
+  const thorn = customChrysalis?.getObjectByName('ThornCase');
+  if (cap instanceof Mesh) lid = cap;
   if (customChrysalis) {
     chrysalis.add(customChrysalis);
   } else {
@@ -1000,6 +1003,11 @@ function buildPupationStem(
     const material = obj.material.clone();
     obj.material = material;
     owned.push(material);
+    if (thorn) {
+      material.color.setHex(0xbde379);
+      material.emissive.setHex(0x273913);
+      material.emissiveIntensity = 0.18;
+    }
     skins.push({
       material,
       base: material.color.clone(),
@@ -1010,7 +1018,7 @@ function buildPupationStem(
   nest.add(chrysalis);
 
   // The silk: a few turns round the stem and the body, drawn on as it is spun.
-  const silkGeo = new TubeGeometry(new SilkLoop(), 132, 0.0065, 4);
+  const silkGeo = new TubeGeometry(new SilkLoop(!!thorn), 132, thorn ? 0.0035 : 0.0065, 4);
   const silkMat = new MeshBasicMaterial({ color: 0xfffaf0 });
   const silk = new Mesh(silkGeo, silkMat);
   silk.visible = false;
@@ -1023,15 +1031,24 @@ function buildPupationStem(
     beaconRing,
     beaconGlow,
     chrysalis,
+    lean: CHRYSALIS_LEAN,
     /**
      * From the soft shape under the shed skin (0) to the finished thorn (1). It
      * starts out as big as the caterpillar, and where it was, so nothing jumps.
      */
     form(progress: number) {
       const soft = (1 - progress) ** 2;
-      chrysalis.scale.set(1 + 0.25 * soft, 1 + 0.05 * soft, 1 + 0.25 * soft);
-      chrysalis.position.x = CHRYSALIS_OUT + 0.06 * soft;
-      silk.scale.x = 1 + 0.35 * soft;
+      if (thorn) {
+        // Stride ends upright, centred 0.265 from the axis, between 0.56 and 1.59.
+        // Lean out only after the switch. The tail pad then meets the bark.
+        this.lean = -0.2 * (1 - soft);
+        chrysalis.position.set(0.265, 1.05, 0);
+        chrysalis.scale.set(1 + 0.03 * soft, 1 + 0.1 * soft, 1 + 0.16 * soft);
+      } else {
+        chrysalis.scale.set(1 + 0.25 * soft, 1 + 0.05 * soft, 1 + 0.25 * soft);
+        chrysalis.position.x = CHRYSALIS_OUT + 0.06 * soft;
+      }
+      if (!thorn) silk.scale.x = 1 + 0.35 * soft;
       // Fresh out of the old skin it is pale and damp.
       if (soft > 0) for (const skin of skins) skin.material.emissiveIntensity = skin.glowLevel + 1.6 * soft;
     },
@@ -1039,13 +1056,15 @@ function buildPupationStem(
       nest.rotation.y = -stem.side;
       silk.visible = progress > 0;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
-      silk.scale.x = 1.35;
+      silk.scale.x = thorn ? 1 + 0.35 * (1 - Math.min(1, progress)) : 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.
       silkGeo.setDrawRange(0, Math.floor((silkLength / 24) * Math.min(1, progress)) * 24);
     },
     age(brown: number, hatched: number) {
       for (const { material, base, glow, glowLevel } of skins) {
-        material.color.copy(base).multiply(ageTint.copy(FRESH).lerp(BROWNED, brown));
+        material.color.copy(base);
+        if (thorn) material.color.lerp(DRY_CASE, brown);
+        else material.color.multiply(ageTint.copy(FRESH).lerp(BROWNED, brown));
         // An empty case is dry and pale, and lets the light through.
         material.color.lerp(EMPTY, hatched * 0.75);
         material.emissive.copy(glow).lerp(EMPTY, hatched);
@@ -1064,18 +1083,35 @@ function buildPupationStem(
 }
 
 const FRESH = new Color(0xffffff);
+const DRY_CASE = new Color(0xdf955c);
 const BROWNED = new Color(1.12, 0.66, 0.6);
 const EMPTY = new Color(0xd6c6a0);
 const ageTint = new Color();
 
 /** Three turns round the stem and the body beside it, just below the middle. */
 class SilkLoop extends Curve<Vector3> {
-  constructor() {
+  constructor(private readonly fitted: boolean) {
     super();
   }
 
   getPoint(t: number, target = new Vector3()): Vector3 {
     const angle = t * Math.PI * 6 + 2.4;
+    if (this.fitted) {
+      // Tangents between two circular sections, round the cane and wing cases.
+      const a = angle % (2 * Math.PI);
+      const turn = Math.acos((0.166 - 0.102) / 0.283);
+      const side = a < Math.PI ? 1 : -1;
+      const u = side > 0 ? a : 2 * Math.PI - a;
+      const across = Math.min(1, Math.max(0, (u - 0.9) / 1.2));
+      const arc = u < 0.9 ? u * turn / 0.9
+        : turn + Math.max(0, u - 2.1) * (Math.PI - turn) / (Math.PI - 2.1);
+      const radius = 0.102 + 0.064 * across;
+      return target.set(
+        0.283 * (1 - across) + radius * Math.cos(arc),
+        1.074 + 0.04 * t + 0.012 * Math.cos(angle),
+        side * radius * Math.sin(arc),
+      );
+    }
     return target.set(
       0.11 + Math.cos(angle) * 0.285,
       1.09 + 0.05 * Math.sin(t * 9) + Math.cos(angle) * 0.05,

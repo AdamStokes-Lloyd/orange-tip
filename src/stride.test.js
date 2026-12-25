@@ -737,3 +737,48 @@ it('keeps the cane on the climb cylinder from every approach', () => {
   }
   flora.dispose();
 });
+
+it('forms on the last foothold, ages independently and opens above the silk', () => {
+  const scene = new Scene();
+  const layout = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 101);
+  const flora = createFloraVisuals(scene, layout, assets);
+  const stem = layout.pupationStem;
+  stem.side = 1.23;
+  const body = scene.getObjectByName('ThornCase');
+  const lid = scene.getObjectByName('CaseLid');
+  const update = progress => {
+    flora.update(0, layout.plants, false, progress, null, 0);
+    scene.updateMatrixWorld();
+  };
+  const bounds = () => {
+    const points = [];
+    for (const mesh of [body, lid]) {
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        points.push(new Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld));
+      }
+    }
+    return points;
+  };
+  update(PUPATION_CHRYSALIS - .001);
+  expect(body.parent.parent.visible).toBe(false);
+  update(PUPATION_CHRYSALIS);
+  expect(body.parent.parent.visible).toBe(true);
+  const heights = bounds().map(p => p.y);
+  expect(Math.min(...heights)).toBeCloseTo(.56, 1);
+  expect(Math.max(...heights)).toBeCloseTo(1.59, 1);
+  update(1);
+  const gap = bounds().map(p => Math.hypot(p.x - stem.x, p.z - stem.z) - stem.solidRadius);
+  expect(Math.min(...gap)).toBeGreaterThan(-.01);
+  expect(Math.min(...gap)).toBeLessThan(.005);
+  expect(body.material.color.g).toBeGreaterThan(body.material.color.r);
+  flora.setSeason({ growth: 0, brown: 1, hatched: 0, stir: 0 });
+  expect(body.material.color.g).toBeLessThan(body.material.color.r);
+  expect(lid.rotation.z).toBeCloseTo(0);
+  flora.setSeason({ growth: 1, brown: 1, hatched: 1, stir: 0 });
+  expect(lid.rotation.z).toBeCloseTo(-.5);
+  const copy = assets.instantiate('chrysalis.orange_tip').getObjectByName('CaseLid');
+  expect(copy.rotation.z).toBeCloseTo(0);
+  expect(copy.material).not.toBe(lid.material);
+  flora.dispose();
+});

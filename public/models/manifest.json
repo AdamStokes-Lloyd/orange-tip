@@ -8,7 +8,7 @@
       "rotationY": 0
     },
     "chrysalis.orange_tip": {
-      "glb": null,
+      "glb": "./models/orange-tip-case.glb",
       "targetHeight": 0.9,
       "yOffset": -0.45,
       "rotationY": 0
