@@ -12,6 +12,8 @@ export interface AssetManifestEntry {
   targetHeight: number;
   yOffset?: number;
   rotationY?: number;
+  /** Not needed to begin, so it is fetched once everything else has arrived. */
+  later?: boolean;
 }
 
 interface AssetManifest {
@@ -19,12 +21,14 @@ interface AssetManifest {
 }
 
 export interface AssetManager {
-  /** Preload any configured .glb models listed in manifest.json. */
+  /** Preload the .glb models in manifest.json, except those marked for later. */
   loadManifest(
     onProgress?: (fraction: number) => void,
     /** Called once every model has been asked for, so later downloads queue behind them. */
     onRequested?: () => void,
   ): Promise<void>;
+  /** Fetches the models marked for later. Every call returns the one download. */
+  loadLater(): Promise<void>;
   /**
    * Returns a cloned Group (authored scale for Stride, normalised otherwise) if a custom .glb is loaded for `key`,
    * or null so the caller uses its procedural low-poly fallback.
@@ -87,6 +91,8 @@ export function createAssetManager(
 ): AssetManager {
   const loader = new GLTFLoader();
   const prototypes = new Map<string, Group>();
+  let later: [string, AssetManifestEntry][] = [];
+  let laterDownload: Promise<void> | null = null;
 
   async function loadManifest(
     onProgress?: (fraction: number) => void,
@@ -112,6 +118,21 @@ export function createAssetManager(
     const entries = Object.entries(manifest.assets ?? {}).filter(
       ([, entry]) => entry.glb,
     );
+    later = entries.filter(([, entry]) => entry.later);
+    const downloads = download(
+      entries.filter(([, entry]) => !entry.later),
+      guard,
+      onProgress,
+    );
+    onRequested?.();
+    await downloads;
+  }
+
+  async function download(
+    entries: [string, AssetManifestEntry][],
+    guard: ReturnType<typeof createStallGuard>,
+    onProgress?: (fraction: number) => void,
+  ): Promise<void> {
     const done = entries.map(() => 0);
     function report(index: number, fraction: number) {
       done[index] = Math.max(done[index], fraction);
@@ -141,12 +162,15 @@ export function createAssetManager(
       }
       report(index, 1);
     });
-    onRequested?.();
     await Promise.all(downloads);
   }
 
   return {
     loadManifest,
+    loadLater() {
+      laterDownload ??= download(later, createStallGuard());
+      return laterDownload;
+    },
     instantiate(key) {
       const proto = prototypes.get(key);
       if (!proto) return null;

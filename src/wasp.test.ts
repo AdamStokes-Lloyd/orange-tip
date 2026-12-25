@@ -41,6 +41,7 @@ for (const model of [null, modelledWasp()]) {
     const scene = new Scene();
     const assets: AssetManager = {
       loadManifest: async () => {},
+      loadLater: async () => {},
       hasCustomModel: () => model !== null,
       instantiate: () => model,
     };

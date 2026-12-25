@@ -57,6 +57,7 @@ beforeAll(async () => {
     }),
   });
   await assets.loadManifest();
+  await assets.loadLater();
 });
 afterAll(() => vi.unstubAllGlobals());
 

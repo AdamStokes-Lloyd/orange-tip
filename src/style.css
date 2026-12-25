@@ -812,6 +812,11 @@ body {
   cursor: pointer;
 }
 
+.secondary-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
 /* Keep the buttons on screen when a card has to scroll. They reach over the
    card's bottom edge, so no stray line of text shows beneath them. */
 .title-btns {
