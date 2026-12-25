@@ -239,8 +239,41 @@ Alongside day-flying moths like the Cinnabar, explore a **night-flying UK moth**
 
 - **Two steps up in challenge.** Adam's idea, 24 December 2026, for a full game. First a day-flying moth that cannot feed: landing on flowers gives nothing back, so it is a race against the clock. Later a night-flying one: the same race, in the dark, finding the way by the moon. Each level adds one new thing to what the player already knows.
 - **The Emperor moth covers the first step** ([see above](#the-emperor-moth-level)). The males fly by day and the females by night, so a female could one day be the second.
+- **An Elephant Hawk-moth could be the second step,** or sit beside it. See [below](#later-elephant-hawk-moth-level).
 
 This is an idea to explore beside the other later levels. Version 1 stays the spring woodland clearing.
+
+## Later: Elephant Hawk-moth level
+
+Adam's note, 24–25 December 2026. He has strong reference photographs of both the caterpillars and the adult moths, and finds them beautiful.
+
+The caterpillar's defence is to pull its head in and swell its false eyespots, so that it looks like a small snake. That could be an alternative defensive verb to Hide: puff up and hold still until the hunter backs away. The [species list](species-list.md) already has this as “Puff up and bluff”.
+
+Host plants include Rosebay Willowherb and bedstraws. A stand of willowherb on rough ground would look unlike the woodland clearing or the moor.
+
+The pink-and-olive adults feed at dusk, notably on honeysuckle, so this level could pair with [the night-flying moth notes](#night-flying-moths), or be that moonlit level itself.
+
+This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+
+## Later: Hummingbird Hawk-moth level
+
+Adam's idea, 25 December 2026. The level mechanic is hover-to-feed, which adds a little challenge.
+
+Unlike butterflies, which land to drink, the adult hovers in mid-air with its long proboscis in the flower. The player holds steady inside a small sweet spot in front of the flower while breezes nudge them. Hovering drains energy quickly, so it must feed often. The [species list](species-list.md) already has this as “Hover to feed”.
+
+It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws. A Wall Brown could share that coastal setting. See [below](#later-wall-brown-coastal-level).
+
+This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
+
+## Later: Wall Brown coastal level
+
+Adam's first quick idea, 25 December 2026. He had already planned a coastal level, and suggests the Wall Brown for it.
+
+The mechanic is to bask on sun-warmed rocks to build warmth, alongside feeding. A warmth meter rises while the butterfly basks with its wings open, and falls in shade or when a cloud passes. Warmth enables flight, while nectar keeps energy up, so the player juggles two needs.
+
+That fits the real species: Wall Browns bask on rocks, walls and bare ground, and the coast is now their UK stronghold. Caterpillars feed on grasses, so the habitat could be coastal grassland with rocky outcrops. It could share the coastal setting already noted for the [Hummingbird Hawk-moth](#later-hummingbird-hawk-moth-level).
+
+This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
 
 ## Later: adult stage — flight energy and finding the host plant
 
@@ -280,6 +313,18 @@ Playtesters, including Adam, found flight the most fun part of the level. They s
 
 If those wind-chain flights get hard, an assist mode can be revisited then. It is not needed yet.
 
+## Far future: daily clearing as an endgame
+
+Adam's idea, 24–25 December 2026.
+
+The game already gives a fresh layout every play: if the address has no `seed`, `src/main.ts` uses `Date.now()`. A date-based daily seed therefore adds sharing, so that everyone plays the same clearing that day. The earlier playtest note called a daily seed a cheap maybe for that sharing.
+
+If the game ever reaches a full species collection, the daily could be a large, challenging, rewarding level. That would give replay value to players who have already collected every species. It is a natural home for the longer wind-chain flights above.
+
+Species could rotate from those the player has already finished, or follow what is on the wing in the UK at that time of year.
+
+This is far future. Version 1 stays a fresh clearing each play.
+
 ## To revisit: how safe is a half-hidden caterpillar?
 
 From the playtest review of 24 December 2026. The message is fixed. The odds are not decided.
@@ -294,7 +339,7 @@ The first two are done. The rest are parked beside the later ideas above.
 
 - **Left and Right in flight.** Raised by 20 px on 25 December 2026, clear of Android's gesture bar. Not yet tried on a phone.
 - **Vibration.** Added on 25 December 2026 for a bite, a noticed wasp, a wind catch and an egg laid (`src/vibration.ts`). Adam felt nothing on his phone, even after the buzzes were made two to three times longer and the phone was taken off silent. The likely reason is that [Android counts any vibration of up to a second](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/android/os/VibrationEffect.java) as touch feedback, and drops it if that is turned off for the whole phone. The setting in the Field Guide is now Off, On or **Strong**. Strong starts a longer vibration and cuts it short. It has to be chosen, because it goes round a choice the player made for their phone. Not yet confirmed on a real phone. iPhones do not offer it to web pages, so the switch is not shown there.
-- **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
+- **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded. A later endgame use is in [Far future: daily clearing as an endgame](#far-future-daily-clearing-as-an-endgame).
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
 
@@ -308,6 +353,8 @@ The other is to stay calming, lush, and meditative. The satisfaction is finishin
 
 Adam's thinking on 24 December 2026 leans towards a slight, gradual rise. A full game might have 25 to 50 levels, which need enough variety to justify the number. The moth levels above are his example: the challenge comes from a new rule or setting, not only from a harsher predator. This is for if there is ever time to make the full game.
 
+How many levels a full game should have is a separate open question, [below](#open-question-how-many-levels).
+
 Whichever way it goes, Version 1 should remain a fair, readable first clearing. Do not ramp this level while the question is open.
 
 **How long should a level be?** On 25 December 2026 Adam noticed that every level is being built to last about two minutes. Adam is happy for that to vary a little, with some levels playing longer for an extra challenge. The balance is still to be decided. Simulated players, for a start (crawl and flight added together, without the months in the chrysalis):
@@ -318,6 +365,20 @@ Whichever way it goes, Version 1 should remain a fair, readable first clearing. 
 | 4, Swallowtail | 2 min 24 s | 3 min 2 s |
 
 A suggestion, not agreed yet: keep most levels at two to three minutes, and make every fourth or fifth one a longer journey of five or six. A long one should be longer because more happens in it, such as more nights, a second place or a migration, and not because the same thing is farther apart. It would need a resting point part of the way through, so that one mistake does not cost it all.
+
+## Open question: how many levels
+
+This is not decided. Adam's thinking, 24–25 December 2026.
+
+Adding moths lifts the possible count well beyond the roughly 60 UK butterflies: 58 resident species plus 2 regular migrants. The more moth levels there are, the more the game becomes a butterfly and moth game, and a butterfly count alone no longer sets the size of the collection.
+
+Adam has been thinking of a full game around 50 levels, with possibly another 50 in a later update. Earlier notes spoke of 25 to 50. For a calm mobile game, 50 is already generous: many launch with 20 to 40.
+
+One shape to consider is a curated launch set across varied habitats, then themed packs later, such as “Night moths” or “Upland browns”.
+
+If there is ever time for the full game, finish Version 1 first. Then build two contrasting levels, for example Small Heath and Cinnabar, to prove that the code can be reused, and to measure the time each species takes, before committing to a number. Reuse a base model for each butterfly family, with new wing patterns, and share host plants and predators. Phones load one level at a time, so the size budget is per level.
+
+This is still open, to talk through later. Version 1 stays the spring woodland clearing.
 
 ## Keep the brain separate from the body
 
