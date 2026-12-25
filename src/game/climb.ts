@@ -22,7 +22,7 @@ export interface Climb {
 }
 
 /** Height at which the curve off the ground has become the straight climb. */
-const UPRIGHT_AT = 0.7;
+export const UPRIGHT_AT = 0.7;
 /** A twig grows from the -X side, low enough to be in the way. */
 const TWIG_SIDE = Math.PI;
 const TWIG_ROOM = 0.8;
@@ -31,9 +31,11 @@ const GLANCE = 0.7;
 const STEPS = 48;
 
 export function planClimb(
-  stem: Readonly<PupationStem>,
+  stem: Readonly<Pick<PupationStem, 'x' | 'z' | 'solidRadius'>>,
   start: Readonly<{ x: number; z: number; yaw: number }>,
   top: number,
+  /** The woody stem has a twig in the way on one side. A grass stem has none. */
+  hasTwig = true,
 ): Climb {
   // The start may be the caterpillar itself, which the climb goes on to move.
   const startYaw = start.yaw;
@@ -44,7 +46,7 @@ export function planClimb(
   const glance = headingX * -Math.sin(arrived) + headingZ * Math.cos(arrived);
   let side = arrived + glance * GLANCE;
   const fromTwig = wrap(side - TWIG_SIDE);
-  if (Math.abs(fromTwig) < TWIG_ROOM) {
+  if (hasTwig && Math.abs(fromTwig) < TWIG_ROOM) {
     side = TWIG_SIDE + (fromTwig < 0 ? -TWIG_ROOM : TWIG_ROOM);
   }
   side = wrap(side);

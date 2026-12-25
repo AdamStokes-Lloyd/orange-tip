@@ -1,8 +1,10 @@
 // What the screen says during a flight: once for a butterfly laying her eggs,
-// and once for a moth on the trail of a scent.
+// once for a moth on the trail of a scent, and once for a butterfly who lets her
+// eggs fall into the grass.
 
 import type { FlightWords } from './data/levels';
 import type { FlightSimulation } from './game/flight';
+import type { LandedEgg } from './game/scatter';
 
 export interface FlightStatus {
   badge: string;
@@ -17,11 +19,16 @@ const TIRED = 30;
 export function flightStatus(flight: FlightSimulation, words: FlightWords): FlightStatus {
   const { butterfly, stats, adult } = flight;
   const energy = Math.round(butterfly.energy);
+  const [goal, pill] = flight.scent
+    ? [mothGoal(flight), mothPill(flight, energy)]
+    : flight.scatter
+      ? [scatterGoal(flight), scatterPill(flight, words, energy)]
+      : [butterflyGoal(flight), butterflyPill(flight, words, energy)];
   return {
     badge: `${words.badge} ${stats.eggsLaid}/${adult.eggsToLay}`,
     meter: `${words.meter} ${energy}%`,
-    goal: flight.scent ? mothGoal(flight) : butterflyGoal(flight),
-    pill: flight.scent ? mothPill(flight, energy) : butterflyPill(flight, words, energy),
+    goal,
+    pill,
   };
 }
 
@@ -99,4 +106,69 @@ function mothPill(flight: FlightSimulation, energy: number): FlightStatus['pill'
   const wind = windPill(flight);
   if (wind) return wind;
   return energy < TIRED ? { text: 'His strength is fading', tone: 'danger' } : null;
+}
+
+/** The first few eggs are talked through. After that the button and the mark are enough. */
+const LEARNING_EGGS = 4;
+
+function scatterGoal({ butterfly, scatter, stats }: FlightSimulation) {
+  if (butterfly.drinking) return 'Drinking nectar…';
+  const patch = scatter!.over;
+  if (patch) return patch.eggs > 0 ? `${scatter!.perPatch - patch.eggs} more here` : 'Drop eggs here';
+  return stats.eggsLaid > 0 ? 'Find more red grass' : 'Drop eggs in the red grass';
+}
+
+function scatterPill(
+  flight: FlightSimulation,
+  words: FlightWords,
+  energy: number,
+): FlightStatus['pill'] {
+  const { phase, butterfly, stats, scatter, inReach } = flight;
+  if (phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
+  if (butterfly.weary !== null && butterfly.mode === 'flying') {
+    return { text: `Worn out! Land and drink: ${Math.ceil(butterfly.weary)}`, tone: 'danger' };
+  }
+  if (butterfly.mode !== 'flying') {
+    if (butterfly.drinking) return { text: 'Drinking nectar', tone: 'safe' };
+    return scatter!.over
+      ? { text: 'Tap Egg to let one fall', tone: 'golden' }
+      : { text: 'Push the stick to fly on', tone: 'safe' };
+  }
+  // Over the right grass for only a moment, so this comes before anything else.
+  if (scatter!.over && stats.eggsLaid < LEARNING_EGGS) return { text: 'Now! Tap Egg', tone: 'golden' };
+  if (energy < TIRED) {
+    return { text: `Tired: let go above ${words.flowers} to drink`, tone: 'danger' };
+  }
+  const wind = windPill(flight);
+  if (wind) return wind;
+  if (inReach && inReach.nectar > 0 && energy < 70 && stats.flowersVisited < 4) {
+    return { text: 'Let go of the stick to land and drink', tone: 'golden' };
+  }
+  return stats.eggsLaid < 1 ? { text: 'Fly over the red grass', tone: 'safe' } : null;
+}
+
+export interface EggMessage {
+  text: string;
+  tone: 'info' | 'warn' | 'good';
+}
+
+/** What to say about an egg that has just landed. Most need no words at all. */
+export function eggMessage(egg: Readonly<LandedEgg>, flight: FlightSimulation): EggMessage | null {
+  const { stats, scatter } = flight;
+  if (flight.phase !== 'flying') return null;
+  if (egg.where === 'counted') {
+    if (stats.eggsLaid === 1) {
+      return { text: 'In the right grass! The egg is greenish now, and soon turns white.', tone: 'good' };
+    }
+    if (egg.left > 0) return null;
+    const sown = scatter!.patches.filter((patch) => patch.eggs === scatter!.perPatch).length;
+    return sown === 1
+      ? { text: `That is enough here: ${scatter!.perPatch} to a patch. Fly on to more red grass.`, tone: 'good' }
+      : { text: 'This patch has enough. Fly on.', tone: 'good' };
+  }
+  if (egg.where === 'sown') return { text: 'This patch has enough already.', tone: 'info' };
+  // Only while it is new. After that the dull ring says it.
+  return stats.eggsLaid < LEARNING_EGGS
+    ? { text: 'Lost! Aim the ring at the red grass. An egg flies on a little way with you.', tone: 'warn' }
+    : null;
 }

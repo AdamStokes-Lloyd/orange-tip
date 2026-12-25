@@ -232,6 +232,36 @@ body {
   transition: width 0.25s ease;
 }
 
+/* The night, from dusk to sunrise. A small moon crosses it. */
+.night-dial {
+  --passed: 0;
+  position: relative;
+  height: 6px;
+  margin: 7px 5px 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7a5f86 0%, #2b3355 14%, #232b4d 66%, #a4637c 84%, #f3b25c 100%);
+}
+
+.night-dial span {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--passed) * 100%);
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border-radius: 50%;
+  background: #f4f0dc;
+  box-shadow: 0 0 0 2px #2b3355;
+}
+
+.night-dial.dawning span {
+  box-shadow: 0 0 0 2px var(--amber), 0 0 10px 2px rgba(243, 178, 92, 0.9);
+}
+
+.night-dial.day span {
+  background: #ffc94a;
+}
+
 /* The same bar shows the butterfly's energy. */
 .in-flight .growth-fill {
   background: linear-gradient(90deg, #f3b23c, #f6d65c);
@@ -582,6 +612,40 @@ body {
   }
 }
 
+/* Lets an egg fall, for a butterfly who scatters them. Above the wings, where the
+   same thumb can reach it. */
+.egg-btn {
+  pointer-events: auto;
+  position: fixed;
+  right: calc(max(12px, env(safe-area-inset-right)) + 6px);
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 122px);
+  width: 68px;
+  height: 80px;
+  padding: 6px 0 0;
+  border-radius: 50% / 58% 58% 42% 42%;
+  border: 2px solid rgba(250, 245, 232, 0.72);
+  background: rgba(44, 72, 42, 0.78);
+  color: #fffdf6;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(20, 30, 16, 0.32);
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* An egg let go now would land in grass that still needs one. */
+.egg-btn.ripe {
+  background: rgba(255, 246, 205, 0.97);
+  border-color: #ffd34d;
+  color: #5a3f07;
+  box-shadow: 0 0 0 5px rgba(255, 211, 77, 0.55), 0 6px 18px rgba(20, 30, 16, 0.32);
+}
+
+.egg-btn.pressed {
+  animation: wing-press 0.22s ease-out;
+}
+
 /* Switches between the macro view and the view from above. */
 .view-btn {
   pointer-events: auto;
@@ -651,6 +715,11 @@ body {
 /* No View button in the air, so the camera takes its place. */
 .in-flight .camera-btn {
   bottom: calc(max(22px, env(safe-area-inset-bottom)) + 172px);
+}
+
+/* Nor here, where the Egg button has it. */
+.in-flight.with-eggs .camera-btn {
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 216px);
 }
 
 /* Little height on a phone on its side, so it sits beside View instead. */
@@ -1162,6 +1231,18 @@ body {
   -webkit-backdrop-filter: blur(4px);
 }
 
+/* It cannot be tapped until it can be seen. */
+.overlay.in-a-moment {
+  animation: in-a-moment 0.35s 1.3s backwards;
+}
+
+@keyframes in-a-moment {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 .journal-card {
   width: min(92vw, 440px);
   max-height: 86dvh;
@@ -1465,6 +1546,33 @@ body {
 .swatch-egg {
   background: #ff7a12;
 }
+.swatch-fescue {
+  background: linear-gradient(0deg, #6f8f5a 55%, #a8605c 55%);
+}
+.swatch-knapweed {
+  background: linear-gradient(0deg, #5b4630 40%, #a552a8 40%);
+}
+.swatch-dawn {
+  background: linear-gradient(0deg, #ffb46e, #31406a);
+}
+.swatch-dropping {
+  background: radial-gradient(circle, #31406a 30%, #9cbf62 34% 62%, #31406a 66%);
+}
+.swatch-beetle {
+  background: radial-gradient(circle, #15131a 45%, #6a3fa0 80%);
+}
+.swatch-fescue-young {
+  background: repeating-linear-gradient(90deg, #9cbf62 0 4px, #f0efc8 4px 6px);
+}
+.swatch-loose-case {
+  background: #dcc89a;
+}
+.swatch-marbled {
+  background: conic-gradient(#201d1c 0 25%, #f7f4e6 0 50%, #201d1c 0 75%, #f7f4e6 0);
+}
+.swatch-white-egg {
+  background: #fbfaf2;
+}
 .swatch-fern {
   background: #3e7d34;
 }
@@ -1551,6 +1659,7 @@ body {
     line-height: 1.2;
   }
   .toast { top: calc(max(12px, env(safe-area-inset-top)) + 78px); }
+  .by-night .toast { top: calc(max(12px, env(safe-area-inset-top)) + 92px); }
 }
 
 @media (max-width: 360px) {
@@ -1602,11 +1711,33 @@ body {
     margin: 0;
     text-align: left;
   }
+  /* The goal is taller by the dial that shows how much of the night is left. */
+  .by-night .toast {
+    top: calc(max(12px, env(safe-area-inset-top)) + 72px);
+  }
 }
 
 /* So short that the View button would reach the icons in the top row. */
 @media (orientation: landscape) and (max-height: 300px) {
   .view-btn {
     bottom: calc(max(22px, env(safe-area-inset-bottom)) + 108px);
+  }
+}
+
+/* With an Egg button above the wings, an upright phone has room for the status
+   line only to the left of it. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .with-eggs.in-flight .status-pill {
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 110px);
+    transform: none;
+  }
+}
+
+/* On its side there is no height left above the Egg button for the camera. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .in-flight.with-eggs .camera-btn {
+    right: calc(max(12px, env(safe-area-inset-right)) + 96px);
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 138px);
   }
 }

@@ -7,12 +7,17 @@ import {
   BRAMBLE,
   COMMON_WASP,
   CUCKOOFLOWER,
+  DOWNLAND_HABITAT,
   EMPEROR_MOTH_SPECIES,
   GARLIC_MUSTARD,
+  GROUND_BEETLE,
   HEATHER,
+  KNAPWEED,
+  MARBLED_WHITE_SPECIES,
   MEADOW_BUTTERCUP,
   MOOR_HABITAT,
   ORANGE_TIP_SPECIES,
+  RED_FESCUE,
   WOODLAND_EDGE_HABITAT,
   type HabitatConfig,
   type SpeciesConfig,
@@ -262,7 +267,91 @@ const EMPEROR_MOTH: Level = {
     'He never eats as a moth. All his strength comes from what he ate as a caterpillar.',
 };
 
-export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH];
+const MARBLED_WHITE: Level = {
+  id: 'marbled_white',
+  number: 3,
+  wings: 'Butterfly',
+  species: MARBLED_WHITE_SPECIES,
+  habitat: DOWNLAND_HABITAT,
+  place: 'Chalk Downland',
+  intro: `
+    By night, push into a tuft of <strong>Red Fescue</strong> to climb its tall stem, and eat the
+    leaves. A <strong>beetle</strong> hunts on the ground below. When the birds begin to sing, dawn
+    is coming: climb down and hold <strong>Hide</strong> at the foot of the grass before sunrise.
+    Then fly over the summer flowers, and scatter your eggs.`,
+  words: {
+    food: 'the leaves up the tall grass',
+    shelter: 'the foot of a grass tuft',
+    blend: 'the grass',
+    eggSite: 'Red Fescue',
+    takeOff: 'July, and the downs are in flower. Take to the air!',
+    climbing: 'Into the moss, to turn into a chrysalis…',
+    photo: 'Tap the camera for a photo of her to keep in your journal.',
+  },
+  flight: {
+    badge: 'Eggs',
+    meter: 'Energy',
+    flowers: 'a purple flower',
+    counted: 'Eggs in the right grass',
+    wonTitle: 'Sown Across the Downs',
+    done: 'Eggs scattered',
+  },
+  guide: [
+    {
+      swatch: 'fescue',
+      name: RED_FESCUE.commonName,
+      scientificName: RED_FESCUE.scientificName,
+      text: 'Food plant — push into a tuft to climb its tall stem, and eat the leaves on the way up. Its foot is also your hiding place: hold <strong>Hide</strong> there (or <strong>Space</strong>).',
+    },
+    {
+      swatch: 'knapweed',
+      name: KNAPWEED.commonName,
+      scientificName: KNAPWEED.scientificName,
+      text: 'No use to a caterpillar, but Marbled White butterflies love purple flowers.',
+    },
+    {
+      swatch: 'dawn',
+      name: 'Sunrise',
+      text: 'Birds hunt by sight. When they start to sing, climb down and hide until it is dark again.',
+    },
+    {
+      swatch: 'dropping',
+      name: 'Letting go',
+      text: 'High on a stem, <strong>Hide</strong> lets go. You fall, curl into a ring and lie still for a moment, as the real caterpillar does. It is the fastest way down.',
+    },
+    {
+      swatch: 'beetle',
+      name: GROUND_BEETLE.commonName,
+      scientificName: GROUND_BEETLE.scientificName,
+      text: `${GROUND_BEETLE.fieldNote} Climb out of its reach, or hide in the foot of a tuft.`,
+    },
+    {
+      swatch: 'fescue-young',
+      name: 'Caterpillar',
+      text: 'Green or brown, with pale lines and a light brown head. It hatches in summer, sleeps until spring, and only then has its first proper meal.',
+    },
+    {
+      swatch: 'loose-case',
+      name: 'Chrysalis',
+      text: 'It lies loose on the ground in moss, for about three weeks.',
+    },
+    {
+      swatch: 'marbled',
+      name: 'Marbled White',
+      scientificName: MARBLED_WHITE_SPECIES.scientificName,
+      text: 'Chequered black and white. Males and females look alike from above. She is larger, with a yellowish tinge under her wings.',
+    },
+    {
+      swatch: 'white-egg',
+      name: 'Eggs',
+      text: 'She does not stick them to a plant. She lets them fall among the grass, from a perch or as she flies.',
+    },
+  ],
+  journalNote:
+    'The caterpillar goes to sleep for the winter as soon as it hatches, and eats nothing until spring.',
+};
+
+export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH, MARBLED_WHITE];
 
 export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [];
 
@@ -274,14 +363,14 @@ export function findLevel(id: string | null | undefined): Level | undefined {
 export function modelKeys({ species, habitat }: Level): Set<string> {
   return new Set([
     species.caterpillarModelKey,
-    // The cocoon and most of the moor's plants are built in code, so there is nothing to fetch.
-    ...(species.pupa === 'chrysalis' ? [species.chrysalisModelKey] : []),
+    // Stands in for any caterpillar whose own model does not load. One with a
+    // changing coat has only its own.
+    ...(species.coat ? [] : ['caterpillar.orange_tip']),
+    species.chrysalisModelKey,
     species.predator.modelKey,
     species.adult.femaleModelKey,
     species.adult.maleModelKey,
-    ...[...species.hostPlants, ...species.distractorPlants]
-      .filter((plant) => plant.id !== 'bramble' && plant.id !== 'bog_asphodel')
-      .map((plant) => plant.modelKey),
+    ...[...species.hostPlants, ...species.distractorPlants].map((plant) => plant.modelKey),
     ...habitat.modelKeys,
   ]);
 }

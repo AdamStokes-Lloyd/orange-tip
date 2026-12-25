@@ -241,6 +241,35 @@ Run [common_wasp.py](common_wasp.py) in Blender 4.5 to build [Common wasp.blend]
 
 The vertex-coloured export uses 167,660 bytes and 5,902 triangles. The body and two single-pass transparent wings take three draws per colour pass. The Cycles studies freeze three points of the game's wing stroke under soft light. The distance view is about 7.5 units away. These stills do not measure phone frame rate or show motion blur.
 
+## Marbled White
+
+[By day](downland/downland-day.jpg) | [By moonlight](downland/downland-night.jpg) | [Caterpillar](downland/larva.png) | [Female](downland/marbled-white-female.jpg) and [underside](downland/marbled-white-female-below.jpg) | [Male](downland/marbled-white-male.jpg) and [underside](downland/marbled-white-male-below.jpg) | [Red Fescue](downland/red-fescue.jpg) | [Knapweed](downland/knapweed.jpg) and [bloom](downland/knapweed-bloom.jpg) | [Ground beetle](downland/ground-beetle.jpg) and [from above](downland/ground-beetle-above.jpg) | [Chrysalis](downland/marbled-white-case.jpg) and [open](downland/marbled-white-case-open.jpg)
+
+| Model | Blender scene | Bytes | Triangles | Draws |
+| --- | --- | --- | --- | --- |
+| [Caterpillar](../../public/models/marbled-white-larva.glb) | [Marbled White larva](Marbled%20White%20larva.blend) | 277,248 | 2,415 | 1 |
+| [Female](../../public/models/marbled-white-female.glb) | [Marbled White female](Marbled%20White%20female.blend) | 645,136 | 8,770 | 7 |
+| [Male](../../public/models/marbled-white-male.glb) | [Marbled White male](Marbled%20White%20male.blend) | 652,112 | 8,770 | 7 |
+| [Red Fescue](../../public/models/red-fescue.glb) | [Red fescue](Red%20fescue.blend) | 125,424 | 2,461 | 1 |
+| [Common Knapweed](../../public/models/knapweed.glb) | [Knapweed](Knapweed.blend) | 230,628 | 4,338 | 1 |
+| [Violet Ground Beetle](../../public/models/ground-beetle.glb) | [Ground beetle](Ground%20beetle.blend) | 163,204 | 5,934 | 11 |
+| [Chrysalis](../../public/models/marbled-white-case.glb) | [Marbled White case](Marbled%20White%20case.blend) | 85,168 | 2,633 | 2 |
+
+Rebuild from this directory with Blender 4.5. The scripts overwrite the scenes, models and captures. Save manual edits separately first.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P stride.py -- marbled-white
+blender -b --factory-startup --python-exit-code 1 -P downland.py -- female male fescue knapweed
+blender -b --factory-startup --python-exit-code 1 -P downland_life.py -- ground-beetle marbled-white-case
+blender -b --factory-startup --python-exit-code 1 -P downland_scenes.py -- day night
+```
+
+The caterpillar uses the Stride rig and the adults use the Orange-tip hinges and body. Manifest sizing gives the female a span of 2.2 units and the male 2.0, close to the ratio of their natural wingspans. The ink of his underside is grey where hers is yellow-brown.
+
+The fescue leaves rise steeply from the crown before they arch, so the caterpillar shows at the foot. The highest knapweed head faces straight up with its `Bloom` marker at height 2. Both plants are larger in the flower than in nature, to suit the adults. The beetle’s violet comes from vertex colour on the margins alone. The [description by Frohawk and the photographs at UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=galathea) informed the cream wing cases, flushed head, ringed abdomen and dark raised pores of the chrysalis. Its skin is a generated 256 × 384 texture. [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Carabus_violaceus) photographs informed the beetle and the two plants. No photograph is stored here or used in a texture.
+
+The captures are Cycles studies on a plain green ground, with a sun or a blue moon that only approximates the light of the game. The two views together use the exported models. Phone performance is unmeasured.
+
 ## Emperor moths
 
 Rebuild the [male](Emperor%20male.blend) from this directory with Blender 4.5 using `blender -b --factory-startup --python-exit-code 1 -P moor.py -- male`. Save manual edits separately first. The [script](moor.py) shares the adult Orange-tip hinges, leg poses and wing flex. Each blade samples both sides from a single generated 704 × 704 JPEG shared across the moth. The separate combs pivot at the head.
@@ -252,3 +281,43 @@ Use `-- female` for the [female scene](Emperor%20female.blend) or `-- male femal
 ## Heather
 
 Rebuild [Heather.blend](Heather.blend) with `blender -b --factory-startup --python-exit-code 1 -P moor.py -- heather`. The [Cycles study](moor/heather.jpg) shows twelve woody shoots with paired scale leaves and open pink bells. The crown stays at ground level with the `firstLight` marker. The single vertex-coloured mesh spans 1.42 × 1.59 units and stands 1.71 high. It uses 2,832 triangles in 194,564 bytes. The leaves are thin triangles and the bells have square mouths for the repeated clumps.
+
+## The rest of the moor
+
+[Caterpillar at each size](moor/caterpillar-ages.jpg) · [Plants](moor/plants-in-game.jpg) · [Cocoon through the year](moor/cocoon-year.jpg)
+
+These three are captures of the game with `?level=emperor_moth&seed=7` on High, from review cameras with the HUD hidden. The studies in the table are Cycles renders.
+
+| Model | Scene and study | Triangles | Bytes | Draws |
+| --- | --- | --- | --- | --- |
+| [Caterpillar](../../public/models/emperor-larva.glb) | [Scene](Emperor%20larva.blend) · [Study](moor/emperor-larva.jpg) | 4,248 | 362,072 | 1 |
+| [Cocoon](../../public/models/emperor-cocoon.glb) | [Scene](Emperor%20cocoon.blend) · [Study](moor/emperor-cocoon.jpg) | 1,856 | 118,536 | 17 |
+| [Birch bark](../../public/models/birch-bark.glb) | [Scene](Birch%20bark.blend) · [Study](moor/birch-bark.jpg) | 7,044 | 183,944 | 1 |
+| [Bramble](../../public/models/bramble.glb) | [Scene](Bramble.blend) · [Study](moor/bramble.jpg) | 3,131 | 212,392 | 1 |
+| [Bog asphodel](../../public/models/bog-asphodel.glb) | [Scene](Bog%20asphodel.blend) · [Study](moor/bog-asphodel.jpg) | 2,285 | 162,696 | 1 |
+| [Gorse](../../public/models/gorse.glb) | [Scene](Gorse.blend) · [Study](moor/gorse.jpg) | 1,052 | 138,360 | 1 for all |
+| [Silver birch](../../public/models/birch.glb) | [Scene](Birch.blend) · [Study](moor/birch.jpg) | 1,268 | 156,168 | 1 for all |
+
+Triangles and draws are for one of each and leave out shadows. Every picture is generated by the scripts. No photograph is in the project.
+
+The **caterpillar** wears the Stride rig. The clear channel of its picture holds the order in which each part turns from black, so [one number](../../src/caterpillarCoat.ts) takes it from hatchling to full size. The band low on each side comes first and is orange until the green reaches it. The hoops and bristles never turn. Each raised wart is a five-sided bud with five bristles, which is simpler than the real thing.
+
+The **cocoon** is one shell of matted thread and sixteen spines, each hinged at the neck. [The game](../../src/cocoon.ts) thins and pales the shell while it is spun, and opens the spines as the moth climbs out.
+
+The **bramble** has arching canes with leaves in threes and fives and pale pink flowers. The **bog asphodel** has six-pointed yellow stars on upright spikes over flat, curved leaves. In spring [the game](../../src/moorPlants.ts) leaves out the triangles that use the blossom corner of their pictures, and dries the asphodel stalks to brown.
+
+**Gorse** and **silver birch** are flat cut-out sprays round a solid middle, lit as one rounded shape. They are landmarks seen from a distance, and a very close view shows the flat sprays. Gorse keeps its flowers all year. The birch keeps its leaves in winter, under the snow.
+
+Whole frames were counted with the renderer before and after the four plants, the caterpillar’s coat and the cocoon went in, including shadows, at 390 × 844 and 844 × 390. Over 55 matching views of the caterpillar, plants, seasons and flight, the largest rise in triangles was 3.7% (366,882 to 380,618, among several plants) and the largest rise in draw calls was 6% (83 to 88, beside the bramble). Open flight went from 501,130 triangles to 487,566. Phone frame rates remain untested.
+
+To rebuild, run these in this directory with Blender 4.5. Each replaces its own scene, study and game model, so save manual edits separately first. The [moor script](moor_life.py) builds all but the caterpillar and paints its cut-out pictures with the [atlas script](moor_atlas.py). The caterpillar comes from [stride.py](stride.py) with [its own skin](emperor_skin.py).
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P stride.py -- emperor
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- emperor-cocoon
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- birch-bark
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- bramble
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- bog-asphodel
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- gorse
+blender -b --factory-startup --python-exit-code 1 -P moor_life.py -- birch
+```

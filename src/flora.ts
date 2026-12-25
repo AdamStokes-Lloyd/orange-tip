@@ -41,16 +41,28 @@ import {
   PUPATION_CHRYSALIS,
   PUPATION_CLIMB_END,
 } from './game/simulation';
-import { bogAsphodel, brambleBush, heatherBush } from './moorPlants';
+import { bogAsphodel, brambleBush, heatherBush, outOfFlower } from './moorPlants';
 import { buildCocoon } from './cocoon';
+import { dryStalk, fescueTuft, knapweedPlant } from './downlandPlants';
+import { thinNearLens } from './fadeIn';
+import { buildLooseCase, buildMoss, CASE_HEIGHT } from './looseCase';
 import { followSeasons } from './seasonShade';
 import type { SpeciesConfig } from './data/species';
+import { MOSS_OUT } from './game/burrow';
 import type {
   PlantInstance,
   PupationStem,
   ShelterInstance,
   WorldLayout,
 } from './game/worldLayout';
+
+/** The middle of the flower to land on, where the model marks one. */
+function markedBloom(plant: Group): Vector3 | null {
+  const mark = plant.getObjectByName('Bloom');
+  if (!mark) return null;
+  plant.updateWorldMatrix(true, true);
+  return plant.worldToLocal(mark.getWorldPosition(new Vector3()));
+}
 
 /** What the year has done to the plants and the chrysalis. */
 export interface FloraSeason {
@@ -198,7 +210,9 @@ export function createFloraVisuals(
       if (kind === 'heather') {
         const { leaves, flowers } = heatherBush(!spring);
         shapes = spring ? [leaves] : [leaves, flowers];
-      } else shapes = [kind === 'bramble' ? brambleBush() : bogAsphodel()];
+      } else if (kind === 'red_fescue') shapes = [fescueTuft()];
+      else if (kind === 'knapweed') shapes = [knapweedPlant()];
+      else shapes = [kind === 'bramble' ? brambleBush(!spring) : bogAsphodel(!spring)];
       moorGeos.set(kind, shapes);
     }
     return shapes;
@@ -235,6 +249,12 @@ export function createFloraVisuals(
     if (custom && plant.kind === 'heather' && spring) {
       custom.traverse((part) => {
         if (part instanceof Mesh) part.geometry = overBloom(part.geometry);
+      });
+    }
+
+    if (custom && spring && (plant.kind === 'bramble' || plant.kind === 'bog_asphodel')) {
+      custom.traverse((part) => {
+        if (part instanceof Mesh) part.geometry = outOfFlower(part.geometry, plant.kind === 'bog_asphodel');
       });
     }
 
@@ -313,7 +333,7 @@ export function createFloraVisuals(
         ? new Vector3(-0.352, 1.774, 0.176)
         : custom?.getObjectByName('GarlicMustard')
           ? new Vector3(0.159, 2.29, 0.006)
-          : null,
+          : markedBloom(root),
       stemVisible: edibleParts.map(() => true),
       activeStem: Math.max(0, edibleParts.length - 1),
       swayPhase: i * 1.17,
@@ -401,19 +421,7 @@ export function createFloraVisuals(
   // under cover without a frond filling the screen on a tall phone.
   container.traverse((obj) => {
     if (!(obj instanceof Mesh) || obj.material.transparent) return;
-    const near = obj.material.userData.shelter ? '2.1' : '1.05';
-    obj.material.customProgramCacheKey = () => 'near-foliage-' + near;
-    obj.material.onBeforeCompile = (shader: { fragmentShader: string }) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-        float depthToLeaf = 1.0 / gl_FragCoord.w;
-        if (depthToLeaf < ${near}) {
-          float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))));
-          if (noise >= smoothstep(${near} - .32, ${near}, depthToLeaf)) discard;
-        }`,
-      );
-    };
+    thinNearLens(obj.material, obj.material.userData.shelter ? 2.1 : 1.05);
     followSeasons(obj.material, false, obj.material.userData.bracken ? { uAutumn: { value: 1 } } : {});
   });
 
@@ -443,7 +451,7 @@ export function createFloraVisuals(
           }
         }
         entry.activeStem = entry.stemVisible.lastIndexOf(true);
-      } else {
+      } else if (state.kind !== 'red_fescue') {
         const ratio =
           state.bitesTotal > 0 ? state.bitesRemaining / state.bitesTotal : 0;
         entry.size = 0.45 + ratio * 0.55;
@@ -984,9 +992,17 @@ function buildPupationStem(
   root.position.set(stem.x, 0, stem.z);
 
   const owned: { dispose(): void }[] = [];
-  const cane = assets.instantiate('habitat.pupation_stem');
+  const cane = pupa === 'loose' ? null : assets.instantiate('habitat.pupation_stem');
   if (cane) {
     root.add(cane);
+  } else if (pupa === 'loose') {
+    // Open grassland has no canes. Here it is a flower stalk left over from last year.
+    const stalkGeo = dryStalk();
+    const stalkMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const stalk = new Mesh(stalkGeo, stalkMat);
+    stalk.castShadow = true;
+    root.add(stalk);
+    owned.push(stalkGeo, stalkMat);
   } else {
     const mainGeo = new CylinderGeometry(0.07, 0.115, 2.7, 7);
     const mainStem = new Mesh(mainGeo, woodyMat);
@@ -1045,8 +1061,9 @@ function buildPupationStem(
   chrysalis.rotation.z = CHRYSALIS_LEAN;
   chrysalis.visible = false;
 
-  const cocoon = pupa === 'cocoon' ? buildCocoon() : null;
-  const customChrysalis = cocoon ? null : assets.instantiate('chrysalis.orange_tip');
+  const cocoon = pupa === 'cocoon' ? buildCocoon(assets.instantiate('cocoon.emperor')) : null;
+  const loose = pupa === 'loose' ? buildLooseCase(assets) : null;
+  const customChrysalis = cocoon || loose ? null : assets.instantiate('chrysalis.orange_tip');
   let lid: Mesh | null = null;
 
   const cap = customChrysalis?.getObjectByName('CaseLid');
@@ -1055,6 +1072,11 @@ function buildPupationStem(
   if (cocoon) {
     chrysalis.add(cocoon.root);
     owned.push(cocoon);
+  } else if (loose) {
+    const moss = buildMoss();
+    root.add(moss.mesh);
+    chrysalis.add(loose.root);
+    owned.push(loose, moss);
   } else if (customChrysalis) {
     chrysalis.add(customChrysalis);
   } else {
@@ -1084,7 +1106,7 @@ function buildPupationStem(
   chrysalis.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     obj.castShadow = true;
-    if (cocoon) return;
+    if (cocoon || loose) return;
     const material = obj.material.clone();
     obj.material = material;
     owned.push(material);
@@ -1123,6 +1145,14 @@ function buildPupationStem(
      */
     form(progress: number) {
       const soft = (1 - progress) ** 2;
+      if (loose) {
+        // Flat in the moss, with its head where the caterpillar's was.
+        this.lean = 0;
+        loose.form(progress);
+        chrysalis.position.set(MOSS_OUT, CASE_HEIGHT, 0);
+        chrysalis.rotation.y = stem.turn === -1 ? 0 : Math.PI;
+        return;
+      }
       if (cocoon) {
         // Spun round the caterpillar where it clings, from a thin veil to a tough case.
         this.lean = -0.06;
@@ -1146,7 +1176,7 @@ function buildPupationStem(
     },
     spin(progress: number) {
       nest.rotation.y = -stem.side;
-      silk.visible = progress > 0 && !cocoon;
+      silk.visible = progress > 0 && !cocoon && !loose;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
       silk.scale.x = thorn ? 1 + 0.35 * (1 - Math.min(1, progress)) : 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.
@@ -1154,6 +1184,7 @@ function buildPupationStem(
     },
     age(brown: number, hatched: number) {
       if (cocoon) return cocoon.open(hatched);
+      if (loose) return loose.open(hatched);
       for (const { material, base, glow, glowLevel } of skins) {
         material.color.copy(base);
         if (thorn) material.color.lerp(DRY_CASE, brown);

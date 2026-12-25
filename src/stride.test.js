@@ -62,6 +62,42 @@ beforeAll(async () => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
+it('keeps the Marbled White on the same stride rig', () => {
+  const root = assets.instantiate('caterpillar.marbled_white');
+  const original = assets.instantiate(key);
+  expect(isStrideRig(root)).toBe(true);
+  const rig = model => model.getObjectByName('OrangeTipRig');
+  expect(rig(root).userData.stride).toBe(rig(original).userData.stride);
+  const joints = model => model.getObjectByName('OrangeTip').skeleton.bones
+    .map(b => [b.name, ...b.position.toArray()]);
+  expect(joints(root)).toEqual(joints(original));
+});
+
+it.each([
+  ['female', 2.2],
+  ['male', 2],
+])('loads the %s Marbled White at flight scale', (sex, span) => {
+  const root = assets.instantiate('butterfly.marbled_white_' + sex);
+  const box = new Box3().setFromObject(root);
+  expect(box.max.x - box.min.x).toBeCloseTo(span, 3);
+  expect(root.getObjectByName('Legs').morphTargetDictionary.Perch).toBe(0);
+  expect(root.getObjectByName('Proboscis').morphTargetDictionary.Sip).toBe(0);
+  const maps = new Set();
+  for (const hand of ['Left', 'Right']) {
+    const hinge = root.getObjectByName('Wing' + hand);
+    expect(hinge.getWorldPosition(new Vector3()).y).toBeCloseTo(0, 4);
+    for (const part of ['Fore', 'Hind']) {
+      const blade = root.getObjectByName(part + hand);
+      expect(blade.parent).toBe(hinge);
+      expect(blade.position.length()).toBe(0);
+      expect(blade.morphTargetDictionary.Flex).toBe(0);
+      expect(blade.material.map).toBeTruthy();
+      maps.add(blade.material.map);
+    }
+  }
+  expect(maps.size).toBe(1);
+});
+
 it.each([
   ['male', 2.1],
   ['female', 2.625],

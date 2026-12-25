@@ -291,5 +291,6 @@ def build(asset):
         capture('flight',(.42,-2,2),(0,0,.33),1.93)
 
 
-for asset in sys.argv[sys.argv.index('--')+1:]:
-    build(asset)
+if __name__ == '__main__':
+    for asset in sys.argv[sys.argv.index('--')+1:]:
+        build(asset)

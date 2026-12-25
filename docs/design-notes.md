@@ -104,6 +104,47 @@ The grass and heather used to spring up a short way ahead of him, which Adam not
 - The adults cannot feed. [A UK breeder's care page](https://bugsandbutterflies.uk/pages/emperor-moth-care) says they have no working mouthparts, which agrees with the sources in the species list. Butterfly Conservation does not say either way.
 - The falling leaves in autumn are the woodland's oak leaves.
 
+## The Marbled White level
+
+Level three, built on 25 December 2026. Its one new idea is the climb: up a tall grass stem to feed in the dark, and back down before the sun rises. Adam wondered whether climbing should be in the first level. It is here instead, so that the first level stays the simplest one, and because this caterpillar really does live like that.
+
+**What it does in life**, and so in the game ([UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=galathea), [Butterfly Conservation](https://butterfly-conservation.org/butterflies/marbled-white)):
+
+- It hatches in summer, sleeps until spring without eating, and hides at the foot of the grass by day once it is large.
+- When disturbed it lets go, falls and rolls into a ring.
+- The chrysalis lies loose on the ground in moss for about three weeks. The butterfly then climbs a dry stalk to spread her wings.
+- She scatters her eggs over the grass, from a perch or on the wing.
+
+**The night.** The rules are in `src/game/nightSimulation.ts`. The other levels do not use it.
+
+- Pushing into a tuft takes hold of its stem. Up climbs and down turns round and comes back. It stops at each leaf until the leaf is eaten.
+- A night is 38 seconds. The birds start to sing 11 seconds before sunrise. A dial under the goal shows the moon crossing.
+- Anywhere above the foot of the stem, **Hide** becomes **Let go**. The fall is the quick way down, and it lies in a ring for a moment afterwards.
+- A Violet Ground Beetle hunts on the ground, so the safe place from one danger is the wrong place for the other.
+- After sunrise a small brown bird comes for anything still in the open. Holding Hide at the foot of a tuft sleeps through the day, and puts one wound right.
+
+Forty simulated crawls for each kind of player, 25 December 2026:
+
+| Player | Time | Nights | Hits |
+| --- | --- | --- | --- |
+| Climbs down | 70 s | 2.0 | 0 |
+| Lets go | 67 s | 2.0 | 0 |
+| Slow hands | 77 s | 2.4 | 0 |
+| Ignores the beetle | 70 s | 2.1 | 0.7 |
+| Ignores the dawn | 57 s, but the bird catches 13 of 40 | 1.0 | 2.1 |
+
+**The flight.** She drops 18 eggs over ten patches of red grass, three to a patch. An egg keeps some of her speed, so she has to let go early. In 300 simulated flights each, players who catch nearly every wind always finish, in 75 seconds. Those who catch half finish 99% of the time in 117 seconds. Those who catch none finish 42% of the time in 148 seconds.
+
+**The downs** (`src/downland.ts`, `src/downlandPlants.ts`, `src/downlandSky.ts`) are a carpet of clumps cut from one painted sheet. Only those near the camera and in front of it are drawn, so the level is lighter than the moor. The night sky is drawn from the time on the clock.
+
+**Not certain:**
+
+- No source gives the number of skins it sheds. The game uses five stages, as for the other species.
+- No source names its predators. The beetle and the bird are our inference, from [what the beetle eats](https://www.wildlifetrusts.org/wildlife-explorer/invertebrates/beetles/violet-ground-beetle) and from birds that feed in open grassland. The bird is not named in the game.
+- No source describes this species climbing a stalk to dry its wings. Butterflies in general do.
+- The leaves are drawn wider than fescue leaves, so that they can be seen at night.
+- How dark the night should be. It has been judged only on a computer screen, and needs a real phone, outdoors too.
+
 ## Weather, seasons, and wet levels
 
 Later levels can follow the real UK season and weather for that species, the way this first clearing is a spring woodland. A Small Heath day on the hills wants bright upland light. A high-summer Cinnabar verge wants a warmer sky of its own.

@@ -10,14 +10,16 @@ import {
   WebGLRenderer,
 } from 'three';
 import { createAssetManager } from './assets/assetManager';
+import { createBeetleVisual } from './beetle';
 import { createNatureAudio } from './audio';
 import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
 import { findLevel, type Level, LEVELS, modelKeys, type Stage } from './data/levels';
 import { createFloraVisuals, type FloraVisuals } from './flora';
 import { createFlightStage, type FlightStage } from './flightStage';
+import { eggMessage } from './flightWords';
 import { createFollowCamera } from './followCamera';
-import { REGROW_AT, ramp, type SeasonName } from './game/seasons';
+import { ramp, type SeasonName, WEEKS, YEAR } from './game/seasons';
 import { createFullscreen } from './fullscreen';
 import type { FlightEvent } from './game/flight';
 import { createGameSimulation, type GameEvent } from './game/simulation';
@@ -25,6 +27,8 @@ import { coverOf, WELL_COVERED } from './game/cover';
 import { createHud } from './hud';
 import { createInput } from './input';
 import { createJournal, printsOf, stageName } from './journal';
+import { createNightStage, type NightStage } from './nightStage';
+import { createNightNotes } from './nightWords';
 import { createPhotoMode } from './photoMode';
 import { createPhotoAlbum } from './photos';
 import { createProgress, localDay, longDate } from './progress';
@@ -95,13 +99,13 @@ async function boot() {
     level.habitat.scenery,
   );
   const { pupa } = level.species;
+  const wait = level.species.wait === 'weeks' ? WEEKS : YEAR;
   let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets, pupa);
-  const caterpillar = createCaterpillarVisual(world.scene, assets, level.species.coat);
-  const wasp = createWaspVisual(
-    world.scene,
-    assets,
-    sim.species.predator.modelKey,
-  );
+  const caterpillar = createCaterpillarVisual(world.scene, assets, level.species);
+  let nightStage: NightStage | null = sim.night && createNightStage(world.scene, sim.night);
+  const nightNotes = createNightNotes();
+  const drawHunter = sim.night ? createBeetleVisual : createWaspVisual;
+  const hunter = drawHunter(world.scene, assets, sim.species.predator.modelKey);
   const follow = createFollowCamera();
   /** The winged half of the game, while it is being played. */
   let flight: FlightStage | null = null;
@@ -147,11 +151,12 @@ async function boot() {
   }
 
   function endFlight() {
+    world.setSky(null);
     endSeasons();
     audio.setScent(0);
     flight?.dispose();
     flight = null;
-    wasp.setVisible(true);
+    hunter.setVisible(true);
   }
 
   function endSeasons() {
@@ -176,7 +181,7 @@ async function boot() {
       sim.habitat,
       // The same clearing she grew up in, a year on.
       sim.layout.seed,
-      sim.pupationStem.side,
+      sim.pupationStem,
       emerging,
       (id, out) => flora.bloomPosition(id, out),
     );
@@ -206,11 +211,14 @@ async function boot() {
   }
 
   function startSeasons() {
+    // From here the sun keeps the time of the year.
+    world.setSky(null);
     const before = new Set(world.scene.children);
     seasons = createSeasonsStage(
       world.scene,
       follow.camera,
       sim.pupationStem,
+      wait,
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
     audio.setHum(0, 0);
@@ -223,6 +231,7 @@ async function boot() {
     const waiting = nextFlight ?? (seasons ? growNextYear(true) : null);
     nextFlight = null;
     endSeasons();
+    world.setSky(null);
     flight?.dispose();
     flight = waiting ?? growNextYear(false);
     if (waiting) {
@@ -232,7 +241,7 @@ async function boot() {
     }
     flora.setSeason({ growth: 1, brown: 1, hatched: 1, stir: 0 });
     caterpillar.update(0, elapsed, sim.caterpillar, 1);
-    wasp.setVisible(false);
+    hunter.setVisible(false);
     audio.setHum(0, 0);
     input.clearActiveInputs();
     syncInputOverlayState();
@@ -248,6 +257,8 @@ async function boot() {
     world.rebuildEnvironment(sim.layout);
     flora.dispose();
     flora = createFloraVisuals(world.scene, sim.layout, assets, pupa);
+    nightStage?.dispose();
+    nightStage = sim.night && createNightStage(world.scene, sim.night);
     caterpillar.resetTrail(
       sim.caterpillar.x,
       sim.caterpillar.z,
@@ -302,6 +313,9 @@ async function boot() {
     },
     onWing(side) {
       input.pressWing(side);
+    },
+    onEgg() {
+      input.pressEgg();
     },
     onToggleMute() {
       const nextMuted = !audio.isMuted();
@@ -463,6 +477,10 @@ async function boot() {
 
   function handleEvents(events: GameEvent[]) {
     for (const event of events) {
+      if (sim.night) {
+        handleNightEvent(event);
+        continue;
+      }
       switch (event.type) {
         case 'munch':
           audio.playMunch();
@@ -523,13 +541,67 @@ async function boot() {
             'warn',
           );
           break;
-        case 'collision':
-        case 'game_over':
-        case 'plant_finished':
-        case 'predator_strike':
+        default:
           break;
       }
     }
+  }
+
+  /** The same moments by night, when most of them mean something else. */
+  function handleNightEvent(event: GameEvent) {
+    switch (event.type) {
+      case 'munch':
+        audio.playMunch();
+        vibration.play('bite');
+        break;
+      case 'wrong_plant':
+        audio.playWrongPlant();
+        hud.showToast(event.note, 'warn');
+        break;
+      case 'instar_up':
+        audio.playInstarUp();
+        vibration.play('grown');
+        hud.showToast(event.note, 'good');
+        break;
+      case 'climbing':
+        audio.playGrass();
+        break;
+      case 'let_go':
+        audio.playDrop();
+        break;
+      case 'landed':
+        audio.playLanding();
+        vibration.play('bite');
+        break;
+      case 'predator_warning':
+      case 'bird_seen':
+        audio.playPredatorWarning();
+        vibration.play('wasp');
+        break;
+      case 'bird_missed':
+      case 'predator_dodged':
+        audio.playPredatorDodged();
+        break;
+      case 'player_hit':
+        audio.playHit();
+        vibration.play('hit');
+        break;
+      case 'pupation_ready':
+        audio.playInstarUp();
+        break;
+      case 'pupating_started':
+        hud.showToast(words.climbing, 'good');
+        break;
+      case 'pupation_complete':
+        audio.playPupationComplete();
+        progress.finish(level.id, 'caterpillar');
+        startSeasons();
+        break;
+      default:
+        break;
+    }
+    const note = nightNotes.about(event, sim);
+    if (note) hud.showToast(note.text, note.tone);
   }
 
   function handleFlightEvents(events: FlightEvent[]) {
@@ -580,9 +652,19 @@ async function boot() {
           }
           break;
         }
+        case 'egg_landed': {
+          if (event.where === 'counted') {
+            audio.playEggLaid();
+            vibration.play('egg');
+          } else audio.playWrongPlant();
+          const message = eggMessage(event, flight!.sim);
+          if (message) hud.showToast(message.text, message.tone);
+          break;
+        }
         case 'male_near':
           hud.showToast(event.note, 'info');
           break;
+        case 'egg_dropped':
         case 'scent_found':
           audio.playSip();
           break;
@@ -622,13 +704,24 @@ async function boot() {
   function syncHum() {
     if (flight) return;
     const inPlay = sim.phase === 'playing' || sim.phase === 'ready_to_pupate';
-    const loudness = inPlay && !isPaused() ? humLevel(sim.predator, sim.caterpillar) : 0;
+    // It goes quiet once the sun is up, and the birds take over.
+    const about = inPlay && !isPaused() && sim.night?.clock.part !== 'day';
+    const loudness = about ? humLevel(sim.predator, sim.caterpillar) : 0;
     // Which side of the screen it is on, so the ear and the eye agree.
     const right = follow.camera.matrixWorld.elements;
     const dx = sim.predator.x - sim.caterpillar.x;
     const dz = sim.predator.z - sim.caterpillar.z;
     const side = (dx * right[0] + dz * right[2]) / Math.max(1.5, Math.hypot(dx, dz));
-    audio.setHum(loudness, side * 0.8);
+    if (sim.night) audio.setRustle(loudness, side * 0.8);
+    else audio.setHum(loudness, side * 0.8);
+  }
+
+  /** One owl at nightfall, silence, and then every bird at once as it gets light. */
+  function nightBirds() {
+    if (!sim.night || flight) return null;
+    const { sky, dawning, sunUpFor } = sim.night.clock;
+    const chorus = dawning ? Math.max(0.25, 1 - sunUpFor / 20) : 0;
+    return { season: 'summer' as const, light: sky.light, chorus };
   }
 
   function syncBirds() {
@@ -636,7 +729,7 @@ async function boot() {
     audio.setBirds(
       seasons
         ? { season: seasons.look.season, light: seasons.look.light, yearPassing: true }
-        : { season: 'spring', light: 1, yearPassing: false },
+        : { season: 'spring', light: 1, yearPassing: false, ...nightBirds() },
       { x: right[0], z: right[2] },
     );
   }
@@ -649,23 +742,29 @@ async function boot() {
       wishX: worldWish.wishX,
       wishZ: worldWish.wishZ,
       hideHeld: reading.hideHeld,
+      climb: reading.y,
     });
     handleEvents(events);
     syncInputOverlayState();
 
-    const biteTarget = flora.getActiveBiteTarget(
-      sim.plants,
-      sim.caterpillar.munchTargetId,
-      sim.caterpillar.x,
-      sim.caterpillar.z,
-    );
+    const biteTarget = nightStage
+      ? nightStage.biteTarget()
+      : flora.getActiveBiteTarget(
+          sim.plants,
+          sim.caterpillar.munchTargetId,
+          sim.caterpillar.x,
+          sim.caterpillar.z,
+        );
     caterpillar.update(
       dt,
       elapsed,
       sim.caterpillar,
       sim.pupationProgress,
       biteTarget,
+      sim.night?.stems,
     );
+    nightStage?.update(dt, elapsed, sim.caterpillar, caterpillar.mouth);
+    if (sim.night) world.setSky(sim.night.clock.sky);
     flora.update(
       elapsed,
       sim.plants,
@@ -677,7 +776,9 @@ async function boot() {
       caterpillar.position,
       sim.predator,
     );
-    wasp.update(sim.predator, elapsed);
+    // The beetle goes to ground for the day.
+    if (sim.night) hunter.setVisible(sim.night.clock.part === 'night');
+    hunter.update(sim.predator, elapsed);
     syncHum();
     input.takeSwing(swing);
     follow.swing(swing.turn, swing.tilt);
@@ -686,7 +787,8 @@ async function boot() {
       elapsed,
       sim.phase,
       caterpillar,
-      sim.caterpillar.speed,
+      // Round a stem it turns with every leaf. The view does not.
+      sim.night && sim.night.footing !== 'ground' ? 0 : sim.caterpillar.speed,
       sim.caterpillar.isHiding,
       sim.pupationStem,
       sim.layout.gladeRadius,
@@ -721,12 +823,13 @@ async function boot() {
     stage.advance(dt);
     const { look } = stage;
     // Swap the eaten plants for next year's while the ground is bare.
-    if (!nextFlight && stage.time >= REGROW_AT) nextFlight = growNextYear(true);
+    if (!nextFlight && stage.time >= wait.regrowAt) nextFlight = growNextYear(true);
 
     // The wasp of last summer flies on until the first night falls.
     sim.step(dt, { wishX: 0, wishZ: 0, hideHeld: false });
-    wasp.update(sim.predator, elapsed);
-    if (look.light < 0.1) wasp.setVisible(false);
+    hunter.update(sim.predator, elapsed);
+    nightStage?.update(dt, elapsed, sim.caterpillar);
+    if (sim.night || look.light < 0.1) hunter.setVisible(false);
 
     world.setSeason(look);
     flora.setSeason({
@@ -750,7 +853,7 @@ async function boot() {
       audio.playSeason(look.season);
     }
     hud.showSeason({
-      title: look.season[0].toUpperCase() + look.season.slice(1),
+      title: wait.title(stage.time),
       note: look.emerging > 0.12 ? sim.species.emergenceNote : sim.species.seasonNotes[look.season],
     });
     if (stage.finished) startFlight();
@@ -764,9 +867,11 @@ async function boot() {
       steerX: reading.x,
       steerY: reading.y,
       press: input.takeWing(),
+      drop: input.takeEgg(),
     });
     handleFlightEvents(events);
     syncInputOverlayState();
+    nightStage?.sway(dt, elapsed);
     const { sim: rules } = stage;
     flora.update(
       elapsed,
@@ -793,7 +898,11 @@ async function boot() {
     );
     nudgePhoto(
       dt,
-      rules.phase === 'flying' && rules.goals.length === 1 && rules.stats.eggsLaid > 0,
+      rules.phase === 'flying' &&
+        rules.stats.eggsLaid > 0 &&
+        (rules.scatter
+          ? rules.adult.eggsToLay - rules.stats.eggsLaid <= rules.scatter.perPatch
+          : rules.goals.length === 1),
       words.photo,
     );
     const airborne = rules.phase === 'flying' && !isPaused();

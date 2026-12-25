@@ -1,7 +1,7 @@
 // Keyboard (WASD / Arrows + Space/Shift to Hide) and floating left-half phone
 // thumbstick, combined with the mobile Hide button state. Dragging the right
 // side of the screen swings the camera, and C switches the view from above.
-// In flight, Q and E are the left and right wings.
+// In flight, Q and E are the left and right wings, and Space lets an egg fall.
 
 import { type Camera, Vector3 } from 'three';
 import type { WingSide } from './game/gusts';
@@ -21,6 +21,9 @@ export interface InputController {
   pressWing(side: WingSide): void;
   /** Hands over a wing pressed since the last call. */
   takeWing(): WingSide | null;
+  pressEgg(): void;
+  /** Hands over an egg let go since the last call. */
+  takeEgg(): boolean;
   /** Disables canvas/keyboard interception while an overlay (title, guide, journal) is open. */
   setOverlayActive(active: boolean): void;
   clearActiveInputs(): void;
@@ -60,6 +63,7 @@ export function createInput(
   let tilt = 0;
   let externalHide = false;
   let wing: WingSide | null = null;
+  let egg = false;
   let overlayActive = true;
 
   const reading: PlayerInputReading = { x: 0, y: 0, hideHeld: false };
@@ -108,6 +112,7 @@ export function createInput(
       return;
     }
     if (overlayActive || !isControlKey(event.code)) return;
+    if (event.code === 'Space' && !event.repeat) egg = true;
     keys.add(event.code);
     event.preventDefault();
   }
@@ -201,6 +206,7 @@ export function createInput(
     activePointer = null;
     externalHide = false;
     wing = null;
+    egg = false;
     stopSwing();
     hideStick();
   }
@@ -280,6 +286,14 @@ export function createInput(
     takeWing() {
       const pressed = wing;
       wing = null;
+      return pressed;
+    },
+    pressEgg() {
+      egg = true;
+    },
+    takeEgg() {
+      const pressed = egg;
+      egg = false;
       return pressed;
     },
     setOverlayActive(active) {

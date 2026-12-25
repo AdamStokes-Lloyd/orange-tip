@@ -32,7 +32,8 @@ import {
 import { addHedgerow } from './hedgerow';
 import type { AssetManager } from './assets/assetManager';
 import { forgetFile, readFile } from './assets/files';
-import { PLAY_HOUR, type SeasonLook } from './game/seasons';
+import type { SkyLook } from './game/night';
+import { PLAY_HOUR, ramp, type SeasonLook } from './game/seasons';
 import { quality, type Quality } from './quality';
 import { followSeasons, seasonUniforms } from './seasonShade';
 import { addUnderstory, canopyLight } from './understory';
@@ -40,9 +41,13 @@ import { mulberry32, type WorldLayout } from './game/worldLayout';
 import type { HabitatConfig } from './data/species';
 import { addHeath, buildMoorSkyline, moorTone } from './moor';
 import { paintMoorFloor } from './moorPlants';
+import { addDowns, downTone } from './downland';
+import { paintDownFloor } from './downlandPlants';
+import { buildDownSkyline, type DayLight, emptyLight, lightAt } from './downlandSky';
 
-/** How big one copy of the leaf mould tile is, in world units. */
+/** How big one copy of the leaf mould tile is, in world units. Short turf is finer. */
 const TILE_SIZE = 8.2;
+const TURF_TILE = 6;
 
 const BARE_GROUND = 0x5d6b3c;
 
@@ -50,10 +55,11 @@ const BARE_GROUND = 0x5d6b3c;
 const AIR = {
   woodland: { haze: new Color(0xabc192), near: 6.8, far: 26, floor: 54, cells: 96 },
   moor: { haze: new Color(0xb0a898), near: 18, far: 92, floor: 264, cells: 120 },
+  downland: { haze: new Color(0xb1c08d), near: 20, far: 89, floor: 264, cells: 120 },
 };
 /** Past this the camera would not draw the hills at all. */
 const SKYLINE = 82;
-/** How far off heather is drawn, for each unit of drawing distance. */
+/** How far off heather or meadow is drawn, for each unit of drawing distance. */
 const HEATH_REACH = 4.9;
 /** A moth in the air sees over the grass, so it is drawn this much further off. */
 const FLIGHT_REACH = 1.7;
@@ -97,8 +103,13 @@ export function loadWorldTextures(scenery: HabitatConfig['scenery'] = 'woodland'
     }
   }
   return {
-    // The moor's is painted on the spot, which saves a download.
-    ground: scenery === 'moor' ? Promise.resolve(paintMoorFloor()) : load('./models/woodland-floor.jpg'),
+    // The open country's is painted on the spot, which saves a download.
+    ground:
+      scenery === 'moor'
+        ? Promise.resolve(paintMoorFloor())
+        : scenery === 'downland'
+          ? Promise.resolve(paintDownFloor())
+          : load('./models/woodland-floor.jpg'),
     floorDetail: load('./models/floor-detail.png'),
   };
 }
@@ -110,7 +121,15 @@ export interface World {
   rebuildEnvironment(layout: WorldLayout): void;
   /** Lights and colours the clearing for a moment of the year, or for play with null. */
   setSeason(look: Readonly<SeasonLook> | null): void;
-  /** Clears the ground cover from round next year's plants, and takes the flowers off the heather. */
+  /**
+   * The light for a level that is played by night, for any moment and on every
+   * frame. Null goes back to the light of setSeason. Only the downs have one.
+   */
+  setSky(look: Readonly<SkyLook> | null): void;
+  /**
+   * Clears the ground cover from round next year's plants, and takes the flowers
+   * off the heather. On the downs it is July by then, and the flowers come out.
+   */
   setPlants(layout: WorldLayout, spring: boolean): void;
   /** Gently drifts pollen motes each frame. */
   update(
@@ -130,15 +149,33 @@ export function createWorld(
   scenery: HabitatConfig['scenery'] = 'woodland',
 ): World {
   const scene = new Scene();
+  // The falling leaves of autumn belong to the trees that grow here.
+  scene.userData.scenery = scenery;
   const { haze: HAZE, near: HAZE_NEAR, far: HAZE_FAR, floor: FLOOR, cells: CELLS } = AIR[scenery];
-  const open = scenery === 'moor';
+  const open = scenery !== 'woodland';
   const air = HAZE.clone();
   scene.background = air;
   const haze = new Fog(HAZE, HAZE_NEAR, HAZE_FAR);
   scene.fog = haze;
 
-  const ambient = new AmbientLight(0xfffaed, AMBIENT_LEVEL);
-  const skylight = new HemisphereLight(0xd9eeff, 0x9ea982, SKY_LEVEL);
+  const day: DayLight = {
+    key: SUN,
+    keyLevel: SUN_LEVEL,
+    from: new Vector3(),
+    ambient: new Color(0xfffaed),
+    ambientLevel: AMBIENT_LEVEL,
+    above: new Color(0xd9eeff),
+    below: new Color(0x9ea982),
+    skyLevel: SKY_LEVEL,
+    groundCast: new Color(1, 1, 1),
+    grassCast: new Color(1, 1, 1),
+    haze: HAZE,
+    near: HAZE_NEAR,
+    far: HAZE_FAR,
+    sunUp: Math.atan2(SUN_UP, SUN_ACROSS),
+  };
+  const ambient = new AmbientLight(day.ambient, AMBIENT_LEVEL);
+  const skylight = new HemisphereLight(day.above, day.below, SKY_LEVEL);
   scene.add(ambient, skylight);
 
   const sun = new DirectionalLight(SUN, SUN_LEVEL);
@@ -169,7 +206,8 @@ export function createWorld(
     const x = groundPositions.getX(i),
       y = groundPositions.getY(i);
     if (open) {
-      moorTone(x, -y, tone);
+      if (scenery === 'moor') moorTone(x, -y, tone);
+      else downTone(x, -y, tone, false);
       tones.set(tone, 3 * i);
       continue;
     }
@@ -191,7 +229,7 @@ export function createWorld(
         const dz = -groundPositions.getY(i) - bush.z;
         const shade = 1 - (dx * dx + dz * dz) / (r * r);
         if (shade <= 0) continue;
-        const light = 1 - 0.76 * shade * shade;
+        const light = 1 - (scenery === 'downland' ? 0.4 : 0.76) * shade * shade;
         for (let j = 0; j < 3; j++) groundColour.array[3 * i + j] *= light;
       }
     }
@@ -211,26 +249,70 @@ export function createWorld(
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const heath = open ? addHeath(scene, initialLayout) : null;
-  const moorline = open ? buildMoorSkyline(scene, SKYLINE) : null;
-  const treesVisual = moorline ?? buildWoodlandTrees(scene, initialLayout.gladeRadius);
-  /** Next spring has come, so last summer's flowers are over. */
+  const heath = scenery === 'moor' ? addHeath(scene, initialLayout, assets) : null;
+  const downs = scenery === 'downland' ? addDowns(scene, initialLayout) : null;
+  const moorline = scenery === 'moor' ? buildMoorSkyline(scene, SKYLINE) : null;
+  // A little nearer, so that its sky can close overhead within the camera's range.
+  const downline = scenery === 'downland' ? buildDownSkyline(scene, SKYLINE - 5) : null;
+  const treesVisual = moorline ?? (downline ? null : buildWoodlandTrees(scene, initialLayout.gladeRadius));
+  /** Next spring has come, so last summer's flowers are over. On the downs, only a few weeks have passed. */
   let spring = false;
+  function flower() {
+    heath?.setSeason(null, spring);
+    if (!downs) return;
+    downs.setFlowering(spring);
+    // The drifts colour the ground too, for as far as the eye can see.
+    for (let i = 0; i < groundPositions.count; i++) {
+      downTone(groundPositions.getX(i), -groundPositions.getY(i), tone, spring);
+      tones.set(tone, 3 * i);
+    }
+  }
   const pollenVisual = buildPollenMotes(scene, initialLayout.gladeRadius);
 
   let radius = quality.high.detailRadius;
   let disposed = false;
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
-  let grassVisual = addUnderstory(scene, initialLayout, atlas, assets, open);
-  let bushesVisual = addHedgerow(scene, initialLayout, assets, open);
+  let grassVisual = addUnderstory(scene, initialLayout, atlas, assets, open, !!downs);
+  // The downs have a bank of long grass in place of a hedge, which is part of the carpet.
+  const hedge = (layout: WorldLayout) => (downs ? null : addHedgerow(scene, layout, assets, open));
+  let bushesVisual = hedge(initialLayout);
+
+  // A level that is played by night has its own light, which lasts until play hands it back.
+  const sky = emptyLight();
+  let season: Readonly<SeasonLook> | null = null;
+  const seasonSky: SkyLook = { light: 1, glow: 0, hour: PLAY_HOUR, moon: 1 };
+  let hazeNear = HAZE_NEAR;
+  let hazeFar = HAZE_FAR;
+  function lightDowns(look: Readonly<SkyLook>) {
+    if (!downline || !downs) return;
+    lightAt(look, day, sky);
+    sun.color.copy(sky.key);
+    sun.intensity = sky.keyLevel;
+    sunOffset.copy(sky.from).multiplyScalar(SUN_DISTANCE);
+    ambient.color.copy(sky.ambient);
+    ambient.intensity = sky.ambientLevel;
+    skylight.color.copy(sky.above);
+    skylight.groundColor.copy(sky.below);
+    skylight.intensity = sky.skyLevel;
+    if (groundTexture) groundMat.color.copy(sky.groundCast);
+    grassVisual.setCast(sky.grassCast);
+    downs.setCast(sky.grassCast);
+    air.copy(sky.haze);
+    haze.color.copy(sky.haze);
+    hazeNear = sky.near;
+    hazeFar = sky.far;
+    downline.setSky(look, sky, day.sunUp);
+    downs.setGlow(1 - ramp(look.light, 0.08, 0.32));
+    pollenVisual.setAmount(ramp(look.light, 0.5, 1));
+  }
 
   void textures.ground.then((texture) => {
     if (!texture) return;
     if (disposed) return texture.dispose();
     texture.colorSpace = SRGBColorSpace;
     texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.set(FLOOR / TILE_SIZE, FLOOR / TILE_SIZE);
+    texture.repeat.setScalar(FLOOR / (downs ? TURF_TILE : TILE_SIZE));
     texture.anisotropy = 4;
     groundTexture = texture;
     groundMat.map = texture;
@@ -246,6 +328,42 @@ export function createWorld(
     grassVisual.setAtlas(texture);
   });
 
+  function setSeason(look: Readonly<SeasonLook> | null) {
+    season = look;
+    heath?.setSeason(look, spring);
+    bushesVisual?.setSeason(look);
+    const light = look?.light ?? 1;
+    const autumn = look?.autumn ?? 0;
+    const cold = look?.cold ?? 0;
+    seasonUniforms.uAutumn.value = autumn;
+    seasonUniforms.uCold.value = cold;
+    seasonUniforms.uSnow.value = look?.snow ?? 0;
+    // Dawn to dusk: the same path across the sky each day, so the shadows sweep.
+    const lean = SUN_LEAN * (1 - 2 * (look?.hour ?? PLAY_HOUR));
+    const across = (-Math.sin(lean) * SUN_DISTANCE) / SUN_ACROSS;
+    sunOffset.set(6 * across, Math.cos(lean) * SUN_DISTANCE, 4 * across);
+    sun.color.copy(SUN).lerp(SUN_WINTER, cold).lerp(SUN_LOW, (1 - light) * 0.8);
+    sun.intensity = SUN_LEVEL * light * (1 - 0.35 * cold);
+    ambient.intensity = AMBIENT_LEVEL * (0.5 + 0.5 * light);
+    skylight.intensity = SKY_LEVEL * (0.36 + 0.64 * light);
+    air.copy(HAZE).lerp(HAZE_AUTUMN, autumn * 0.8).lerp(HAZE_WINTER, cold);
+    // The sky warms as the sun goes down, before it darkens.
+    const glow = light * (1 - light) * 4;
+    air.lerp(SUN_LOW, glow * 0.35).lerp(HAZE_NIGHT, (1 - light) * 0.85);
+    haze.color.copy(air);
+    treesVisual?.setLight(light, glow);
+    pollenVisual.setAmount(1 - cold);
+    if (!downs) return;
+    // Night on the downs looks the same whichever half of the level it falls in.
+    seasonSky.light = light;
+    seasonSky.glow = glow;
+    seasonSky.hour = look?.hour ?? PLAY_HOUR;
+    seasonSky.moon = seasonSky.hour > 0.5 ? (seasonSky.hour - 1) / 0.3 : 1 + seasonSky.hour / 0.3;
+    seasonSky.moon = Math.max(0, Math.min(1, seasonSky.moon));
+    lightDowns(seasonSky);
+  }
+  if (downs) setSeason(null);
+
   return {
     scene,
     setQuality(level) {
@@ -260,44 +378,27 @@ export function createWorld(
     },
     rebuildEnvironment(layout) {
       grassVisual.dispose();
-      bushesVisual.dispose();
-      grassVisual = addUnderstory(scene, layout, atlas, assets, open);
-      bushesVisual = addHedgerow(scene, layout, assets, open);
-      shadeBushes(layout);
+      bushesVisual?.dispose();
+      grassVisual = addUnderstory(scene, layout, atlas, assets, open, !!downs);
+      bushesVisual = hedge(layout);
       spring = false;
       heath?.setPlants(layout);
-      heath?.setSeason(null, spring);
+      downs?.setPlants(layout);
+      flower();
+      shadeBushes(layout);
     },
     setPlants(layout, nextSpring) {
       spring = nextSpring;
       heath?.setPlants(layout);
-      heath?.setSeason(null, spring);
+      downs?.setPlants(layout);
+      flower();
+      if (downs) shadeBushes(layout);
     },
-    setSeason(look) {
-      heath?.setSeason(look, spring);
-      bushesVisual.setSeason(look);
-      const light = look?.light ?? 1;
-      const autumn = look?.autumn ?? 0;
-      const cold = look?.cold ?? 0;
-      seasonUniforms.uAutumn.value = autumn;
-      seasonUniforms.uCold.value = cold;
-      seasonUniforms.uSnow.value = look?.snow ?? 0;
-      // Dawn to dusk: the same path across the sky each day, so the shadows sweep.
-      const lean = SUN_LEAN * (1 - 2 * (look?.hour ?? PLAY_HOUR));
-      const across = (-Math.sin(lean) * SUN_DISTANCE) / SUN_ACROSS;
-      sunOffset.set(6 * across, Math.cos(lean) * SUN_DISTANCE, 4 * across);
-      sun.color.copy(SUN).lerp(SUN_WINTER, cold).lerp(SUN_LOW, (1 - light) * 0.8);
-      sun.intensity = SUN_LEVEL * light * (1 - 0.35 * cold);
-      ambient.intensity = AMBIENT_LEVEL * (0.5 + 0.5 * light);
-      skylight.intensity = SKY_LEVEL * (0.36 + 0.64 * light);
-      air.copy(HAZE).lerp(HAZE_AUTUMN, autumn * 0.8).lerp(HAZE_WINTER, cold);
-      // The sky warms as the sun goes down, before it darkens.
-      const glow = light * (1 - light) * 4;
-      air.lerp(SUN_LOW, glow * 0.35).lerp(HAZE_NIGHT, (1 - light) * 0.85);
-      haze.color.copy(air);
-      treesVisual.setLight(light, glow);
-      pollenVisual.setAmount(1 - cold);
+    setSky(look) {
+      if (look) lightDowns(look);
+      else setSeason(season);
     },
+    setSeason,
     update(dt, time, focus, trail, camera) {
       if (focus) {
         // Follow the player in small steps instead of allocating a glade-sized shadow.
@@ -308,12 +409,15 @@ export function createWorld(
       }
       // Push the haze back as the camera rises, so the view from above is clear.
       const rise = Math.max(0, (camera?.position.y ?? 0) - 3);
-      haze.near = HAZE_NEAR + rise * 1.25;
-      haze.far = HAZE_FAR + rise * 1.6;
-      bushesVisual.focus(camera);
+      haze.near = hazeNear + rise * 1.25;
+      haze.far = hazeFar + rise * 1.6;
+      bushesVisual?.focus(camera);
+      downs?.setTime(time);
       if (camera) {
         heath?.focus(camera, radius * HEATH_REACH);
+        downs?.focus(camera, radius * HEATH_REACH);
         moorline?.follow(camera);
+        downline?.follow(camera);
       }
       const reach = open && spring ? radius * FLIGHT_REACH : radius;
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, reach, trail, camera, time);
@@ -328,9 +432,11 @@ export function createWorld(
       groundTexture?.dispose();
       atlas?.dispose();
       grassVisual.dispose();
-      bushesVisual.dispose();
-      treesVisual.dispose();
+      bushesVisual?.dispose();
+      treesVisual?.dispose();
       heath?.dispose();
+      downs?.dispose();
+      downline?.dispose();
       pollenVisual.dispose();
     },
   };

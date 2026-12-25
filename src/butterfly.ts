@@ -20,7 +20,7 @@ import type { AssetManager } from './assets/assetManager';
 
 export type Sex = 'female' | 'male';
 /** Butterflies close their wings over their backs to rest. These moths leave them open. */
-export type Kind = 'butterfly' | 'emperor';
+export type Kind = 'butterfly' | 'emperor' | 'marbled';
 
 export interface ButterflyPose {
   x: number;
@@ -308,8 +308,70 @@ function paintWing(sex: Sex, face: 'upper' | 'under', kind: Kind): CanvasTexture
     }
   }
 
+  // Chequered black and white. Underneath the black fades to grey bands, with a
+  // row of small eyes, and she has a yellowish tinge there that he lacks.
+  function marbled() {
+    const under = face === 'under';
+    const white = under && sex === 'female' ? '#f3e9bd' : '#faf7ea';
+    const black = '#1f1c1b';
+    const wings: [typeof traceForewing, boolean][] = under
+      ? [[traceForewing, false], [traceHindwing, true]]
+      : [[traceHindwing, true], [traceForewing, false]];
+    for (const [trace, hind] of wings) {
+      ctx!.save();
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.clip();
+      ctx!.fillStyle = white;
+      ctx!.fillRect(-1, -1, 3, 3);
+      const ink = under ? (hind ? '#a9a48c' : '#6d685c') : black;
+      // Squares between the veins, darkest at the edge and beside the body.
+      ctx!.strokeStyle = ink;
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.lineWidth = under ? 0.09 : 0.2;
+      ctx!.stroke();
+      const bands: [Point, Point, number][] = hind
+        ? [[[0.0, -0.16], [0.42, 0.06], 0.1], [[0.3, -0.62], [0.72, -0.16], 0.09]]
+        : [[[0.0, 0.16], [0.3, 0.02], 0.12], [[0.4, 0.6], [0.5, 0.0], 0.13], [[0.66, 0.72], [0.8, 0.02], 0.07]];
+      for (const [from, to, width] of bands) {
+        ctx!.lineWidth = width;
+        ctx!.beginPath();
+        ctx!.moveTo(...from);
+        ctx!.lineTo(...to);
+        ctx!.stroke();
+      }
+      const ends: Point[] = hind
+        ? [[0.78, -0.05], [0.84, -0.26], [0.7, -0.5], [0.45, -0.64], [0.18, -0.58]]
+        : [[0.92, 0.66], [0.99, 0.48], [0.93, 0.28], [0.84, 0.1], [0.7, -0.05]];
+      ctx!.lineWidth = 0.022;
+      for (const [x, y] of ends) {
+        ctx!.beginPath();
+        ctx!.moveTo(0.02, 0.02);
+        ctx!.quadraticCurveTo(x * 0.55, y * 0.42, x, y);
+        ctx!.stroke();
+      }
+      const edge: Point[] = hind
+        ? [[0.75, -0.13], [0.76, -0.27], [0.69, -0.4], [0.58, -0.51], [0.42, -0.58], [0.25, -0.56]]
+        : [[0.9, 0.6], [0.92, 0.45], [0.88, 0.32], [0.82, 0.2], [0.75, 0.08]];
+      if (under && hind) {
+        for (const eye of edge) {
+          dab(eye, 0.052, '#8d7a4c');
+          dab(eye, 0.038, black);
+          dab(eye, 0.013, '#dfe6f2');
+        }
+      } else {
+        // A white mark in each dark square along the edge.
+        for (const spot of edge) dab(spot, 0.034, white);
+        if (under) dab([0.84, 0.52], 0.04, black);
+      }
+      ctx!.restore();
+    }
+  }
+
   // Whichever wing lies nearer the eye is painted last.
   if (kind === 'emperor') emperor();
+  else if (kind === 'marbled') marbled();
   else if (face === 'upper') {
     hindwing();
     forewing();
@@ -354,7 +416,7 @@ function buildPlaceholder(sex: Sex, kind: Kind) {
     emissiveIntensity: 0.26,
     side: BackSide,
   });
-  const fur = new MeshLambertMaterial({ color: 0x5d6460 });
+  const fur = new MeshLambertMaterial({ color: kind === 'marbled' ? 0x3a3734 : 0x5d6460 });
   const eye = new MeshLambertMaterial({ color: 0x7c8f4c });
   const bodyGeo = new CapsuleGeometry(0.055, 0.42, 3, 8);
   const ball = new SphereGeometry(1, 10, 8);

@@ -3,23 +3,23 @@
 
 import {
   BackSide,
+  type BufferGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
   DoubleSide,
-  Frustum,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  type MeshStandardMaterial,
   Object3D,
   type PerspectiveCamera,
   type Scene,
-  Sphere,
   SRGBColorSpace,
-  Vector3,
 } from 'three';
+import type { AssetManager } from './assets/assetManager';
+import { createCarpet, scatterSpots, sendInstances, type Spot } from './carpet';
 import type { SeasonLook } from './game/seasons';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 import {
@@ -162,15 +162,13 @@ const TILE = 112;
 const CLUMPS = 11000;
 /** The most of either kind ever in view at once. */
 const IN_VIEW = 3200;
-/** They fade in over this share of the distance. */
-const FADE = 0.38;
 const LANDMARKS = [
   { kind: 'gorse', count: 30, least: 21, most: 64, size: [0.8, 1.6] },
   { kind: 'boulder', count: 15, least: 22, most: 60, size: [0.5, 1.3] },
   { kind: 'birch', count: 9, least: 29, most: 66, size: [0.8, 1.25] },
 ] as const;
 
-export function addHeath(scene: Scene, layout: WorldLayout) {
+export function addHeath(scene: Scene, layout: WorldLayout, assets?: AssetManager) {
   const rand = mulberry32(layout.seed ^ 0x8ea7);
   const hollow = layout.gladeRadius + 1.2;
   const owned: { dispose(): void }[] = [];
@@ -198,12 +196,41 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
     return mesh;
   }
 
+  /** The Blender model for a landmark, if it has loaded: one mesh, so all of them are still one draw. */
+  function modelled(kind: string) {
+    let found: Mesh | null = null;
+    assets?.instantiate(`habitat.${kind}`)?.traverse((part) => {
+      if (part instanceof Mesh) found ??= part;
+    });
+    if (!found) return null;
+    const { geometry, material: made } = found as Mesh<BufferGeometry, MeshStandardMaterial>;
+    const cards = new MeshLambertMaterial({
+      map: made.map,
+      vertexColors: true,
+      side: DoubleSide,
+      alphaTest: made.alphaTest,
+    });
+    // The cards are lit as one rounded bush, so both sides of each must agree.
+    cards.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n  normal = normalize(vNormal);',
+      );
+    };
+    cards.customProgramCacheKey = () => 'foliage-cards';
+    followSeasons(cards);
+    owned.push(cards);
+    return { geometry, cards };
+  }
+
   // Landmarks stand still, so they are placed once.
   const marks: { x: number; z: number; r: number }[] = [];
   const solid: InstancedMesh[] = [];
   for (const { kind, count, least, most, size } of LANDMARKS) {
-    const geo = kind === 'gorse' ? gorseBush() : kind === 'boulder' ? boulder() : birchTree();
-    const mesh = instanced(geo, count);
+    const model = modelled(kind);
+    const mesh = model
+      ? instanced(model.geometry, count, model.cards)
+      : instanced(kind === 'gorse' ? gorseBush() : kind === 'boulder' ? boulder() : birchTree(), count);
     mesh.castShadow = true;
     for (let i = 0; i < count; i++) {
       const angle = i * 2.39996 + rand() * 0.6 + (kind === 'gorse' ? 0 : 1.3);
@@ -227,92 +254,46 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
   const heatherShown = shownOf(heather);
   const strawShown = shownOf(straw);
   const tint = new Color();
-  const spots = Array.from({ length: CLUMPS }, () => ({
-    x: rand() * TILE,
-    z: rand() * TILE,
-    turn: rand() * Math.PI * 2,
-    size: 0.7 + 0.75 * rand(),
-    pick: rand(),
-    shy: rand(),
-    shade: 0.72 + 0.5 * rand(),
-  }));
+  const carpet = createCarpet(scatterSpots(rand, CLUMPS, TILE), TILE, hollow);
 
-  let keepOff: { x: number; z: number; r: number }[] = [];
   function setPlants(plan: WorldLayout) {
-    keepOff = [
-      ...marks,
-      ...plan.plants.map(({ x, z }) => ({ x, z, r: 0.85 })),
-      ...plan.shelters.map(({ x, z }) => ({ x, z, r: 1.2 })),
-    ].filter(({ x, z }) => Math.hypot(x, z) > layout.gladeRadius);
-    lastX = Infinity;
+    carpet.setKeepOff(
+      [
+        ...marks,
+        ...plan.plants.map(({ x, z }) => ({ x, z, r: 0.85 })),
+        ...plan.shelters.map(({ x, z }) => ({ x, z, r: 1.2 })),
+      ].filter(({ x, z }) => Math.hypot(x, z) > layout.gladeRadius),
+    );
   }
 
-  const frustum = new Frustum();
-  const clip = new Matrix4();
-  const eye = new Vector3();
-  const facing = new Vector3();
-  const lastFacing = new Vector3();
-  const bounds = new Sphere(new Vector3(), 1.6);
-  let lastX = Infinity;
-  let lastZ = 0;
+  let heathers = 0;
+  let straws = 0;
+  function lay(spot: Spot, x: number, z: number, shown: number) {
+    const { straw: dry, wet } = moorPatch(x, z);
+    if (spot.pick < wet * 0.8) return;
+    const isStraw = spot.pick < 0.12 + dry * 0.85;
+    if ((isStraw ? straws : heathers) === IN_VIEW) return;
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set(0, spot.turn, 0);
+    dummy.scale.setScalar(spot.size);
+    dummy.updateMatrix();
+    if (isStraw) {
+      strawShown.array[straws] = shown;
+      straw.setMatrixAt(straws, dummy.matrix);
+      straw.setColorAt(straws++, tint.setScalar(spot.shade));
+    } else {
+      heatherShown.array[heathers] = shown;
+      heather.setMatrixAt(heathers, dummy.matrix);
+      heather.setColorAt(heathers++, tint.setRGB(spot.shade * 1.12, spot.shade, spot.shade * 0.96));
+    }
+  }
 
   /** Draws only the clumps near the camera and in front of it. */
   function focus(camera: PerspectiveCamera, reach: number) {
-    camera.getWorldPosition(eye);
-    camera.getWorldDirection(facing);
-    if (Math.hypot(eye.x - lastX, eye.z - lastZ) < 0.7 && facing.dot(lastFacing) > 0.9985) return;
-    lastX = eye.x;
-    lastZ = eye.z;
-    lastFacing.copy(facing);
-    frustum.setFromProjectionMatrix(
-      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
-    const near = keepOff.filter(({ x, z }) => Math.hypot(x - eye.x, z - eye.z) < reach + 2);
-    let heathers = 0;
-    let straws = 0;
-    for (const spot of spots) {
-      // The copy of this clump nearest to the camera.
-      const x = spot.x + TILE * Math.round((eye.x - spot.x) / TILE);
-      const z = spot.z + TILE * Math.round((eye.z - spot.z) / TILE);
-      const away = Math.hypot(x - eye.x, z - eye.z);
-      // Each has its own distance, so they never arrive as a line.
-      const limit = reach * (0.8 + 0.2 * spot.shy);
-      if (away > limit) continue;
-      const out = Math.hypot(x, z);
-      if (out < hollow) continue;
-      bounds.center.set(x, 0.3, z);
-      if (!frustum.intersectsSphere(bounds)) continue;
-      const { straw: dry, wet } = moorPatch(x, z);
-      if (spot.pick < wet * 0.8) continue;
-      if (near.some((item) => (item.x - x) ** 2 + (item.z - z) ** 2 < item.r ** 2)) continue;
-      const isStraw = spot.pick < 0.12 + dry * 0.85;
-      if ((isStraw ? straws : heathers) === IN_VIEW) continue;
-      const shown = Math.min(1, (limit - away) / (reach * FADE));
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(0, spot.turn, 0);
-      dummy.scale.setScalar(spot.size);
-      dummy.updateMatrix();
-      if (isStraw) {
-        strawShown.array[straws] = shown;
-        straw.setMatrixAt(straws, dummy.matrix);
-        straw.setColorAt(straws++, tint.setScalar(spot.shade));
-      } else {
-        heatherShown.array[heathers] = shown;
-        heather.setMatrixAt(heathers, dummy.matrix);
-        heather.setColorAt(heathers++, tint.setRGB(spot.shade * 1.12, spot.shade, spot.shade * 0.96));
-      }
-    }
-    heather.count = heathers;
-    straw.count = straws;
-    // Send only the part in use, as this happens many times a second in flight.
-    for (const [mesh, shown] of [[heather, heatherShown], [straw, strawShown]] as const) {
-      for (const list of [mesh.instanceMatrix, mesh.instanceColor, shown]) {
-        if (!list) continue;
-        list.clearUpdateRanges();
-        list.addUpdateRange(0, mesh.count * list.itemSize);
-        list.needsUpdate = true;
-      }
-    }
+    heathers = straws = 0;
+    if (!carpet.visit(camera, reach, lay)) return;
+    sendInstances(heather, heathers, 'instanceShown');
+    sendInstances(straw, straws, 'instanceShown');
   }
 
   setPlants(layout);

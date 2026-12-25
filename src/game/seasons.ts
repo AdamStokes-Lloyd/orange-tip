@@ -1,5 +1,6 @@
-// The ten months in the chrysalis, told in under half a minute: when the sun
-// crosses, leaves fall, snow settles and the plants grow back.
+// The time in the chrysalis, told in under half a minute: when the sun
+// crosses, leaves fall, snow settles and the plants grow back. For most it is
+// ten months. For a few it is only weeks, and never leaves the summer.
 // Pure timing, like the rest of src/game: no Three.js and no page.
 
 export type SeasonName = 'summer' | 'autumn' | 'winter' | 'spring';
@@ -18,7 +19,7 @@ const NIGHTS = 3;
 const HOURS_PER_SECOND = 0.25;
 /** Seconds the sun takes to get moving, and to slow to a stop again. */
 const SUN_EASE = 2.4;
-const SUN_STOPS = (NIGHTS * DAY) / HOURS_PER_SECOND + SUN_EASE;
+const sunStops = (nights: number) => (nights * DAY) / HOURS_PER_SECOND + SUN_EASE;
 
 /** The darkest moment of each night (seconds). */
 function midnight(night: number): number {
@@ -61,7 +62,7 @@ export interface SeasonLook {
 
 export function seasonsAt(time: number): SeasonLook {
   const t = Math.max(0, Math.min(SEASONS_LENGTH, time));
-  const hour = ((PLAY_HOUR + HALF_NIGHT + hoursPassed(t)) % DAY) - HALF_NIGHT;
+  const hour = hourAt(t, NIGHTS);
   return {
     season:
       t < SEASON_STARTS.autumn
@@ -72,7 +73,7 @@ export function seasonsAt(time: number): SeasonLook {
             ? 'winter'
             : 'spring',
     hour,
-    light: ramp(hour, -0.1, 0.19) * (1 - ramp(hour, 0.66, 1.1)),
+    light: lightAt(hour),
     autumn: ramp(t, 3.6, 6.4) * (1 - ramp(t, 14.4, 17.2)),
     cold: ramp(t, 9.2, 11.2) * (1 - ramp(t, 14.4, 16.4)),
     snowfall: ramp(t, 9.4, 10.8) * (1 - ramp(t, 13.2, 14.6)),
@@ -83,13 +84,71 @@ export function seasonsAt(time: number): SeasonLook {
   };
 }
 
+/** How the time in the chrysalis is told. */
+export interface Wait {
+  /** Seconds from the end of the crawl to the start of the flight. */
+  readonly length: number;
+  /** When the case first stirs. */
+  readonly emergeAt: number;
+  /** A dark moment, in which to swap in the plants of the flight. */
+  readonly regrowAt: number;
+  look(time: number): SeasonLook;
+  title(time: number): string;
+  /** Falling leaves, and then snow. */
+  readonly weather: boolean;
+}
+
+export const YEAR: Wait = {
+  length: SEASONS_LENGTH,
+  emergeAt: EMERGE_AT,
+  regrowAt: REGROW_AT,
+  look: seasonsAt,
+  weather: true,
+  title(time) {
+    const { season } = seasonsAt(time);
+    return season[0].toUpperCase() + season.slice(1);
+  },
+};
+
+/** From June to July: one night stands for all of them. */
+const EMERGE_IN_JULY = 7.4;
+export const WEEKS: Wait = {
+  length: EMERGE_IN_JULY + (SEASONS_LENGTH - EMERGE_AT),
+  emergeAt: EMERGE_IN_JULY,
+  regrowAt: midnight(0) + 0.1,
+  weather: false,
+  look(time) {
+    const t = Math.max(0, Math.min(this.length, time));
+    const hour = hourAt(t, 1);
+    return {
+      season: 'summer',
+      hour,
+      light: lightAt(hour),
+      autumn: 0,
+      cold: 0,
+      snowfall: 0,
+      snow: 0,
+      growth: 1,
+      brown: ramp(t, 1.5, 7),
+      emerging: Math.max(0, (t - EMERGE_IN_JULY) / (this.length - EMERGE_IN_JULY)),
+    };
+  },
+  title: (time) => (time < midnight(0) ? 'June' : 'July'),
+};
+
+const lightAt = (hour: number) => ramp(hour, -0.1, 0.19) * (1 - ramp(hour, 0.66, 1.1));
+
+const hourAt = (t: number, nights: number) =>
+  ((PLAY_HOUR + HALF_NIGHT + hoursPassed(t, nights)) % DAY) - HALF_NIGHT;
+
 /** Hours the sun has moved on. Eases in and out, and stops back at the same time of day. */
-function hoursPassed(t: number): number {
-  const s = Math.max(0, Math.min(SUN_STOPS, t));
+function hoursPassed(t: number, nights: number): number {
+  const stops = sunStops(nights);
+  const s = Math.max(0, Math.min(stops, t));
   if (s < SUN_EASE) return (HOURS_PER_SECOND * s * s) / (2 * SUN_EASE);
-  if (s <= SUN_STOPS - SUN_EASE) return HOURS_PER_SECOND * (s - SUN_EASE / 2);
-  const left = SUN_STOPS - s;
-  return NIGHTS * DAY - (HOURS_PER_SECOND * left * left) / (2 * SUN_EASE);
+  if (s <= stops - SUN_EASE) return HOURS_PER_SECOND * (s - SUN_EASE / 2);
+  const left = stops - s;
+  return nights * DAY - (HOURS_PER_SECOND * left * left) / (2 * SUN_EASE);
 }
 
 /** 0 before `from`, 1 after `to`, easing in between. */
