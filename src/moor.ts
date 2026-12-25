@@ -22,7 +22,14 @@ import {
 } from 'three';
 import type { SeasonLook } from './game/seasons';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
-import { birchTree, boulder, gorseBush, heathClump, strawTussock } from './moorPlants';
+import {
+  birchTree,
+  boulder,
+  gorseBush,
+  heathClump,
+  paintHeath,
+  strawTussock,
+} from './moorPlants';
 import { followSeasons } from './seasonShade';
 
 /** Broad drifts of heather, straw and wet peat, as three soft shares that add up to one. */
@@ -40,9 +47,9 @@ export function moorPatch(x: number, z: number) {
 export function moorTone(x: number, z: number, out: [number, number, number]) {
   const { straw, wet, heather } = moorPatch(x, z);
   const fleck = 0.9 + 0.1 * Math.sin(x * 2.3 + 3 * Math.sin(z * 1.7));
-  out[0] = (1.14 * heather + 1.62 * straw + 0.56 * wet) * fleck;
-  out[1] = (0.92 * heather + 1.42 * straw + 0.6 * wet) * fleck;
-  out[2] = (0.98 * heather + 1.0 * straw + 0.5 * wet) * fleck;
+  out[0] = (1.24 * heather + 1.6 * straw + 0.66 * wet) * fleck;
+  out[1] = (0.94 * heather + 1.5 * straw + 0.74 * wet) * fleck;
+  out[2] = (0.92 * heather + 1.12 * straw + 0.66 * wet) * fleck;
 }
 
 export function buildMoorSkyline(scene: Scene, radius: number) {
@@ -90,10 +97,11 @@ export function buildMoorSkyline(scene: Scene, radius: number) {
     ['#a9bccb', '#c0ccd0', 74, [3, 7, 11]],
     ['#8d9db0', '#aab3b5', 52, [4, 9, 17]],
     ['#7f7c8e', '#9a938f', 34, [5, 8, 19]],
-    ['#776a5f', '#8e8468', 15, [6, 13, 23]],
+    ['#80756a', '#9c9584', 15, [6, 13, 23]],
   ];
   for (const [top, foot, rise, waves] of hills) {
-    const shade = ctx.createLinearGradient(0, horizon - rise * 1.5, 0, h);
+    // The nearest slope fades to the colour of the haze where it meets the ground.
+    const shade = ctx.createLinearGradient(0, horizon - rise * 1.5, 0, rise === 15 ? horizon + 30 : h);
     shade.addColorStop(0, top);
     shade.addColorStop(0.7, foot);
     ctx.fillStyle = shade;
@@ -113,6 +121,13 @@ export function buildMoorSkyline(scene: Scene, radius: number) {
   texture.colorSpace = SRGBColorSpace;
   const tall = 52;
   const geo = new CylinderGeometry(radius, radius, tall, 72, 1, true);
+  // Plain sky carries on up past the picture, for when the camera looks up.
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getY(i) < 0.5) continue;
+    position.setY(i, position.getY(i) + 2 * tall);
+    uv.setY(i, 3);
+  }
   const mat = new MeshBasicMaterial({ map: texture, side: BackSide, fog: false, toneMapped: false });
   followSeasons(mat, true);
   const hillsMesh = new Mesh(geo, mat);
@@ -143,7 +158,7 @@ export function buildMoorSkyline(scene: Scene, radius: number) {
 
 /** The carpet repeats every so many units. It is far wider than anyone can see at once. */
 const TILE = 64;
-const CLUMPS = 2300;
+const CLUMPS = 3600;
 const LANDMARKS = [
   { kind: 'gorse', count: 30, least: 21, most: 64, size: [0.8, 1.6] },
   { kind: 'boulder', count: 15, least: 22, most: 60, size: [0.5, 1.3] },
@@ -155,10 +170,12 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
   const hollow = layout.gladeRadius + 1.2;
   const owned: { dispose(): void }[] = [];
   const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
-  const bellMat = new MeshLambertMaterial({ vertexColors: true, emissive: 0x3c1c38, emissiveIntensity: 0.3 });
+  const inFlower = paintHeath(true);
+  const goneOver = paintHeath(false);
+  const sprays = new MeshLambertMaterial({ map: inFlower, alphaTest: 0.42, side: DoubleSide });
   followSeasons(material);
-  followSeasons(bellMat);
-  owned.push(material, bellMat);
+  followSeasons(sprays);
+  owned.push(material, sprays, inFlower, goneOver);
 
   const dummy = new Object3D();
   function instanced(geo: ReturnType<typeof strawTussock>, count: number, mat = material) {
@@ -195,9 +212,7 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
     solid.push(mesh);
   }
 
-  const clumps = heathClump();
-  const heather = instanced(clumps.leaves, CLUMPS);
-  const bells = instanced(clumps.flowers, CLUMPS, bellMat);
+  const heather = instanced(heathClump(), CLUMPS, sprays);
   const straw = instanced(strawTussock(), CLUMPS);
   const tint = new Color();
   const spots = Array.from({ length: CLUMPS }, () => ({
@@ -267,13 +282,12 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
         straw.setColorAt(straws++, tint.setScalar(spot.shade));
       } else {
         heather.setMatrixAt(heathers, dummy.matrix);
-        bells.setMatrixAt(heathers, dummy.matrix);
         heather.setColorAt(heathers++, tint.setRGB(spot.shade * 1.12, spot.shade, spot.shade * 0.96));
       }
     }
-    heather.count = bells.count = heathers;
+    heather.count = heathers;
     straw.count = straws;
-    for (const mesh of [heather, bells, straw]) {
+    for (const mesh of [heather, straw]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -285,10 +299,11 @@ export function addHeath(scene: Scene, layout: WorldLayout) {
     setPlants,
     /** Heather flowers in late summer, and again only once the year has turned. */
     setSeason(look: Readonly<SeasonLook> | null, spring: boolean) {
-      bells.visible = look ? look.season === 'summer' : !spring;
+      const flowering = look ? look.season === 'summer' : !spring;
+      sprays.map = flowering ? inFlower : goneOver;
     },
     dispose() {
-      scene.remove(heather, bells, straw, ...solid);
+      scene.remove(heather, straw, ...solid);
       for (const item of owned) item.dispose();
     },
   };

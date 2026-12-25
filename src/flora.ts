@@ -176,9 +176,9 @@ export function createFloraVisuals(
     vertexColors: true,
     side: DoubleSide,
   });
-  // The same arch, much paler. Vertex colours only darken, so its light comes from within.
+  // The same arch as the oak leaf, in white bark.
   const birchBarkMat = new MeshLambertMaterial({
-    color: 0xf4f0e6,
+    color: 0xc9c2b3,
     vertexColors: false,
     side: DoubleSide,
     map: paintBirchBark(),
@@ -204,6 +204,21 @@ export function createFloraVisuals(
     return shapes;
   }
 
+  /** Last summer's bells, faded to brown. One copy serves every plant. */
+  let faded: BufferGeometry | null = null;
+  function overBloom(geo: BufferGeometry): BufferGeometry {
+    if (faded) return faded;
+    faded = geo.clone();
+    const ink = faded.getAttribute('color');
+    for (let i = 0; ink && i < ink.count; i++) {
+      const light = ink.getX(i);
+      if (light > ink.getY(i) * 1.3 && ink.getZ(i) > ink.getY(i)) {
+        ink.setXYZ(i, light * 0.42, light * 0.27, light * 0.16);
+      }
+    }
+    return faded;
+  }
+
   const shadeMat = createDappledShadeMaterial();
   const plantEntries: PlantVisualEntry[] = [];
   const biteScratch: BitePoint = { x: 0, y: 0, z: 0 };
@@ -217,6 +232,11 @@ export function createFloraVisuals(
     const modelKey = `plant.${plant.kind}`;
     const custom = assets.instantiate(modelKey);
     const edibleParts: Group[] = [];
+    if (custom && plant.kind === 'heather' && spring) {
+      custom.traverse((part) => {
+        if (part instanceof Mesh) part.geometry = overBloom(part.geometry);
+      });
+    }
 
     const arm = custom?.getObjectByName('SiliqueArm');
     if (custom) {
@@ -302,6 +322,7 @@ export function createFloraVisuals(
     });
   }
 
+  const deadFronds = new Map<MeshLambertMaterial, MeshLambertMaterial>();
   // Shelters: stationary shade disc on the moss + high-clearance swaying foliage canopy.
   const shelterSwayGroups: {
     canopy: Group;
@@ -345,6 +366,16 @@ export function createFloraVisuals(
       if (obj instanceof Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
+        if (shelter.kind === 'fern' && pupa === 'cocoon' && spring) {
+          // On the open moor last year's bracken is still brown in April.
+          let dead = deadFronds.get(obj.material);
+          if (!dead) {
+            dead = obj.material.clone() as MeshLambertMaterial;
+            dead.userData.bracken = true;
+            deadFronds.set(obj.material, dead);
+          }
+          obj.material = dead;
+        }
         obj.material.userData.shelter = true;
       }
     });
@@ -383,7 +414,7 @@ export function createFloraVisuals(
         }`,
       );
     };
-    followSeasons(obj.material);
+    followSeasons(obj.material, false, obj.material.userData.bracken ? { uAutumn: { value: 1 } } : {});
   });
 
   const tip = new Vector3();
@@ -587,6 +618,8 @@ export function createFloraVisuals(
       fernFrondGeo.dispose();
       oakCanopyGeo.dispose();
       for (const geo of [...moorGeos.values()].flat()) geo.dispose();
+      faded?.dispose();
+      for (const material of deadFronds.values()) material.dispose();
       coloured.dispose();
       bellMat.dispose();
       birchBarkMat.map?.dispose();
@@ -1046,10 +1079,12 @@ function buildPupationStem(
     owned.push(upperGeo, lowerGeo, chrysalisMat);
   }
   // Its own copies, so ageing one chrysalis never stains the loaded model.
+  // A cocoon is built afresh each time and looks after its own.
   const skins: { material: MeshLambertMaterial; base: Color; glow: Color; glowLevel: number }[] = [];
   chrysalis.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
     obj.castShadow = true;
+    if (cocoon) return;
     const material = obj.material.clone();
     obj.material = material;
     owned.push(material);

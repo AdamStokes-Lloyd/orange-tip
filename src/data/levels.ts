@@ -3,10 +3,15 @@
 // here, so a new level arrives as an entry in this list.
 
 import {
+  BOG_ASPHODEL,
+  BRAMBLE,
   COMMON_WASP,
   CUCKOOFLOWER,
+  EMPEROR_MOTH_SPECIES,
   GARLIC_MUSTARD,
+  HEATHER,
   MEADOW_BUTTERCUP,
+  MOOR_HABITAT,
   ORANGE_TIP_SPECIES,
   WOODLAND_EDGE_HABITAT,
   type HabitatConfig,
@@ -26,10 +31,26 @@ export interface GuideNote {
   text: string;
 }
 
+/** Names for the parts of the flight. */
+export interface FlightWords {
+  /** What is being counted, beside “1/3”. */
+  badge: string;
+  /** What runs down as they fly. */
+  meter: string;
+  /** “Fly over …” and “Land on … to drink”. Unused by an adult that cannot drink. */
+  flowers: string;
+  /** On the card at the end. */
+  counted: string;
+  wonTitle: string;
+  /** A tick in the journal once the adult's part is done. */
+  done: string;
+}
+
 export interface Level {
   /** Saved in players' journals, so it must never change. */
   id: string;
   number: number;
+  wings: 'Butterfly' | 'Moth';
   species: SpeciesConfig;
   habitat: HabitatConfig;
   /** Short name of the place, for the title card and the journal. */
@@ -44,12 +65,15 @@ export interface Level {
     shelter: string;
     /** “Still beside …: harder to notice” */
     blend: string;
-    /** “Fly over …” and “Land on … to drink” */
-    flowers: string;
     /** “Egg laid! 2 more, each on …” */
     eggSite: string;
     takeOff: string;
+    /** While it goes up the stem to pupate. */
+    climbing: string;
+    /** Asks for a photo of the adult, near the end. */
+    photo: string;
   };
+  flight: FlightWords;
   guide: readonly GuideNote[];
   /** Added to the journal once she has laid her eggs. */
   journalNote: string;
@@ -66,6 +90,7 @@ export interface UpcomingLevel {
 const ORANGE_TIP: Level = {
   id: 'orange_tip',
   number: 1,
+  wings: 'Butterfly',
   species: ORANGE_TIP_SPECIES,
   habitat: WOODLAND_EDGE_HABITAT,
   place: 'Woodland Edge',
@@ -78,9 +103,18 @@ const ORANGE_TIP: Level = {
     food: 'Cuckooflower & Garlic Mustard',
     shelter: 'a fern or fallen oak leaf',
     blend: 'the pods',
-    flowers: 'a lilac or white flower',
     eggSite: 'a flower head of its own',
     takeOff: 'Spring again. Your wings are dry, so take to the air!',
+    climbing: 'Up the stem, to spin a girdle of silk…',
+    photo: 'One egg to go. Tap the camera for a photo of her to keep in your journal.',
+  },
+  flight: {
+    badge: 'Eggs',
+    meter: 'Energy',
+    flowers: 'a lilac or white flower',
+    counted: 'Eggs laid',
+    wonTitle: 'The Cycle Begins Again',
+    done: 'Eggs laid',
   },
   guide: [
     {
@@ -138,16 +172,99 @@ const ORANGE_TIP: Level = {
     'She lays a single egg on each flower head, and spends about ten months of her life as a chrysalis.',
 };
 
-export const LEVELS: readonly Level[] = [ORANGE_TIP];
-
-export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [
-  {
-    number: 2,
-    commonName: 'Emperor Moth',
-    scientificName: 'Saturnia pavonia',
-    place: 'Heath and Moor',
+const EMPEROR_MOTH: Level = {
+  id: 'emperor_moth',
+  number: 2,
+  wings: 'Moth',
+  species: EMPEROR_MOTH_SPECIES,
+  habitat: MOOR_HABITAT,
+  place: 'Heather Moor',
+  intro: `
+    Eat all the <strong>Heather</strong> and <strong>Bramble</strong> you can, because an Emperor
+    Moth never eats again. Hide from the <strong>${COMMON_WASP.shortName}</strong> under bracken or
+    birch bark, then spin your cocoon. In spring, fly out over the moor by day and follow a
+    <strong>scent on the wind</strong> to find a female.`,
+  words: {
+    food: 'Heather & Bramble',
+    shelter: 'bracken or a curl of birch bark',
+    blend: 'its food plant',
+    eggSite: 'heather',
+    takeOff: 'April on the moor. A female is out there, and her scent is on the wind!',
+    climbing: 'Up the stem, to spin a cocoon…',
+    photo: 'Tap the camera for a photo of him to keep in your journal.',
   },
-];
+  flight: {
+    badge: 'Found',
+    meter: 'Strength',
+    flowers: 'heather',
+    counted: 'Females found',
+    wonTitle: 'He Got There First',
+    done: 'Mate found',
+  },
+  guide: [
+    {
+      swatch: 'heather',
+      name: HEATHER.commonName,
+      scientificName: HEATHER.scientificName,
+      text: 'Food plant — wiry clumps with tiny leaves, and purple bells in late summer.',
+    },
+    {
+      swatch: 'white',
+      name: BRAMBLE.commonName,
+      scientificName: BRAMBLE.scientificName,
+      text: 'Food plant — arching stems with toothed leaves and pale pink flowers.',
+    },
+    {
+      swatch: 'yellow',
+      name: BOG_ASPHODEL.commonName,
+      scientificName: BOG_ASPHODEL.scientificName,
+      text: 'Not a food plant — spikes of yellow stars. Look elsewhere!',
+    },
+    {
+      swatch: 'fern',
+      name: 'Bracken &amp; Birch Bark',
+      text: `Shelter — crawl right under and hold <strong>Hide</strong> (or <strong>Space</strong>) when the ${COMMON_WASP.shortName} closes in.`,
+    },
+    {
+      swatch: 'wasp',
+      name: COMMON_WASP.commonName,
+      scientificName: COMMON_WASP.scientificName,
+      text: 'Wasps hunt many kinds of caterpillar to feed the grubs in their nest.',
+    },
+    {
+      swatch: 'emperor-young',
+      name: 'Caterpillar',
+      text: 'Black and orange when small. Later it is green with black hoops and coloured spots.',
+    },
+    {
+      swatch: 'cocoon',
+      name: 'Cocoon',
+      text: 'Papery, brown and shaped like a pear. A ring of spines lets the moth out, and keeps others from getting in.',
+    },
+    {
+      swatch: 'emperor-male',
+      name: 'Emperor Moth, male',
+      scientificName: EMPEROR_MOTH_SPECIES.scientificName,
+      text: 'Bright orange hindwings and broad, feathery antennae. He flies fast by day, following scent.',
+    },
+    {
+      swatch: 'emperor-female',
+      name: 'Emperor Moth, female',
+      text: 'Larger, and pale grey. She rests by day and gives off a scent that males can follow from far away. She flies at night.',
+    },
+    {
+      swatch: 'scent',
+      name: 'The scent',
+      text: 'It drifts downwind from her, so fly <strong>into</strong> the wind. If you lose it, swing from side to side until you cross it again. The winds come closest together on the trail.',
+    },
+  ],
+  journalNote:
+    'He never eats as a moth. All his strength comes from what he ate as a caterpillar.',
+};
+
+export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH];
+
+export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [];
 
 export function findLevel(id: string | null | undefined): Level | undefined {
   return LEVELS.find((level) => level.id === id);
@@ -157,11 +274,14 @@ export function findLevel(id: string | null | undefined): Level | undefined {
 export function modelKeys({ species, habitat }: Level): Set<string> {
   return new Set([
     species.caterpillarModelKey,
-    species.chrysalisModelKey,
+    // The cocoon and most of the moor's plants are built in code, so there is nothing to fetch.
+    ...(species.pupa === 'chrysalis' ? [species.chrysalisModelKey] : []),
     species.predator.modelKey,
     species.adult.femaleModelKey,
     species.adult.maleModelKey,
-    ...[...species.hostPlants, ...species.distractorPlants].map((plant) => plant.modelKey),
+    ...[...species.hostPlants, ...species.distractorPlants]
+      .filter((plant) => plant.id !== 'bramble' && plant.id !== 'bog_asphodel')
+      .map((plant) => plant.modelKey),
     ...habitat.modelKeys,
   ]);
 }

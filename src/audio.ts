@@ -32,6 +32,8 @@ export interface NatureAudio {
   playSip(): void;
   playEggLaid(): void;
   playWeary(): void;
+  /** A soft chord that swells as a moth nears the middle of a scent, from none (0) to full (1). */
+  setScent(level: number): void;
   playShutter(): void;
 }
 
@@ -41,6 +43,8 @@ export function createNatureAudio(): NatureAudio {
   let muted = false;
   let ambienceStarted = false;
   let birdsong: Birdsong | null = null;
+  let chord: GainNode | null = null;
+  let scentLevel = 0;
   let hum: { set(level: number, side: number): void } | null = null;
 
   function ensureContext(): AudioContext | null {
@@ -331,6 +335,28 @@ export function createNatureAudio(): NatureAudio {
     playEggLaid() {
       const notes = [523.25, 659.25, 783.99];
       notes.forEach((n, idx) => tone(n, n, 0.45, 'sine', 0.11, idx * 0.1));
+    },
+    setScent(level) {
+      if (!ctx || !masterGain || (level === 0 && !chord)) return;
+      if (Math.abs(level - scentLevel) < 0.03 && (level !== 0 || scentLevel === 0)) return;
+      scentLevel = level;
+      if (!chord) {
+        chord = ctx.createGain();
+        chord.gain.value = 0;
+        chord.connect(masterGain);
+        // An open fifth and its octave, each a hair out of tune, so that it shimmers.
+        for (const pitch of [293.66, 294.6, 440, 441.3, 587.33, 589.1]) {
+          const wave = ctx.createOscillator();
+          wave.type = 'sine';
+          wave.frequency.value = pitch;
+          const quiet = ctx.createGain();
+          quiet.gain.value = pitch > 500 ? 0.35 : 1;
+          wave.connect(quiet);
+          quiet.connect(chord);
+          wave.start();
+        }
+      }
+      chord.gain.setTargetAtTime(0.02 * level * level, ctx.currentTime, 0.35);
     },
     playWeary() {
       tone(392, 294, 0.5, 'triangle', 0.1);

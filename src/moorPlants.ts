@@ -4,6 +4,7 @@
 
 import {
   BufferGeometry,
+  CanvasTexture,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -12,6 +13,7 @@ import {
   Float32BufferAttribute,
   Matrix4,
   Quaternion,
+  SRGBColorSpace,
   TetrahedronGeometry,
   Vector3,
 } from 'three';
@@ -131,8 +133,128 @@ function heatherSprigs(count: number, height: number, width: number, seed: numbe
   return { leaves: leaves.done(), flowers: flowers.done() };
 }
 
-/** One low hummock of the carpet that covers the moor. */
-export const heathClump = () => heatherSprigs(20, 0.62, 1.35, 71, true);
+/** One low hummock of the carpet that covers the moor: painted sprays, standing crosswise. */
+export function heathClump() {
+  const position: number[] = [];
+  const normal: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const cards = 4;
+  for (let i = 0; i < cards; i++) {
+    const angle = (i / cards) * Math.PI + 0.2;
+    const side = i % 2 ? 1 : -1;
+    const n = position.length / 3;
+    for (const [across, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+      // They lean apart, so the hummock is not a cross when seen from above.
+      const out = side * (0.06 + 0.5 * up);
+      const x = Math.cos(angle) * across * 0.82 - Math.sin(angle) * out;
+      const z = Math.sin(angle) * across * 0.82 + Math.cos(angle) * out;
+      position.push(x, up * 0.8 - 0.03, z);
+      // Lit like the top of a soft mound, not like four flat boards.
+      const lift = new Vector3(x * 0.55, 1, z * 0.55).normalize();
+      normal.push(lift.x, lift.y, lift.z);
+      uv.push((across + 1) / 2, up);
+    }
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(position, 3));
+  geo.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  return geo;
+}
+
+/** A spray of fine stems on a clear ground, in flower or gone over. */
+export function paintHeath(flowering: boolean): CanvasTexture {
+  const rand = mulberry32(404);
+  const canvas = document.createElement('canvas');
+  const size = (canvas.width = canvas.height = 256);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not paint the heather');
+  const greens = ['#5c6833', '#727c40', '#454f2b', '#857f48', '#6b5a38'];
+  const tips = flowering ? ['#b46cab', '#cb8dc0', '#9a5894'] : ['#8f6b49', '#a3805a', '#75543c'];
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 62; i++) {
+    const t = rand() * 2 - 1;
+    const foot = 128 + t * 74;
+    const top = 128 + t * 116 + (rand() - 0.5) * 18;
+    const high = size - (size - 26) * Math.sqrt(1 - 0.72 * t * t) * (0.6 + 0.4 * rand());
+    const bend = (foot + top) / 2 + (rand() - 0.5) * 22;
+    ctx.strokeStyle = rand() < 0.5 ? '#54402c' : '#3d3022';
+    ctx.lineWidth = 1.6 + rand();
+    ctx.beginPath();
+    ctx.moveTo(foot, size);
+    ctx.quadraticCurveTo(bend, (size + high) / 2, top, high);
+    ctx.stroke();
+    for (let j = 0; j < 34; j++) {
+      const k = 0.16 + 0.84 * (j / 33);
+      const x = (1 - k) ** 2 * foot + 2 * k * (1 - k) * bend + k * k * top;
+      const y = (1 - k) ** 2 * size + k * (1 - k) * (size + high) + k * k * high;
+      const inFlower = k > 0.66;
+      ctx.fillStyle = (inFlower ? tips : greens)[Math.floor(rand() * (inFlower ? 3 : 5))];
+      ctx.beginPath();
+      ctx.ellipse(x + (rand() - 0.5) * 9, y, 1.6 + rand() * 1.9, 2 + rand() * 1.7, rand() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 2;
+  return texture;
+}
+
+/** Peat, moss, dead grass and creeping stems. The edges join up, so it can be laid as tiles. */
+export function paintMoorFloor(): CanvasTexture {
+  const rand = mulberry32(911);
+  const canvas = document.createElement('canvas');
+  const size = (canvas.width = canvas.height = 1024);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not paint the ground');
+  ctx.fillStyle = '#554733';
+  ctx.fillRect(0, 0, size, size);
+  const wrapped = (x: number, y: number, reach: number, draw: (x: number, y: number) => void) => {
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        if (x + dx < -reach || x + dx > size + reach || y + dy < -reach || y + dy > size + reach) continue;
+        draw(x + dx, y + dy);
+      }
+    }
+  };
+  const soils = ['#3d3125', '#6a583d', '#5d6337', '#74683f', '#665056', '#4c5530', '#7d6f4c'];
+  for (let i = 0; i < 5200; i++) {
+    const big = i < 900;
+    const r = big ? 16 + rand() * 38 : 2 + rand() * 9;
+    ctx.globalAlpha = big ? 0.16 : 0.4;
+    ctx.fillStyle = soils[Math.floor(rand() * soils.length)];
+    const turn = rand() * 3;
+    wrapped(rand() * size, rand() * size, r, (x, y) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.66, turn, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  const stalks = ['#a3935f', '#c2b078', '#77793f', '#4a3a2a', '#8c6d4a'];
+  for (let i = 0; i < 4600; i++) {
+    const long = 8 + rand() * 24;
+    const turn = rand() * Math.PI * 2;
+    ctx.globalAlpha = 0.28 + 0.4 * rand();
+    ctx.strokeStyle = stalks[Math.floor(rand() * stalks.length)];
+    ctx.lineWidth = 0.8 + rand() * 1.4;
+    wrapped(rand() * size, rand() * size, long, (x, y) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(
+        x + Math.cos(turn + 0.4) * long * 0.5,
+        y + Math.sin(turn + 0.4) * long * 0.5,
+        x + Math.cos(turn) * long,
+        y + Math.sin(turn) * long,
+      );
+      ctx.stroke();
+    });
+  }
+  return new CanvasTexture(canvas);
+}
 
 /** A big old bush of it, for eating and for landing on. */
 export function heatherBush(bells: boolean) {

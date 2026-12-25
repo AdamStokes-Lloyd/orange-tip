@@ -41,7 +41,8 @@ export interface ScentVisual {
 export function createScentVisual(scene: Scene): ScentVisual {
   const rand = mulberry32(6161);
   const geo = new BufferGeometry();
-  const count = STRANDS * (STEPS + 1) * 2;
+  // Three points across each strand: clear, bright, clear. That gives it soft edges.
+  const count = STRANDS * (STEPS + 1) * 3;
   const position = new Float32BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage);
   const colour = new Float32BufferAttribute(new Float32Array(count * 4), 4).setUsage(DynamicDrawUsage);
   geo.setAttribute('position', position);
@@ -49,8 +50,8 @@ export function createScentVisual(scene: Scene): ScentVisual {
   const index: number[] = [];
   for (let s = 0; s < STRANDS; s++) {
     for (let i = 0; i < STEPS; i++) {
-      const n = (s * (STEPS + 1) + i) * 2;
-      index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+      const n = (s * (STEPS + 1) + i) * 3;
+      for (const k of [n, n + 1]) index.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
     }
   }
   geo.setIndex(index);
@@ -60,6 +61,7 @@ export function createScentVisual(scene: Scene): ScentVisual {
     depthWrite: false,
     side: DoubleSide,
     fog: false,
+    toneMapped: false,
   });
   const strands = new Mesh(geo, material);
   strands.frustumCulled = false;
@@ -90,8 +92,8 @@ export function createScentVisual(scene: Scene): ScentVisual {
   drift.frustumCulled = false;
   scene.add(drift);
 
-  const violet = new Color(0xd9a6ff);
-  const gold = new Color(0xffe08a);
+  const violet = new Color(0xc27bff);
+  const gold = new Color(0xffc545);
   const ink = new Color();
   const at = { x: 0, z: 0 };
   let shown = 0;
@@ -108,7 +110,7 @@ export function createScentVisual(scene: Scene): ScentVisual {
       }
       const { windX, windZ } = trail;
       // Faintly there at the edge of the stream, and plain in the middle of it.
-      const wish = Math.min(1, 1.25 * scent.strength);
+      const wish = scent.besideHer ? 0.25 : Math.min(1, 1.25 * scent.strength);
       shown += (wish - shown) * (1 - Math.exp(-(wish > shown ? 4 : 2) * dt));
       const here = trail.downwind(moth.x, moth.z);
       for (let s = 0; s < STRANDS; s++) {
@@ -125,18 +127,18 @@ export function createScentVisual(scene: Scene): ScentVisual {
           const x = at.x - windZ * across;
           const z = at.z + windX * across;
           const y = 1.75 + 0.5 * Math.sin(along * 0.45 - time * 1.1 + s * 2.3) + 0.12 * s;
-          const thick = 0.045 + 0.05 * Math.sin(along * 1.7 - time * 3 + s);
-          const n = (s * (STEPS + 1) + i) * 2;
-          position.setXYZ(n, x, y - thick, z);
-          position.setXYZ(n + 1, x, y + thick, z);
+          const thick = 0.17 + 0.07 * Math.sin(along * 1.3 - time * 3 + s);
+          const n = (s * (STEPS + 1) + i) * 3;
+          for (const side of [-1, 0, 1]) {
+            position.setXYZ(n + side + 1, x - windZ * side * thick, y + side * 0.05, z + windX * side * thick);
+          }
           const ends = Math.sin(Math.PI * Math.min(1, t * 1.02)) ** 0.6;
           const near = along < 0 ? 0 : 1;
           // Pulses run down the strands from her, which shows the way without an arrow.
           const pulse = 0.55 + 0.45 * Math.sin(along * 0.55 - time * 3.2);
           ink.lerpColors(gold, violet, Math.min(1, reach / 22));
-          for (const k of [n, n + 1]) {
-            colour.setXYZW(k, ink.r, ink.g, ink.b, shown * ends * near * (0.28 + 0.62 * pulse));
-          }
+          const bright = shown * ends * near * (0.2 + 0.7 * pulse);
+          for (const k of [0, 1, 2]) colour.setXYZW(n + k, ink.r, ink.g, ink.b, k === 1 ? bright : 0);
         }
       }
       position.needsUpdate = colour.needsUpdate = true;

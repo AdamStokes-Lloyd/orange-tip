@@ -38,6 +38,7 @@ import { addUnderstory, canopyLight } from './understory';
 import { mulberry32, type WorldLayout } from './game/worldLayout';
 import type { HabitatConfig } from './data/species';
 import { addHeath, buildMoorSkyline, moorTone } from './moor';
+import { paintMoorFloor } from './moorPlants';
 
 /** How big one copy of the leaf mould tile is, in world units. */
 const TILE_SIZE = 8.2;
@@ -47,7 +48,7 @@ const BARE_GROUND = 0x5d6b3c;
 /** The air of each kind of place, how near it starts to hide things, and how big the floor is. */
 const AIR = {
   woodland: { haze: new Color(0xabc192), near: 6.8, far: 26, floor: 54, cells: 96 },
-  moor: { haze: new Color(0xb9b9ae), near: 16, far: 92, floor: 264, cells: 120 },
+  moor: { haze: new Color(0xb0a898), near: 18, far: 92, floor: 264, cells: 120 },
 };
 /** Past this the camera would not draw the hills at all. */
 const SKYLINE = 82;
@@ -77,7 +78,7 @@ export interface WorldTextures {
 }
 
 /** Starts the floor downloads. Play can begin before they finish. */
-export function loadWorldTextures(): WorldTextures {
+export function loadWorldTextures(scenery: HabitatConfig['scenery'] = 'woodland'): WorldTextures {
   const loader = new TextureLoader();
   const load = (url: string) =>
     loader.loadAsync(url).catch((error: unknown) => {
@@ -85,7 +86,8 @@ export function loadWorldTextures(): WorldTextures {
       return null;
     });
   return {
-    ground: load('./models/woodland-floor.jpg'),
+    // The moor's is painted on the spot, which saves a download.
+    ground: scenery === 'moor' ? Promise.resolve(paintMoorFloor()) : load('./models/woodland-floor.jpg'),
     floorDetail: load('./models/floor-detail.png'),
   };
 }

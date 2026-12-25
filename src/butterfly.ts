@@ -19,6 +19,8 @@ import {
 import type { AssetManager } from './assets/assetManager';
 
 export type Sex = 'female' | 'male';
+/** Butterflies close their wings over their backs to rest. These moths leave them open. */
+export type Kind = 'butterfly' | 'emperor';
 
 export interface ButterflyPose {
   x: number;
@@ -37,6 +39,8 @@ export interface ButterflyPose {
   /** 0 crumpled as she leaves the chrysalis, 1 fully spread. */
   spread: number;
   drinking?: boolean;
+  /** How strongly a moth's antennae are stirred by a scent, 0 to 1. */
+  smelling?: number;
   bloom?: Readonly<Vector3>;
 }
 
@@ -59,11 +63,12 @@ export function createButterflyVisual(
   modelKey: string,
   sex: Sex,
   startPhase = 0,
+  kind: Kind = 'butterfly',
 ): ButterflyVisual {
   const root = new Group();
   root.rotation.order = 'YXZ';
   scene.add(root);
-  const placeholder = assets.hasCustomModel(modelKey) ? null : buildPlaceholder(sex);
+  const placeholder = assets.hasCustomModel(modelKey) ? null : buildPlaceholder(sex, kind);
   root.add(placeholder?.body ?? assets.instantiate(modelKey)!);
 
   // Authored parts are optional so a simple pair of hinges can still fly.
@@ -90,6 +95,11 @@ export function createButterflyVisual(
       flexFore: shape('Fore' + hand, 'Flex'), flexHind: shape('Hind' + hand, 'Flex'),
     }];
   });
+  const antennae = ['Left', 'Right'].flatMap((hand, index) => {
+    const part = root.getObjectByName('Antenna' + hand);
+    return part ? [{ part, side: index ? 1 : -1, x: part.rotation.x, y: part.rotation.y }] : [];
+  });
+  const basks = kind === 'emperor';
   let phase = startPhase;
   let roll = 0;
   let soar = 0;
@@ -114,7 +124,7 @@ export function createButterflyVisual(
       const held = 0.3 + 0.05 * Math.sin(time * 9 + startPhase);
       // At rest the wings close over her back, and now and then ease apart.
       const ease = Math.max(0, Math.sin(time * 0.9 + startPhase)) ** 3;
-      const closed = (legs ? 1.49 : 1.36) - 0.3 * ease;
+      const closed = basks ? 0.2 + 0.16 * ease : (legs ? 1.49 : 1.36) - 0.3 * ease;
       legs?.(rest);
       sip += ((pose.drinking ? rest : 0) - sip) * (1 - Math.exp(-10 * dt));
       tongue?.(sip);
@@ -127,12 +137,18 @@ export function createButterflyVisual(
         if (wing.fore && wing.hind) {
           // Tuck the forewing between the two marbled hindwings at rest.
           const fold = rest * (1 - 0.058 * ease);
-          wing.fore.rotation.y = -wing.side * 1.155 * fold;
-          wing.hind.rotation.y = -wing.side * 0.36 * fold;
+          wing.fore.rotation.y = -wing.side * (basks ? 0.14 : 1.155) * fold;
+          wing.hind.rotation.y = -wing.side * (basks ? 0 : 0.36) * fold;
           const flex = beating * (0.5 + 0.5 * Math.cos(phase));
           wing.flexFore?.(flex);
           wing.flexHind?.(flex * 0.92);
         }
+      }
+      // Combing the air: spread a little wider, and quivering, as the scent grows.
+      const smelling = pose.smelling ?? 0;
+      for (const { part, side, x, y } of antennae) {
+        part.rotation.x = x + 0.05 * Math.sin(time * 2.1 + side) + 0.07 * smelling * Math.sin(time * 38 + side);
+        part.rotation.y = y - side * (0.16 * smelling + 0.03 * Math.sin(time * 1.4));
       }
       // Move onto the swaying blossom without shifting the simulation or camera.
       if (pose.bloom) {
@@ -186,7 +202,7 @@ const PAINT_TOP = 0.78;
 const PAINT_SPAN = 1.55;
 
 /** Paints both wings of one side, seen from above or from below. */
-function paintWing(sex: Sex, face: 'upper' | 'under'): CanvasTexture {
+function paintWing(sex: Sex, face: 'upper' | 'under', kind: Kind): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PAINT;
   const ctx = canvas.getContext('2d');
@@ -265,8 +281,36 @@ function paintWing(sex: Sex, face: 'upper' | 'under'): CanvasTexture {
     ctx!.restore();
   }
 
+  // Plain washes of the right colours, and the four eyes that make it an Emperor.
+  function emperor() {
+    const grey = sex === 'female' ? '#b9c0cc' : '#9b8579';
+    for (const [trace, wash, eye] of [
+      [traceHindwing, sex === 'female' ? grey : '#e08f24', [0.5, -0.26]],
+      [traceForewing, grey, [0.56, 0.32]],
+    ] as [typeof traceForewing, string, Point][]) {
+      ctx!.save();
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.clip();
+      ctx!.fillStyle = wash;
+      ctx!.fillRect(-1, -1, 3, 3);
+      ctx!.beginPath();
+      trace(ctx!);
+      for (const [colour, width] of [['#4d3b39', 0.2], ['#f1e8dd', 0.07]] as const) {
+        ctx!.strokeStyle = colour;
+        ctx!.lineWidth = width;
+        ctx!.stroke();
+      }
+      dab(eye, 0.115, '#2a2220');
+      dab(eye, 0.095, '#c99a4a');
+      dab(eye, 0.065, '#17171c');
+      ctx!.restore();
+    }
+  }
+
   // Whichever wing lies nearer the eye is painted last.
-  if (face === 'upper') {
+  if (kind === 'emperor') emperor();
+  else if (face === 'upper') {
     hindwing();
     forewing();
   } else {
@@ -280,7 +324,7 @@ function paintWing(sex: Sex, face: 'upper' | 'under'): CanvasTexture {
 }
 
 /** About 2 units across the wings and facing -Z. */
-function buildPlaceholder(sex: Sex) {
+function buildPlaceholder(sex: Sex, kind: Kind) {
   const body = new Group();
   const shapes = [new Shape(), new Shape()];
   traceForewing(shapes[0]);
@@ -293,8 +337,8 @@ function buildPlaceholder(sex: Sex) {
   }
   wingGeo.rotateX(-Math.PI / 2);
 
-  const upperMap = paintWing(sex, 'upper');
-  const underMap = paintWing(sex, 'under');
+  const upperMap = paintWing(sex, 'upper', kind);
+  const underMap = paintWing(sex, 'under', kind);
   // Thin wings glow a little when the sun is behind them.
   const upper = new MeshLambertMaterial({
     map: upperMap,

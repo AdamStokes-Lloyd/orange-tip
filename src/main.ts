@@ -80,7 +80,7 @@ async function boot() {
   let textures: WorldTextures | null = null;
   const assets = createAssetManager('./models/manifest.json');
   await assets.loadManifest(modelKeys(level), bootScreen.setProgress, () => {
-    textures = loadWorldTextures();
+    textures = loadWorldTextures(level.habitat.scenery);
   });
 
   const sim = createGameSimulation(
@@ -88,9 +88,15 @@ async function boot() {
     level.habitat,
     readLayoutSeed(),
   );
-  const world = createWorld(sim.layout, textures ?? loadWorldTextures(), assets);
-  let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets);
-  const caterpillar = createCaterpillarVisual(world.scene, assets);
+  const world = createWorld(
+    sim.layout,
+    textures ?? loadWorldTextures(level.habitat.scenery),
+    assets,
+    level.habitat.scenery,
+  );
+  const { pupa } = level.species;
+  let flora: FloraVisuals = createFloraVisuals(world.scene, sim.layout, assets, pupa);
+  const caterpillar = createCaterpillarVisual(world.scene, assets, level.species.coat);
   const wasp = createWaspVisual(
     world.scene,
     assets,
@@ -128,6 +134,7 @@ async function boot() {
   const isPaused = () => guideOpen || journal.isOpen() || photoMode.isOpen();
   function onPauseChange() {
     syncHum();
+    if (isPaused()) audio.setScent(0);
     syncInputOverlayState();
     if (!isPaused()) last = performance.now();
   }
@@ -141,6 +148,7 @@ async function boot() {
 
   function endFlight() {
     endSeasons();
+    audio.setScent(0);
     flight?.dispose();
     flight = null;
     wasp.setVisible(true);
@@ -174,7 +182,8 @@ async function boot() {
     );
     toWarm.push(...world.scene.children.filter((child) => !before.has(child)));
     const lastYear = flora;
-    flora = createFloraVisuals(world.scene, stage.sim.layout, assets);
+    flora = createFloraVisuals(world.scene, stage.sim.layout, assets, pupa, true);
+    world.setPlants(stage.sim.layout, true);
     // While last year's plants still hold the shaders that both of them use.
     renderer.compile(world.scene.children.at(-1)!, follow.camera, world.scene);
     lastYear.dispose();
@@ -238,7 +247,7 @@ async function boot() {
     sim.reset(readLayoutSeed());
     world.rebuildEnvironment(sim.layout);
     flora.dispose();
-    flora = createFloraVisuals(world.scene, sim.layout, assets);
+    flora = createFloraVisuals(world.scene, sim.layout, assets, pupa);
     caterpillar.resetTrail(
       sim.caterpillar.x,
       sim.caterpillar.z,
@@ -348,10 +357,11 @@ async function boot() {
       const lasting = await album.keep({ levelId: level.id, stage: stage(), takenOn: localDay(), image });
       hud.showToast(
         lasting
-          ? 'In your journal!'
+          ? 'In your journal! Tap the book to see it.'
           : 'In your journal, but this browser cannot keep it after you leave.',
         lasting ? 'good' : 'warn',
       );
+      hud.nudgeJournal();
     },
     onClose() {
       hud.setAside(false);
@@ -368,7 +378,7 @@ async function boot() {
       subject: flight ? flight.subject() : caterpillar.subject(),
       eye: follow.camera.position,
       obstacles: obstacles(),
-      gladeRadius: sim.layout.gladeRadius,
+      gladeRadius: (flight?.sim.layout ?? sim.layout).gladeRadius,
       title: level.species.commonName,
       caption: `${stageName(now)}, ${longDate(localDay())}`,
       replaces: !!album.get(level.id, now),
@@ -498,7 +508,7 @@ async function boot() {
           );
           break;
         case 'pupating_started':
-          hud.showToast('Up the stem, to spin a girdle of silk…', 'good');
+          hud.showToast(words.climbing, 'good');
           break;
         case 'pupation_complete':
           audio.playPupationComplete();
@@ -545,7 +555,12 @@ async function boot() {
           hud.showToast(event.note, 'warn');
           break;
         case 'laying':
-          hud.showToast('No egg here. This one is yours!', 'good');
+          hud.showToast(
+            flight!.sim.scent
+              ? 'No other male is here. You found her first!'
+              : 'No egg here. This one is yours!',
+            'good',
+          );
           break;
         case 'laid': {
           audio.playEggLaid();
@@ -565,9 +580,13 @@ async function boot() {
         case 'male_near':
           hud.showToast(event.note, 'info');
           break;
+        case 'scent_found':
+          audio.playSip();
+          break;
         case 'weary':
           audio.playWeary();
           break;
+        case 'scent_lost':
         case 'exhausted':
         case 'missed':
         case 'took_off':
@@ -772,8 +791,10 @@ async function boot() {
     nudgePhoto(
       dt,
       rules.phase === 'flying' && rules.goals.length === 1 && rules.stats.eggsLaid > 0,
-      'One egg to go. Tap the camera for a photo of her to keep in your journal.',
+      words.photo,
     );
+    const airborne = rules.phase === 'flying' && !isPaused();
+    audio.setScent(airborne ? (rules.scent?.strength ?? 0) : 0);
     hud.syncFlight(rules, sim.phase === 'complete' ? sim.stats : null);
   }
 

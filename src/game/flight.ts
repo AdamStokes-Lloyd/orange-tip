@@ -161,6 +161,8 @@ const HINT_CHECKS = 5;
 export const ON_SCENT = 0.4;
 /** She is large and unmissable, so he may come down a little farther off. */
 const PAIR_RADIUS = 2.7;
+/** He settles beside her, this far to her side and downwind, so that neither hides the other. */
+export const BESIDE = { across: 1.85, down: 0.5 };
 /** Out of the scent this long, and he has lost it. */
 const LOST_AFTER = 0.9;
 /** Then this long to cast about before a pointer shows the way back, less the first time. */
@@ -244,6 +246,8 @@ export function createFlightSimulation(
   let pressRest = 0;
   let modeTime = 0;
   let from = { x: 0, y: 0, z: 0 };
+  /** Where on the plant the feet come down. */
+  let perch: Place = { x: 0, z: 0 };
   /** She has to leave a flower before she can land on it again. */
   let leftPlantId: string | null = null;
   let checked = 0;
@@ -500,6 +504,12 @@ export function createFlightSimulation(
     butterfly.turnRate = 0;
     modeTime = 0;
     from = { x: butterfly.x, y: butterfly.y, z: butterfly.z };
+    perch = { x: nearest.x, z: nearest.z };
+    if (scent?.besideHer) {
+      const { windX, windZ } = scent.trail;
+      perch.x += windX * BESIDE.down + windZ * BESIDE.across;
+      perch.z += windZ * BESIDE.down - windX * BESIDE.across;
+    }
     events.push({ type: 'landed', plantId: nearest.id });
   }
 
@@ -517,9 +527,14 @@ export function createFlightSimulation(
     if (butterfly.mode === 'settling') {
       const t = Math.min(1, modeTime / SETTLE_TIME);
       const eased = t * t * (3 - 2 * t);
-      butterfly.x = from.x + (flower.x - from.x) * eased;
-      butterfly.z = from.z + (flower.z - from.z) * eased;
+      butterfly.x = from.x + (perch.x - from.x) * eased;
+      butterfly.z = from.z + (perch.z - from.z) * eased;
       butterfly.y = from.y + (flower.top - from.y) * eased;
+      if (scent) {
+        // He comes to rest facing into the wind, as she faces away from it.
+        const off = Math.atan2(-scent.trail.windX, scent.trail.windZ) - butterfly.yaw;
+        butterfly.yaw += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-7 * dt));
+      }
       if (t >= 1) {
         butterfly.mode = 'perched';
         if (!scent) butterfly.weary = null;
@@ -562,6 +577,7 @@ export function createFlightSimulation(
           events.push({ type: 'taken', note: notes[Math.min(index, notes.length - 1)] });
           scent.trail = nextTrail(flower, index + 1);
           scent.lostFor = 0;
+          scent.besideHer = false;
           return;
         }
       } else if (scent) {
@@ -616,7 +632,9 @@ export function createFlightSimulation(
       return freePlants().sort((a, b) => between(a, butterfly) - between(b, butterfly))[0] ?? null;
     },
     get inReach() {
-      return phase === 'flying' && butterfly.mode === 'flying' ? nearestInReach() : null;
+      if (phase !== 'flying' || butterfly.mode !== 'flying') return null;
+      // Only she is worth a male's landing.
+      return scent && !scent.besideHer ? null : nearestInReach();
     },
     stats,
     step,

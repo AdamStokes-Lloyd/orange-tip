@@ -303,6 +303,34 @@ body {
   font-size: 13px;
 }
 
+/* The Field Journal. An upright phone has no room left in the top row. */
+.book-btn svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.book-btn.golden {
+  background: rgba(176, 126, 26, 0.95);
+  border-color: #ffe9ac;
+  color: #fffdf6;
+  animation: pulse-warn 0.7s ease-in-out infinite alternate;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .right-status {
+    position: relative;
+  }
+  .book-btn {
+    position: absolute;
+    top: calc(100% + 7px);
+    right: 0;
+  }
+}
+
 /* Field note toast */
 .toast {
   position: fixed;
@@ -889,7 +917,7 @@ body {
 }
 
 .primary-btn.hidden + .btn-row,
-.print-card .btn-row {
+.btn-row:only-child {
   margin-top: 0;
 }
 
@@ -1416,6 +1444,24 @@ body {
 .swatch-female {
   background: linear-gradient(135deg, #3d3f3f 0 36%, #fdfcf6 36%);
 }
+.swatch-heather {
+  background: linear-gradient(135deg, #b06aa6 45%, #55632f 55%);
+}
+.swatch-emperor-young {
+  background: repeating-linear-gradient(90deg, #7cae35 0 4px, #1c1f18 4px 7px);
+}
+.swatch-cocoon {
+  background: #9a7446;
+}
+.swatch-emperor-male {
+  background: linear-gradient(180deg, #9b8579 0 50%, #e08f24 50%);
+}
+.swatch-emperor-female {
+  background: linear-gradient(180deg, #b9c0cc 0 50%, #a7adbd 50%);
+}
+.swatch-scent {
+  background: linear-gradient(135deg, #ffe08a, #d9a6ff);
+}
 .swatch-egg {
   background: #ff7a12;
 }
@@ -1519,7 +1565,7 @@ body {
   .toast {
     top: max(12px, env(safe-area-inset-top));
     left: calc(max(12px, env(safe-area-inset-left)) + 310px);
-    right: calc(max(12px, env(safe-area-inset-right)) + 172px);
+    right: calc(max(12px, env(safe-area-inset-right)) + 216px);
     width: fit-content;
     max-width: 440px;
     margin: 0 auto;
@@ -1531,7 +1577,7 @@ body {
   }
   .in-flight .toast {
     left: calc(max(12px, env(safe-area-inset-left)) + 360px);
-    right: calc(max(12px, env(safe-area-inset-right)) + 92px);
+    right: calc(max(12px, env(safe-area-inset-right)) + 136px);
   }
   .status-pill {
     bottom: max(14px, env(safe-area-inset-bottom));

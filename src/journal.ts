@@ -22,7 +22,7 @@ export interface JournalOptions {
 
 const STAGES: readonly { stage: Stage; name: string; done: string }[] = [
   { stage: 'caterpillar', name: 'Caterpillar', done: 'Grown' },
-  { stage: 'adult', name: 'Adult', done: 'Eggs laid' },
+  { stage: 'adult', name: 'Adult', done: '' },
 ];
 
 export function stageName(stage: Stage): string {
@@ -31,7 +31,8 @@ export function stageName(stage: Stage): string {
 
 /** Both photos of a species side by side, with a gap for any still to be taken. */
 export function printsOf(level: Level, album: PhotoAlbum, progress: Progress): string {
-  return STAGES.map(({ stage, name, done }) => {
+  return STAGES.map(({ stage, name, done: grown }) => {
+    const done = grown || level.flight.done;
     const photo = album.get(level.id, stage);
     const picture = photo
       ? `<button class="print-open" type="button" data-photo="${stage}" aria-label="Look at this photo">
@@ -62,7 +63,7 @@ export function createJournal(options: JournalOptions): Journal {
       </div>
       <p id="journal-count" class="journal-count"></p>
       <ul id="journal-pages" class="journal-pages"></ul>
-      <p class="journal-kept">Your journal is kept in this browser, on this device. Open a photo to save a copy.</p>
+      <p class="journal-kept">Your journal is kept in this browser, on this device. Open a photo to save or share it.</p>
     </div>
     <div id="journal-photo" class="overlay hidden">
       <div class="journal-card print-card" data-scrollable="true">
@@ -71,8 +72,9 @@ export function createJournal(options: JournalOptions): Journal {
           <figcaption><strong id="journal-title"></strong><span id="journal-caption"></span></figcaption>
         </figure>
         <div class="title-btns">
+          <button id="journal-save" class="primary-btn" type="button">Save to Device</button>
           <div class="btn-row">
-            <button id="journal-save" class="primary-btn" type="button">Save a Copy</button>
+            <button id="journal-share" class="secondary-btn" type="button">Share</button>
             <button id="journal-back" class="secondary-btn" type="button">Back</button>
           </div>
         </div>
@@ -147,14 +149,20 @@ export function createJournal(options: JournalOptions): Journal {
     large.classList.remove('hidden');
     // Made now, because phones only open their share sheet straight after a tap.
     copy = makePostcard(level, photo);
-    copy.catch(() => {});
+    const share = find('#journal-share');
+    share.classList.add('hidden');
+    copy.then((file) => share.classList.toggle('hidden', !canShare(file)), () => {});
   }
 
-  async function save() {
+  /** `give` may return a line to put under the photo. */
+  async function handOver(give: (file: File) => Promise<void> | string) {
     try {
-      if (copy) await handOver(await copy);
+      const said = copy && (await give(await copy));
+      if (said) find('#journal-caption').textContent = said;
     } catch (error) {
-      console.warn('[Journal] Could not save a copy.', error);
+      // Closing the share sheet is a choice, not a fault.
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      console.warn('[Journal] Could not hand over a copy.', error);
       find('#journal-caption').textContent = 'That did not work. Hold a finger on the photo to save it.';
     }
   }
@@ -174,7 +182,11 @@ export function createJournal(options: JournalOptions): Journal {
   });
   find('#journal-close').addEventListener('click', close);
   find('#journal-back').addEventListener('click', () => large.classList.add('hidden'));
-  find('#journal-save').addEventListener('click', () => void save());
+  find('#journal-save').addEventListener('click', () => void handOver(download));
+  find('#journal-share').addEventListener(
+    'click',
+    () => void handOver((file) => navigator.share({ files: [file] })),
+  );
   window.addEventListener('keydown', (event) => {
     if (!open || event.code !== 'Escape') return;
     if (large.classList.contains('hidden')) close();
@@ -239,21 +251,19 @@ function loadPicture(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-/** A phone's own share sheet can save to its photos. Elsewhere it downloads. */
-async function handOver(file: File) {
-  const touch = window.matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return;
-    } catch (error) {
-      // Closing the sheet is a choice, not a fault.
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-    }
-  }
+function canShare(file: File): boolean {
+  return !!navigator.canShare?.({ files: [file] });
+}
+
+/** Saves it as a file. Returns where to look for it. */
+function download(file: File): string {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  // An iPhone keeps downloads apart from its photos, and only Share reaches those.
+  return /iPhone|iPod|iPad/.test(navigator.userAgent)
+    ? 'Look in Files, under Downloads. For Photos, tap Share, then Save Image.'
+    : 'Look in your Downloads.';
 }
