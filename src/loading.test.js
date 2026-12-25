@@ -11,6 +11,7 @@ const fern = readFileSync('public/models/fern.glb');
 // Three shares unfinished requests by URL, so every test needs its own.
 let run = 0;
 const url = (name) => `https://example.invalid/${run}/${name}.glb`;
+const all = new Set(['fern', 'other', 'builtIn']);
 const manifest = () => ({
   assets: {
     fern: { glb: url('fern'), targetHeight: 1 },
@@ -66,7 +67,7 @@ it('starts with the built-in model when a download stops part way', async () => 
   });
   const assets = createAssetManager();
   let settled = false;
-  const loading = assets.loadManifest().then(() => (settled = true));
+  const loading = assets.loadManifest(all).then(() => (settled = true));
   await vi.advanceTimersByTimeAsync(14000);
   expect(settled).toBe(false);
   await vi.advanceTimersByTimeAsync(2000);
@@ -95,7 +96,7 @@ it('asks once more for a list or a model that failed', async () => {
     return answer(input);
   });
   const assets = createAssetManager();
-  const loading = assets.loadManifest();
+  const loading = assets.loadManifest(all);
   await vi.advanceTimersByTimeAsync(5000);
   await loading;
   expect(asked.filter((name) => name === url('other'))).toHaveLength(2);
@@ -115,7 +116,7 @@ it('starts without the models marked for later, then fetches them once', async (
   );
   const seen = [];
   const assets = createAssetManager();
-  const loading = assets.loadManifest((fraction) => seen.push(fraction));
+  const loading = assets.loadManifest(all, (fraction) => seen.push(fraction));
   await vi.advanceTimersByTimeAsync(100);
   await loading;
   expect(seen.at(-1)).toBe(1);
@@ -132,7 +133,7 @@ it('gives up on the list after a second failure', async () => {
   const listing = vi.fn(() => Promise.resolve(new Response('', { status: 404 })));
   serve({}, listing);
   const assets = createAssetManager();
-  const loading = assets.loadManifest();
+  const loading = assets.loadManifest(all);
   await vi.advanceTimersByTimeAsync(5000);
   await loading;
   expect(listing).toHaveBeenCalledTimes(2);
@@ -151,7 +152,7 @@ it('waits for a slow download that keeps moving, and reports its progress', asyn
   });
   const assets = createAssetManager();
   const seen = [];
-  const loading = assets.loadManifest((fraction) => seen.push(fraction));
+  const loading = assets.loadManifest(all, (fraction) => seen.push(fraction));
   await vi.advanceTimersByTimeAsync(61000);
   await loading;
   expect(assets.hasCustomModel('other')).toBe(true);
@@ -173,7 +174,7 @@ it('keeps waiting for a model that is queued behind the others', async () => {
     [url('other')]: { chunks: [[30000, fern]] },
   });
   const assets = createAssetManager();
-  const loading = assets.loadManifest();
+  const loading = assets.loadManifest(all);
   await vi.advanceTimersByTimeAsync(31000);
   await loading;
   expect(assets.hasCustomModel('fern')).toBe(true);
@@ -192,7 +193,7 @@ it('asks for every model before anything that can wait', async () => {
     return original(input);
   });
   let askedFirst = 0;
-  const loading = createAssetManager().loadManifest(undefined, () => {
+  const loading = createAssetManager().loadManifest(all, undefined, () => {
     askedFirst = asked.length;
   });
   await vi.advanceTimersByTimeAsync(1000);
@@ -203,7 +204,7 @@ it('asks for every model before anything that can wait', async () => {
 it('starts without any models when the listing never answers', async () => {
   serve({}, () => new Promise(() => {}));
   const assets = createAssetManager();
-  const loading = assets.loadManifest();
+  const loading = assets.loadManifest(all);
   await vi.advanceTimersByTimeAsync(16000);
   await loading;
   expect(assets.hasCustomModel('fern')).toBe(false);

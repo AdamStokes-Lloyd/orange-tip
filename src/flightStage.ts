@@ -26,10 +26,13 @@ import {
   type FlightSimulation,
 } from './game/flight';
 import { ramp } from './game/seasons';
+import type { PhotoSubject } from './viewfinder';
 import { createWindVisual } from './wind';
 
 export interface FlightStage {
   readonly sim: FlightSimulation;
+  /** What a photo taken now would be of. */
+  subject(): PhotoSubject;
   update(dt: number, time: number, input: FlightInput): FlightEvent[];
   /**
    * Before play: draws her climbing out of the chrysalis, from still inside (0)
@@ -156,6 +159,12 @@ export function createFlightStage(
 
   return {
     sim,
+    subject() {
+      const folded = pose.rest > 0.5;
+      const centre = female.root.position.clone();
+      centre.y += folded ? 0.3 : 0.05;
+      return { centre, yaw: pose.yaw, size: folded ? 1.15 : 1.5 };
+    },
     emerge(dt, time, progress) {
       drawEmerging(dt, time, progress);
       if (progress >= 1) {
@@ -244,6 +253,7 @@ function createPerchRing(scene: Scene) {
   });
   const ring = new Mesh(geo, mat);
   ring.rotation.x = -Math.PI / 2;
+  ring.userData.playOnly = true;
   ring.visible = false;
   scene.add(ring);
   return {

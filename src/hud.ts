@@ -4,7 +4,7 @@
 import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
 import type { Vibration } from './vibration';
-import type { PredatorSpecies } from './data/species';
+import type { GuideNote, Level } from './data/levels';
 import type { StemMarker } from './stemMarker';
 import { WELL_COVERED } from './game/cover';
 import type { FlightSimulation } from './game/flight';
@@ -15,7 +15,7 @@ export interface HudCallbacks {
   quality: Quality;
   fullscreen: FullscreenControl;
   vibration: Vibration;
-  predator: PredatorSpecies;
+  level: Level;
   onQualityChange(level: Quality): void;
   onStart(): void;
   onRestart(): void;
@@ -25,6 +25,8 @@ export interface HudCallbacks {
   onToggleMute(): boolean;
   onHideHoldChange(held: boolean): void;
   onToggleView(): void;
+  onCamera(): void;
+  onJournal(): void;
   onGuideToggle(open: boolean): void;
 }
 
@@ -40,6 +42,12 @@ export interface HudController {
   showToast(message: string, tone?: 'info' | 'warn' | 'good'): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
+  /** Points out the camera, once there is a photo worth taking. */
+  nudgePhoto(message: string): void;
+  /** Puts every button and message out of sight while the camera is up. */
+  setAside(aside: boolean): void;
+  /** Shows the player's own photos on the card at the end of a life. */
+  setEndPrints(html: string): void;
   /** The butterflies are still on their way, and the flight starts when they land. */
   setFlightWaiting(waiting: boolean): void;
   /** Call when full screen has been entered or left. */
@@ -48,7 +56,9 @@ export interface HudController {
 }
 
 export function createHud(callbacks: HudCallbacks): HudController {
-  const { predator, fullscreen, vibration } = callbacks;
+  const { level, fullscreen, vibration } = callbacks;
+  const { species, words } = level;
+  const { predator } = species;
   const root = document.createElement('div');
   root.id = 'hud-root';
   root.innerHTML = `
@@ -81,6 +91,13 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
     <button id="view-btn" class="view-btn hidden" type="button" aria-pressed="false" aria-label="View from above" title="View from above (C)">View</button>
 
+    <button id="camera-btn" class="camera-btn hidden" type="button" aria-label="Take a photo" title="Take a photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8.4 6 10 3.8h4L15.6 6H19a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" />
+        <circle cx="12" cy="12.6" r="3.7" />
+      </svg>
+    </button>
+
     <button id="hide-btn" class="hide-btn hidden" type="button" aria-label="Hide under foliage">
       <svg id="cover-leaf" class="cover-leaf" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 20 C3 10 9 4 20 4 C21 15 14 21 4 20Z" />
@@ -105,19 +122,17 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
     <section id="title-overlay" class="overlay">
       <div class="journal-card" data-scrollable="true">
-        <p class="eyebrow">UK Butterfly Life Cycle · Woodland Edge</p>
-        <h1>Orange-tip</h1>
-        <p class="latin">Anthocharis cardamines</p>
-        <p class="card-body">
-          Crawl through a sunlit spring clearing. Eat <strong>Cuckooflower</strong> (pale lilac)
-          and <strong>Garlic Mustard</strong> (white clusters) to grow through five instars,
-          duck under ferns or fallen oak leaves when a hunting <strong>${predator.shortName}</strong> hums
-          close, and climb the sturdy stem to pupate. Then take wing as a butterfly and lay your eggs.
-        </p>
+        <p class="eyebrow">UK Butterfly Life Cycle · ${level.place}</p>
+        <h1>${species.commonName}</h1>
+        <p class="latin">${species.scientificName}</p>
+        <p class="card-body">${level.intro}</p>
         <div class="controls-hint">${CONTROLS}</div>
         <div class="title-btns">
           <button id="start-btn" class="primary-btn" type="button">Begin as Caterpillar</button>
-          <button id="skip-btn" class="secondary-btn" type="button">Try the Butterfly Flight</button>
+          <div class="btn-row">
+            <button id="skip-btn" class="secondary-btn" type="button">${FLIGHT_BUTTON}</button>
+            <button class="secondary-btn journal-btn" type="button">Field Journal</button>
+          </div>
         </div>
       </div>
     </section>
@@ -127,13 +142,17 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <div class="guide-header">
           <div>
             <p class="eyebrow">Field Guide</p>
-            <h2>Spring Woodland Edge</h2>
+            <h2>${level.habitat.name}</h2>
           </div>
           <button id="close-guide-btn" class="icon-btn" type="button" aria-label="Close field guide">×</button>
         </div>
         <div class="controls-hint">
           ${CONTROLS}
-          <span><strong>Energy:</strong> Land on a lilac or white flower to drink</span>
+          <span><strong>Energy:</strong> Land on ${words.flowers} to drink</span>
+        </div>
+        <div class="quality-setting">
+          <span>Photos and levels</span>
+          <button class="journal-btn" type="button">Open Journal</button>
         </div>
         <label class="quality-setting">
           Graphics
@@ -155,71 +174,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           <strong>Playing on an iPhone?</strong> To hide the address bar, open the Share menu, tap
           <strong>Add to Home Screen</strong>, then start the game from its new icon.
         </p>
-        <ul class="guide-list">
-          <li>
-            <span class="swatch swatch-lilac"></span>
-            <div>
-              <strong>Cuckooflower</strong> <em>(Cardamine pratensis)</em><br />
-              Host plant — pale lilac 4-petalled blooms &amp; seedpods. Crawl close to munch.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-white"></span>
-            <div>
-              <strong>Garlic Mustard</strong> <em>(Alliaria petiolata)</em><br />
-              Host plant — white 4-petalled clusters &amp; heart-shaped leaves.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-yellow"></span>
-            <div>
-              <strong>Meadow Buttercup</strong> <em>(Ranunculus acris)</em><br />
-              Not a host plant — bright yellow cups. Look elsewhere!
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-fern"></span>
-            <div>
-              <strong>Ferns &amp; Fallen Oak Leaves</strong><br />
-              Shelter cover — crawl into the dappled shade and hold <strong>Hide</strong> (or <strong>Space</strong>) when the ${predator.shortName} closes in.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-wasp"></span>
-            <div>
-              <strong>${predator.commonName}</strong> <em>(${predator.scientificName})</em><br />
-              ${predator.fieldNote} Holding <strong>Hide</strong> beside a host plant’s pods makes you harder to notice, but only cover will shake it off.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-chrysalis"></span>
-            <div>
-              <strong>Chrysalis</strong><br />
-              Shaped like a slender thorn and tied to a stem by a silk girdle. It turns from green to brown and waits through winter, about ten months in all.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-male"></span>
-            <div>
-              <strong>Orange-tip, male</strong> <em>(Anthocharis cardamines)</em><br />
-              White wings with bright orange tips. Males flutter along the woodland edge looking for females.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-female"></span>
-            <div>
-              <strong>Orange-tip, female</strong><br />
-              No orange at all: her wing tips are grey-black. Both sexes are mottled mossy green underneath, which hides them at rest.
-            </div>
-          </li>
-          <li>
-            <span class="swatch swatch-egg"></span>
-            <div>
-              <strong>Eggs</strong><br />
-              One to a flower head. They are laid pale and turn orange within days, so an orange egg means the plant is taken.
-            </div>
-          </li>
-        </ul>
+        <ul class="guide-list">${level.guide.map(guideLine).join('')}</ul>
       </div>
     </section>
 
@@ -228,10 +183,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
         <p id="end-eyebrow" class="eyebrow">Field Journal</p>
         <h2 id="end-title"></h2>
         <p id="end-fact" class="card-body"></p>
+        <div id="end-prints" class="prints small"></div>
         <dl id="end-stats" class="stats-grid"></dl>
         <div class="title-btns">
           <button id="next-btn" class="primary-btn" type="button">Fly as a Butterfly</button>
-          <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
+          <div class="btn-row">
+            <button id="restart-btn" class="secondary-btn" type="button">Crawl Again</button>
+            <button class="secondary-btn journal-btn" type="button">Field Journal</button>
+          </div>
         </div>
       </div>
     </section>
@@ -277,6 +236,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const hideBtnSub = root.querySelector<HTMLElement>('#hide-btn-sub')!;
   const coverLeaf = root.querySelector<SVGElement>('#cover-leaf')!;
   const viewBtn = root.querySelector<HTMLButtonElement>('#view-btn')!;
+  const cameraBtn = root.querySelector<HTMLButtonElement>('#camera-btn')!;
+  const endPrints = root.querySelector<HTMLElement>('#end-prints')!;
   const stemMarker = root.querySelector<HTMLElement>('#stem-marker')!;
   const guideBtn = root.querySelector<HTMLButtonElement>('#guide-btn')!;
   const closeGuideBtn = root.querySelector<HTMLButtonElement>('#close-guide-btn')!;
@@ -366,18 +327,24 @@ export function createHud(callbacks: HudCallbacks): HudController {
   };
 
   // Browsers send no click for a second finger while the first is on the stick,
-  // and that is just when View is wanted. So it answers to the touch itself.
-  let viewPressed = false;
-  const onViewDown = (event: PointerEvent) => {
-    if (event.button !== 0) return;
-    viewPressed = true;
-    callbacks.onToggleView();
-  };
-  const onViewClick = (event: MouseEvent) => {
-    // A keyboard or screen reader clicks without pressing.
-    if (event.detail === 0 || !viewPressed) callbacks.onToggleView();
-    viewPressed = false;
-  };
+  // and that is just when these are wanted. So they answer to the touch itself.
+  function onPress(button: HTMLButtonElement, action: () => void) {
+    let pressed = false;
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      pressed = true;
+      action();
+    });
+    button.addEventListener('click', (event) => {
+      // A keyboard or screen reader clicks without pressing.
+      if (event.detail === 0 || !pressed) action();
+      pressed = false;
+    });
+  }
+  function onCameraPress() {
+    cameraBtn.classList.remove('golden');
+    callbacks.onCamera();
+  }
 
   const onHidePointerDown = (event: PointerEvent) => {
     if (hidePointerId !== null) return;
@@ -411,8 +378,11 @@ export function createHud(callbacks: HudCallbacks): HudController {
   guideBtn.addEventListener('click', onGuideOpen);
   closeGuideBtn.addEventListener('click', onGuideClose);
   muteBtn.addEventListener('click', onMuteClick);
-  viewBtn.addEventListener('pointerdown', onViewDown);
-  viewBtn.addEventListener('click', onViewClick);
+  onPress(viewBtn, callbacks.onToggleView);
+  onPress(cameraBtn, onCameraPress);
+  for (const button of root.querySelectorAll('.journal-btn')) {
+    button.addEventListener('click', callbacks.onJournal);
+  }
   hideBtn.addEventListener('pointerdown', onHidePointerDown);
   hideBtn.addEventListener('pointerup', releaseHide);
   hideBtn.addEventListener('pointercancel', releaseHide);
@@ -520,11 +490,21 @@ export function createHud(callbacks: HudCallbacks): HudController {
     syncFullscreen,
     setFlightWaiting(waiting) {
       skipBtn.disabled = waiting;
-      skipBtn.textContent = waiting ? 'Fetching the butterflies…' : 'Try the Butterfly Flight';
+      skipBtn.textContent = waiting ? 'Fetching…' : FLIGHT_BUTTON;
     },
     nudgeView() {
       nudging = true;
       showToast('Lost among the leaves? Tap View to look from above.');
+    },
+    nudgePhoto(message) {
+      cameraBtn.classList.add('golden');
+      showToast(message);
+    },
+    setAside(aside) {
+      root.classList.toggle('aside', aside);
+    },
+    setEndPrints(html) {
+      endPrints.innerHTML = html;
     },
     setView(nextOverhead, marker) {
       if (nextOverhead !== overhead) {
@@ -549,6 +529,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       topBar.classList.toggle('hidden', !inPlay);
       hideBtn.classList.toggle('hidden', !inPlay);
       viewBtn.classList.toggle('hidden', !inPlay);
+      cameraBtn.classList.toggle('hidden', !inPlay);
       if (overhead || caterpillar.isMunching || !inPlay) nudging = false;
       viewBtn.classList.toggle('golden', !overhead && (nudging || phase === 'ready_to_pupate'));
 
@@ -579,7 +560,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
               ? 'Munching host plant…'
               : caterpillar.onEatenPlant
                 ? 'All eaten here! Find a fresh plant'
-                : 'Eat Cuckooflower & Garlic Mustard';
+                : `Eat ${words.food}`;
 
       renderVitality(caterpillar.vitality, caterpillar.maxVitality);
 
@@ -634,7 +615,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         statusPill.className = 'status-pill safe';
       } else if (caterpillar.isBlending) {
         statusPill.classList.remove('hidden');
-        statusPill.textContent = 'Still beside the pods: harder to notice';
+        statusPill.textContent = `Still beside ${words.blend}: harder to notice`;
         statusPill.className = 'status-pill safe';
       } else {
         statusPill.classList.add('hidden');
@@ -644,6 +625,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       season.classList.toggle('hidden', !caption);
       if (!caption || seasonNote.textContent === caption.note) return;
       topBar.classList.add('hidden');
+      cameraBtn.classList.add('hidden');
       seasonTitle.textContent = caption.title;
       seasonNote.textContent = caption.note;
       // Fade each caption in afresh.
@@ -661,6 +643,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       viewBtn.classList.add('hidden');
       topBar.classList.toggle('hidden', !inPlay);
       wingBtns.classList.toggle('hidden', !inPlay);
+      cameraBtn.classList.toggle('hidden', !inPlay);
       if (lastPhase !== `flight-${phase}`) {
         lastPhase = `flight-${phase}`;
         if (inPlay) endOverlay.classList.add('hidden');
@@ -720,7 +703,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
       } else if (flight.inReach && stats.flowersVisited < 4) {
         setPill('Let go of the stick to land', 'golden');
       } else if (stats.flowersVisited < 1) {
-        setPill('Fly over a lilac or white flower');
+        setPill(`Fly over ${words.flowers}`);
       } else {
         setPill(null);
       }
@@ -737,8 +720,6 @@ export function createHud(callbacks: HudCallbacks): HudController {
       guideBtn.removeEventListener('click', onGuideOpen);
       closeGuideBtn.removeEventListener('click', onGuideClose);
       muteBtn.removeEventListener('click', onMuteClick);
-      viewBtn.removeEventListener('pointerdown', onViewDown);
-      viewBtn.removeEventListener('click', onViewClick);
       hideBtn.removeEventListener('pointerdown', onHidePointerDown);
       hideBtn.removeEventListener('pointerup', releaseHide);
       hideBtn.removeEventListener('pointercancel', releaseHide);
@@ -756,7 +737,21 @@ const CONTROLS = `
           <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to hide</span>
           <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
           <span><strong>Camera:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
-          <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>`;
+          <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>
+          <span><strong>Photos:</strong> Camera button · One of each stage for your journal</span>`;
+
+const FLIGHT_BUTTON = 'Butterfly Flight';
+
+function guideLine({ swatch, name, scientificName, text }: GuideNote): string {
+  return `
+          <li>
+            <span class="swatch swatch-${swatch}"></span>
+            <div>
+              <strong>${name}</strong>${scientificName ? ` <em>(${scientificName})</em>` : ''}<br />
+              ${text}
+            </div>
+          </li>`;
+}
 
 function clockLabel(seconds: number): string {
   const minutes = Math.floor(seconds / 60);

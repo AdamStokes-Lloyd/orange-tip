@@ -119,6 +119,8 @@ export interface HabitatConfig {
   distractorCount: number;
   shelterCount: number;
   pupationStemDistance: number;
+  /** Models of the place itself: its shelters, its edge and its undergrowth. */
+  modelKeys: readonly string[];
 }
 
 export const CUCKOOFLOWER: PlantSpecies = {
@@ -251,6 +253,7 @@ export const WOODLAND_EDGE_HABITAT: HabitatConfig = {
   distractorCount: 8,
   shelterCount: 12,
   pupationStemDistance: 10.6,
+  modelKeys: ['shelter.fern', 'shelter.oak_leaf', 'habitat.hedgerow', 'habitat.meadow'],
 };
 
 export function findPlantSpecies(
