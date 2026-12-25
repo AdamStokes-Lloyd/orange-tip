@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 import orange_forms as forms
 from orange_forms import Geo, mat, rgb, Y, Z
 from adult_orange_tips import legs, wings
-from plant_export import models
+from plant_export import models, export
 
 
 def outline(fore):
@@ -198,10 +198,84 @@ def studio():
     bpy.ops.object.select_all(action='DESELECT')
 
 
-def build(sex):
+def heather():
+    rand = random.Random(332).uniform
+    g = Geo()
+    bark,wood = rgb('53372e'),rgb('936044')
+    pine,sage,lime = map(rgb,['244535','668042','b0ab58'])
+    plum,rose,pink = map(rgb,['782653','cd578e','ffd2df'])
+
+    def shoot(path,thick,count):
+        g.line(path,[thick*(1-.86*j/(len(path)-1)) for j in range(len(path))],
+               3,lambda t,l: bark.lerp(wood,l+.16*t))
+        def sample(t):
+            u = t*(len(path)-1)
+            j = min(int(u),len(path)-2)
+            return path[j].lerp(path[j+1],u-j)
+        for j in range(count):
+            t = .12+.86*j/count
+            p = sample(t)
+            axis = (sample(t+.01)-p).normalized()
+            a,b = forms.basis(axis)
+            angle = j*1.58
+            ray = a*cos(angle)+b*sin(angle)
+            length = rand(.084,.125)*(1-.44*t)
+            for sign in (-1,1):
+                w = axis.cross(ray)*length*.26
+                k = len(g.v)
+                g.pt(p-w,pine)
+                g.pt(p+w,pine.lerp(sage,.5))
+                g.pt(p+length*(axis+sign*ray*rand(.36,.82)),sage.lerp(lime,rand(-.24,.24)+.42*t))
+                g.f.append((k,k+1,k+2))
+        return sample
+
+    def bell(p,ray,size):
+        # Four sepals around an open, downward-facing bell.
+        axis = (ray-Z*.48).normalized()
+        a,b = forms.basis(axis)
+        k = len(g.v)
+        g.pt(p,plum)
+        tone = rose.lerp(pink,rand(.05,.56))
+        for h,r,col in [(.78,.71,rose),(1.47,.51,tone)]:
+            for i in range(4):
+                v = a*cos(i*pi/2)+b*sin(i*pi/2)
+                g.pt(p+size*(axis*h+v*r),col.lerp(pink,.17*i))
+        for j in range(4):
+            m,n = k+1+j,k+1+(j+1)%4
+            g.f.extend([(k,n,m),(m,n,n+4,m+4)])
+
+    for i in range(12):
+        angle = i*2.4
+        ray = V((cos(angle),sin(angle),0))
+        across = Z.cross(ray)
+        reach = .20+.59*(i/11)**.74
+        height = 1.75-.66*(i/11)+rand(-.09,.055)
+        path = [ray*(.035+reach*(1-(1-t)**1.65))+Z*t*height+
+                across*rand(-.055,.055) for t in (0,.18,.46,.72,1)]
+        stem = shoot(path,.023,26)
+        for sign in (-1,1):
+            base = stem(rand(.06,.19) if sign<0 else rand(.32,.49))
+            offset = sign*across*rand(.18,.29)+ray*.145
+            shoot([base,base+offset*.83+Z*.18,base+offset+Z*rand(.35,.55)],.011,13)
+        for j in range(7):
+            a = angle+2.42*j
+            bell(stem(.732+.04*j),V((cos(a),sin(a),0)),rand(.044,.058)*(1-.047*j))
+    obj = g.build('Heather',mat('Ling',rough=.8))
+    export('heather',[obj])
+    studio()
+    capture('heather',(1,-3,1.64),(0,0,.85),2.61)
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Heather.blend'),compress=True)
+
+
+def build(asset):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     forms.coll = bpy.context.scene.collection
+    if asset == 'heather':
+        return heather()
+    if asset not in ('male','female'):
+        raise ValueError(asset)
+    sex = asset
     moth(sex=='male')
     name = 'emperor-'+sex
     bpy.ops.export_scene.gltf(filepath=str(models/(name+'.glb')),
@@ -219,4 +293,3 @@ def build(sex):
 
 for asset in sys.argv[sys.argv.index('--')+1:]:
     build(asset)
-

@@ -91,6 +91,23 @@ it.each([
   expect(maps.size).toBe(1);
 });
 
+it('keeps the heather crown on the ground in one shared mesh', () => {
+  const root = assets.instantiate('plant.heather');
+  const bush = root.getObjectByName('Heather');
+  expect(bush.userData.firstLight).toBe(true);
+  expect(bush.getWorldPosition(new Vector3()).length()).toBe(0);
+  expect(bush.geometry).toBe(assets.instantiate('plant.heather').getObjectByName('Heather').geometry);
+  const meshes = [];
+  root.traverse(node => { if (node.isMesh) meshes.push(node); });
+  expect(meshes).toHaveLength(1);
+  expect(bush.geometry.index.count / 3).toBeLessThan(3000);
+  const bounds = new Box3().setFromObject(root);
+  expect(bounds.min.y).toBeCloseTo(0, 1);
+  expect(bounds.max.y).toBeCloseTo(1.7, 1);
+  expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.35);
+  expect(bounds.max.x - bounds.min.x).toBeLessThan(1.65);
+});
+
 it('flies both adult models and folds only the visiting male onto his swaying flower', () => {
   const scene = new Scene();
   const camera = new PerspectiveCamera(45, 1.6, .1, 60);

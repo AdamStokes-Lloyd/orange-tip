@@ -248,3 +248,7 @@ Rebuild the [male](Emperor%20male.blend) from this directory with Blender 4.5 us
 The male has 7,614 triangles and occupies 679,868 bytes. The Cycles studies show the [open wings](moor/emperor-male.jpg), [antennae](moor/combs.jpg) and [raised wings](moor/flight.jpg) with 0.3 radians of forewing sweep. Phone performance remains unmeasured.
 
 Use `-- female` for the [female scene](Emperor%20female.blend) or `-- male female` for both. The [female](moor/emperor-female.jpg) has shorter antenna teeth, a heavier abdomen and blue-grey wings. Her GLB contains 7,614 triangles in 681,144 bytes. Manifest sizing gives her a span of 2.625 units against the male’s 2.1.
+
+## Heather
+
+Rebuild [Heather.blend](Heather.blend) with `blender -b --factory-startup --python-exit-code 1 -P moor.py -- heather`. The [Cycles study](moor/heather.jpg) shows twelve woody shoots with paired scale leaves and open pink bells. The crown stays at ground level with the `firstLight` marker. The single vertex-coloured mesh spans 1.42 × 1.59 units and stands 1.71 high. It uses 2,832 triangles in 194,564 bytes. The leaves are thin triangles and the bells have square mouths for the repeated clumps.
