@@ -162,8 +162,9 @@ export function createFlightStage(
     subject() {
       const folded = pose.rest > 0.5;
       const centre = female.root.position.clone();
-      centre.y += folded ? 0.3 : 0.05;
-      return { centre, yaw: pose.yaw, size: folded ? 1.15 : 1.5 };
+      // Folded wings stand tall. Open ones reach wide.
+      centre.y += folded ? 0.42 : 0.05;
+      return { centre, yaw: pose.yaw, size: folded ? 1.6 : 2.35 };
     },
     emerge(dt, time, progress) {
       drawEmerging(dt, time, progress);

@@ -66,15 +66,15 @@ The rules are in `src/game/flight.ts`, `gusts.ts` and `males.ts`. The numbers to
 
 ## Later levels: other UK species and places
 
-Version 1 is the Orange-tip at a woodland edge. The data is already split so a new level can be another species in another habitat, without rewriting the rules.
+A level is one species, the place it lives, and the words that go with them. They are all listed in `src/data/levels.ts`. The menus, the messages, the Field Guide, the journal and the list of models to download all read from that entry, so a new level begins there.
 
-Examples to build toward:
+[The species list](species-list.md) has 42 to choose from, each with real food plants, sources, and one new rule it could teach.
 
-- **Small Heath** on upland grassland.
-- **Cinnabar moth** on ragwort, in a town setting.
-- The species file also leaves room for Brimstone and the *Cotesia glomerata* parasitic wasp.
-
-Each new level should bring its own host plants, shelter, predator, and a place that is recognisable from the plants and the light. The layout generator and the simulation should stay general. Put the natural-history facts in `src/data/species.ts`, not in scattered `if` statements inside the renderer.
+- Each new level should bring its own host plants, shelter and predator, and a place that is recognisable from the plants and the light.
+- Keep the layout generator and the simulation general. Put the natural-history facts in `src/data/species.ts`, not in scattered `if` statements inside the renderer.
+- A level only downloads its own models. A test fails if a model in the manifest belongs to no level, because it would never be fetched and nothing would say so.
+- Choosing another level loads the page afresh with `?level=…`. That gives a phone back all the memory the last one used, and models it has already fetched come from its cache.
+- Never change a level's `id`. Players' journals are saved under it.
 
 ## Weather, seasons, and wet levels
 
@@ -130,15 +130,18 @@ For species that do not feed as adults, the field notes explain that they have n
 
 Among UK species, adults that cannot feed are moths: Emperor moth, Oak Eggar, Vapourer, and Ghost moth, for example. That variant pairs naturally with the night-flying moth level above. UK butterflies all feed as adults, though some, such as Purple Emperor and Speckled Wood, take honeydew, sap, or rotting fruit rather than nectar. That is possible flavour for later levels.
 
-## Later: in-game camera and species journal
+## The camera and the Field Journal
 
-Adam's idea, from the playtest review on 24 December 2026. Parked for later. Keep Version 1 small and finishable.
+Adam's idea, from the playtest review on 24 December 2026. Built on 25 December 2026.
 
-Each level gives the player an in-game camera. Before finishing the caterpillar stage, and again before finishing the adult stage, the player takes one photo of that stage, at any moment they choose. Every player's photos are then their own, rather than the same butterfly on the same final flower. The photos are macro-style snapshots. They go into a journal that records both the caterpillar and the adult for every species completed. In a full game of 25 to 50 levels, that journal becomes the collection.
+Every player's photos are their own, rather than the same butterfly on the same final flower. Each species has room for two: one as a caterpillar and one as an adult, taken at any moment the player chooses. In a full game of 25 to 50 levels, the journal becomes the collection. It joins two outside pitches that Adam felt duplicated each other: a field-postcard ending, in the spirit of New Pokémon Snap or Alba, and a self-filling journal, in the spirit of the Animal Crossing museum.
 
-This joins two outside pitches that Adam felt duplicated each other: a field-postcard photo ending, in the spirit of New Pokémon Snap or Alba, and a self-filling journal, in the spirit of the Animal Crossing museum. One camera and one journal cover both.
-
-Keep the requirement soft. A gentle prompt before the stage ends is enough; a missed photo does not fail the stage. Apply the macro look — background blur and a slight vignette — only to the captured still, so there is no ongoing performance cost while the player is moving.
+- **The moment freezes.** The camera button stops everything. The player drags to look round the animal, moves closer, and presses the shutter. The square on the screen is exactly what the photo holds.
+- **Keep It or Take Another.** Nothing goes into the journal unless the player says so, and it warns before replacing an earlier photo. A stray tap can never lose a good one.
+- **A soft requirement.** One prompt a visit for each stage, in a calm moment, and only while that space is empty. A missed photo never fails anything.
+- **The macro look is only in the photo.** Background blur and darker corners are worked out once, when the shutter is pressed (`src/lens.ts`), so play costs nothing extra. The scene is drawn for the photo as if for a headset. That sounds odd, but it reuses the shaders that play has already built. Without it the phone would stop to build them all again.
+- **The journal is also the level menu.** One page for each species, with **Play** on it. There is no separate level screen to learn. Every finished level is open; nothing is locked.
+- **Photos stay on the player's own device,** in the browser's database (`src/photos.ts`). Nothing is uploaded. Clearing the browser's data clears them, and an iPhone may do that itself if the game goes unopened for a while in Safari, so each photo can be saved as a postcard with its name and date.
 
 A possible extra: the first time the player touches a plant, the field-note card could show one of Adam's reference photos.
 
@@ -167,7 +170,6 @@ The first two are done. The rest are parked beside the later ideas above.
 - **Daily seed.** The same layout for everyone each day is a cheap maybe, since the layouts are already seeded.
 - **Assist mode.** Not needed yet. Revisit if the longer wind-chain flights get hard.
 - **Buttercups from a distance.** They look good close up, but should be checked from the overhead View and from far away.
-- **Emerge pose.** It is a placeholder until the butterfly is modelled.
 
 ## Open question: should later levels get harder?
 
@@ -216,6 +218,8 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 **The camera swings beside the caterpillar at the woodland edge.** The camera has to stay inside the clearing. It used to do that by sliding in towards the caterpillar, which ended almost directly overhead and could not be undone while the player held that direction. It now keeps its distance and swings round to the side. See `swingInsideEdge` in `src/followCamera.ts`. The view from above is something the player asks for.
 
+**Butterflies download after the title.** The two adults are the largest models, and nothing flies until the second half. They are marked `later` in the manifest and fetched once the title is up. Tapping **Butterfly Flight** before they arrive waits for them, for up to 15 seconds, then flies with the plain ones.
+
 **Loading never leaves an empty page.** `index.html` holds a loading screen that stays until the first frame is drawn. If nothing at all arrives for 15 seconds, the unfinished models fall back to the built-in ones. A slow connection that keeps moving is left alone, including models still waiting their turn. The ground stays plain green until its texture arrives.
 
 **The wasp hunts like a wasp.** It replaced the robin in December 2026, following [the predator research](predator-research.md).
@@ -230,12 +234,11 @@ These three fixes are easy to undo by accident. The tests cover them.
 
 Things to look at again as the clearing and the art grow. None of these are bugs to fix before the next art pass.
 
-- **The wasp needs its real model.** Adam will model it in the next Astra run, to [the brief](blender-asset-guide.md#the-wasp). He found the hum loud enough but slightly unpleasant up close, so it is now softer near the ear. That change has not been judged by ear yet.
+- **The wasp's hum.** Adam found it loud enough but slightly unpleasant up close, so it is now softer near the ear. That change has not been judged by ear yet.
 - **The faster energy drain needs a play.** Check that running out feels fair for someone still learning to catch the wind.
 - **Length of the level.** On target. The aim is 2 to 5 minutes for both halves together. By 24 December 2026, after several runs and with the controls familiar, Adam's full playthroughs took 2 to 3 minutes. He could rush, but finds it more rewarding to do it properly, hiding and staying stealthy. Keep that: do not add anything that makes hurrying the best way to play.
 - **Spring or early summer.** Wasp workers appear in late May or June, near the end of the Orange-tip larva's season. The clearing still calls itself spring.
 - **The smoother climb needs watching on a phone.** Adam found the first one blocky. See the pupation note above.
 - **The sounds of the seasons have not been judged by ear.** Adam has watched the scene on the live site and likes how the slower nights look.
 - **Finding the stem.** In the same playtest, on a phone, the stem was found in about 1 of the 4 runs that reached the final instar. The view from above and its marker are the answer to that. In his first run with it, Adam found the stem.
-- **Placeholder plants.** The buttercups and bushes look plainest from above. Adam will replace the buttercups in the next Astra modelling run.
 - **Phone performance.** The live First Light build felt very smooth on Adam's phone. The view from above draws more at once and has not been tried on a phone yet. First Light adds local shadows on High and Ultra. Compare frame pacing during movement under a fern, biting a pod and dodging a threat on a real phone. Check first load on mobile data separately. Performance drops the shadow pass and dew, draws less distant detail and caps the pixel ratio at 1. Food and cover stay in place on all three settings.

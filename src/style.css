@@ -860,7 +860,8 @@ body {
 }
 
 .print-card .title-btns {
-  padding-top: 14px;
+  margin-top: 14px;
+  padding-top: 0;
 }
 
 .print-note {
@@ -1331,7 +1332,7 @@ body {
   }
   .print-card .print {
     grid-row: 1 / 3;
-    width: calc(100dvh - 88px);
+    width: calc(100dvh - 122px);
   }
   .print-card .print-note {
     margin: 0;
@@ -1339,6 +1340,7 @@ body {
   }
   .print-card .title-btns {
     position: static;
+    align-self: center;
     margin: 0;
     padding: 0;
   }

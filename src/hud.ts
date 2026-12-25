@@ -339,6 +339,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
       // A keyboard or screen reader clicks without pressing.
       if (event.detail === 0 || !pressed) action();
       pressed = false;
+      // Space hides the caterpillar. It must not press this button again.
+      if (event.detail !== 0) button.blur();
     });
   }
   function onCameraPress() {
@@ -381,7 +383,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
   onPress(viewBtn, callbacks.onToggleView);
   onPress(cameraBtn, onCameraPress);
   for (const button of root.querySelectorAll('.journal-btn')) {
-    button.addEventListener('click', callbacks.onJournal);
+    button.addEventListener('click', () => {
+      setGuideOpen(false);
+      callbacks.onJournal();
+    });
   }
   hideBtn.addEventListener('pointerdown', onHidePointerDown);
   hideBtn.addEventListener('pointerup', releaseHide);
@@ -736,9 +741,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
 const CONTROLS = `
           <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to hide</span>
           <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>
-          <span><strong>Camera:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
+          <span><strong>Looking:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
           <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>
-          <span><strong>Photos:</strong> Camera button · One of each stage for your journal</span>`;
+          <span><strong>Photos:</strong> Camera button · One of each stage</span>`;
 
 const FLIGHT_BUTTON = 'Butterfly Flight';
 

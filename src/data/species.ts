@@ -253,7 +253,13 @@ export const WOODLAND_EDGE_HABITAT: HabitatConfig = {
   distractorCount: 8,
   shelterCount: 12,
   pupationStemDistance: 10.6,
-  modelKeys: ['shelter.fern', 'shelter.oak_leaf', 'habitat.hedgerow', 'habitat.meadow'],
+  modelKeys: [
+    'shelter.fern',
+    'shelter.oak_leaf',
+    'habitat.hedgerow',
+    'habitat.meadow',
+    'habitat.pupation_stem',
+  ],
 };
 
 export function findPlantSpecies(

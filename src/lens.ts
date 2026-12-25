@@ -124,7 +124,7 @@ function createFilm() {
       uniform float depth;
       varying vec2 vUv;
 
-      const int SAMPLES = 96;
+      const int SAMPLES = 128;
       // The widest blur, as a share of the photo's width.
       const float WIDEST = 0.024;
 
@@ -145,21 +145,27 @@ function createFilm() {
       void main() {
         float here = distanceAt(vUv);
         float own = blurAt(here);
-        vec3 sum = light(vUv);
-        float total = 1.0;
+        // What is here or behind, and what spreads over it from in front.
+        vec4 back = vec4(light(vUv), 1.0);
+        vec4 front = vec4(0.0);
+        // A different turn for each pixel, or the pattern of samples shows as stripes.
+        float spin = 6.28318 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         for (int i = 0; i < SAMPLES; i++) {
           float r = sqrt((float(i) + 0.5) / float(SAMPLES));
-          float turn = float(i) * 2.39996;
+          float turn = float(i) * 2.39996 + spin;
           vec2 at = vUv + vec2(cos(turn), sin(turn)) * r * WIDEST;
           float away = distanceAt(at);
-          float reach = blurAt(away);
-          // Something behind cannot spread over a thing in front that is sharper.
-          if (away > here) reach = min(reach, own);
-          float weight = smoothstep(r - 0.12, r + 0.02, reach);
-          sum += light(at) * weight;
-          total += weight;
+          bool nearer = away < here * 0.96;
+          float weight = smoothstep(r - 0.12, r + 0.02, nearer ? blurAt(away) : own);
+          vec4 sampled = vec4(light(at), 1.0) * weight;
+          if (nearer) front += sampled;
+          else back += sampled;
         }
-        vec3 colour = pow(sum / total, vec3(1.0 / 2.2));
+        vec3 colour = back.rgb / back.a;
+        if (front.a > 0.0) {
+          colour = mix(colour, front.rgb / front.a, min(1.0, 1.3 * front.a / float(SAMPLES)));
+        }
+        colour = pow(colour, vec3(1.0 / 2.2));
         float corner = length(vUv - 0.5);
         colour *= 1.0 - 0.34 * smoothstep(0.36, 0.76, corner);
         gl_FragColor = vec4(colour, 1.0);
