@@ -7,6 +7,7 @@ import {
   type Object3D,
   PCFShadowMap,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { createAssetManager } from './assets/assetManager';
@@ -14,7 +15,11 @@ import { createBeetleVisual } from './beetle';
 import { createNatureAudio } from './audio';
 import { createBootScreen } from './boot';
 import { createCaterpillarVisual } from './caterpillar';
+import { keepInSight } from './clearSight';
+import { createCrawlHints } from './crawlHints';
+import { createHeldWords } from './heldWords';
 import { findLevel, type Level, LEVELS, modelKeys, type Stage } from './data/levels';
+import { findPlantSpecies } from './data/species';
 import { createWinterNotes, territoryNote, wayToWarmth } from './coastWords';
 import { createFenNotes } from './fenWords';
 import { createFloraVisuals, type FloraVisuals } from './flora';
@@ -32,8 +37,9 @@ import {
 } from './game/seasons';
 import { createFullscreen } from './fullscreen';
 import type { FlightEvent } from './game/flight';
+import { GLADE_MARGIN } from './game/larva';
 import { createGameSimulation, type GameEvent } from './game/simulation';
-import type { WorldLayout } from './game/worldLayout';
+import type { PlantInstance, WorldLayout } from './game/worldLayout';
 import { coverOf, WELL_COVERED } from './game/cover';
 import { createHud } from './hud';
 import { createInput } from './input';
@@ -44,6 +50,7 @@ import { createPhotoMode } from './photoMode';
 import { createPhotoAlbum } from './photos';
 import { createProgress, localDay, longDate } from './progress';
 import { quality, readQuality } from './quality';
+import { seaHeard } from './seaSound';
 import { createSeasonsStage, type SeasonsStage } from './seasonsStage';
 import { placeStemMarker } from './stemMarker';
 import { createVibration } from './vibration';
@@ -127,7 +134,7 @@ async function boot() {
   const nightNotes = createNightNotes();
   let fenNotes = createFenNotes();
   let winterNotes = createWinterNotes();
-  const winterBird = sim.winter && createSwoopBird(world.scene);
+  const winterBird = sim.winter && createSwoopBird(world.scene, assets.instantiate(level.species.predator.modelKey));
   const drawHunter = sim.night ? createBeetleVisual : createWaspVisual;
   const hunter = sim.fen
     ? createSpidersVisual(world.scene, assets, sim.species.predator, sim.fen, sim.caterpillar)
@@ -275,7 +282,9 @@ async function boot() {
     audio.setHum(0, 0);
     input.clearActiveInputs();
     syncInputOverlayState();
-    hud.showToast(words.takeOff, 'info');
+    hud.clearMessages();
+    heldWords.forget();
+    hud.showOpening(words.takeOff);
   }
 
   function restart() {
@@ -291,6 +300,12 @@ async function boot() {
     nightStage = sim.night && createNightStage(world.scene, sim.night);
     fenNotes = createFenNotes();
     winterNotes = createWinterNotes();
+    crawlHints = createCrawlHints();
+    refusals = 0;
+    refused = '';
+    balks = 0;
+    wasInDanger = false;
+    heldWords.forget();
     caterpillar.resetTrail(
       sim.caterpillar.x,
       sim.caterpillar.z,
@@ -299,7 +314,8 @@ async function boot() {
     caterpillar.update(0, 0, sim.caterpillar, 0);
     follow.snap(caterpillar, sim.layout.gladeRadius);
     syncInputOverlayState();
-    hud.showToast(sim.species.instarNotes[0], 'info');
+    hud.clearMessages();
+    hud.showOpening(sim.species.instarNotes[0]);
   }
 
   const vibration = createVibration();
@@ -324,14 +340,15 @@ async function boot() {
       audio.unlock();
       sim.start();
       syncInputOverlayState();
-      hud.showToast(sim.species.instarNotes[0], 'info');
+      hud.showOpening(sim.species.instarNotes[0]);
     },
     onRestart: restart,
     onStartFlight() {
       fullscreen.enterOnce();
       audio.unlock();
       guideOpen = false;
-      if (wingsReady) return startFlight();
+      // Flying again waits for nothing: she goes with the wings she has.
+      if (wingsReady || flight) return startFlight();
       hud.setFlightWaiting(true);
       const enough = new Promise((resolve) => setTimeout(resolve, WINGS_WAIT_MS));
       void Promise.race([wings, enough]).then(() => {
@@ -505,7 +522,63 @@ async function boot() {
     }
   });
 
+  // The wrong plant: it shakes its head, and the nearest right one sways. The first
+  // few times in a life, some words say why. After that the head says enough.
+  let crawlHints = createCrawlHints();
+  const EXPLAINED = 3;
+  let refusals = 0;
+  let refused = '';
+  let wasInDanger = false;
+  /** How much longer it stands still to shake its head (s). */
+  let balks = 0;
+  const place = new Vector3();
+
+  function refuse({ plantId, plantKind, note }: Extract<GameEvent, { type: 'wrong_plant' }>) {
+    // With something after it, there are better things to look at. And if it only
+    // rests beside a plant that it has turned down, there is nothing new to say.
+    const resting = Math.hypot(worldWish.wishX, worldWish.wishZ) < 0.1;
+    if (inDanger() || (resting && plantId === refused)) return;
+    refused = plantId;
+    audio.playWrongPlant();
+    vibration.play('refused');
+    caterpillar.shakeHead();
+    balks = 0.6;
+    refusals += 1;
+    const { refusal } = findPlantSpecies(sim.species, plantKind);
+    if (refusals <= EXPLAINED) {
+      if (refusal) hud.showRefusal(refusal);
+      else hud.showToast(note, 'warn');
+    }
+    const food = nearestFood(plantId);
+    if (!food) return;
+    flora.beckon(food.id);
+    nightStage?.beckon(food.id);
+  }
+
+  /** The nearest plant with something left on it. One in the picture may be a little further off. */
+  function nearestFood(besides: string) {
+    const { x, z } = sim.caterpillar;
+    const leafy = sim.night?.stems.filter((stem) => stem.leaves.some((leaf) => leaf.bitesLeft > 0));
+    const far = (plant: PlantInstance) => {
+      place.set(plant.x, 0.6, plant.z).project(follow.camera);
+      const inView = Math.abs(place.x) < 0.9 && Math.abs(place.y) < 0.9 && place.z < 1;
+      return Math.hypot(plant.x - x, plant.z - z) + (inView ? 0 : 6);
+    };
+    return sim.plants
+      .filter((plant) => plant.id !== besides && plant.isHost)
+      .filter((plant) => (leafy ? leafy.some(({ plantId }) => plantId === plant.id) : plant.bitesRemaining > 0))
+      .sort((a, b) => far(a) - far(b))[0];
+  }
+
   const predator = level.species.predator.shortName;
+  const heldWords = createHeldWords((text, tone) => hud.showToast(text, tone));
+
+  /** Where to go next has to wait until nothing is after it, and View may be known by then. */
+  function tellGrown(text: string) {
+    heldWords.keep(text, 'good', () =>
+      sim.phase !== 'ready_to_pupate' || follow.isOverhead() ? null : !inDanger(),
+    );
+  }
 
   function handleEvents(events: GameEvent[]) {
     for (const event of events) {
@@ -527,8 +600,7 @@ async function boot() {
           vibration.play('bite');
           break;
         case 'wrong_plant':
-          audio.playWrongPlant();
-          hud.showToast(event.note, 'warn');
+          refuse(event);
           break;
         case 'instar_up':
           audio.playInstarUp();
@@ -541,31 +613,34 @@ async function boot() {
           break;
         case 'predator_dodged':
           audio.playPredatorDodged();
-          hud.showToast(
-            sim.caterpillar.isHidden
-              ? cover() < WELL_COVERED
+          if (!sim.caterpillar.isHidden) hud.showToast(`The ${predator} missed — keep moving!`, 'good');
+          else {
+            // It is still right overhead. Say so once it has lifted clear.
+            heldWords.keep(
+              cover() < WELL_COVERED
                 ? `The ${predator} moved on — just! Next time, crawl right under.`
-                : `The ${predator} moved on — well hidden!`
-              : `The ${predator} missed — keep moving!`,
-            'good',
-          );
+                : `The ${predator} moved on — well hidden!`,
+              'good',
+              (waited) =>
+                isHunted() || sim.phase === 'caught'
+                  ? null
+                  : waited > 2.5 || Math.hypot(sim.predator.x - sim.caterpillar.x, sim.predator.z - sim.caterpillar.z) > 2.4,
+            );
+          }
           break;
         case 'player_hit':
           audio.playHit();
           vibration.play('hit');
           if (event.vitalityRemaining > 0) {
             hud.showToast(
-              `Close call! Duck under ${words.shelter} and hold Hide.`,
+              `Nipped! That cost you a leaf. Duck under ${words.shelter} and hold Hide.`,
               'warn',
             );
           }
           break;
         case 'pupation_ready':
           audio.playInstarUp();
-          hud.showToast(
-            'Full size! Tap View to look from above and find the golden stem.',
-            'good',
-          );
+          tellGrown('Full size! Tap View to look from above and find the golden stem.');
           break;
         case 'pupating_started':
           hud.showToast(words.climbing, 'good');
@@ -595,8 +670,7 @@ async function boot() {
         vibration.play('bite');
         break;
       case 'wrong_plant':
-        audio.playWrongPlant();
-        hud.showToast(event.note, 'warn');
+        refuse(event);
         break;
       case 'instar_up':
         audio.playInstarUp();
@@ -641,7 +715,8 @@ async function boot() {
         break;
     }
     const note = nightNotes.about(event, sim);
-    if (note) hud.showToast(note.text, note.tone);
+    if (note && event.type === 'pupation_ready') tellGrown(note.text);
+    else if (note) hud.showToast(note.text, note.tone);
   }
 
   /** And in the fen, where nothing hides it but keeping still. */
@@ -652,8 +727,7 @@ async function boot() {
         vibration.play('bite');
         break;
       case 'wrong_plant':
-        audio.playWrongPlant();
-        hud.showToast(event.note, 'warn');
+        refuse(event);
         break;
       case 'instar_up':
         audio.playInstarUp();
@@ -693,7 +767,8 @@ async function boot() {
         break;
     }
     const note = fenNotes.about(event, sim);
-    if (note) hud.showToast(note.text, note.tone);
+    if (note && event.type === 'pupation_ready') tellGrown(note.text);
+    else if (note) hud.showToast(note.text, note.tone);
   }
 
   /** And on the cliff-top, where the cold is the danger first, and then a bird. */
@@ -704,8 +779,7 @@ async function boot() {
         vibration.play('bite');
         break;
       case 'wrong_plant':
-        audio.playWrongPlant();
-        hud.showToast(event.note, 'warn');
+        refuse(event);
         break;
       case 'instar_up':
         audio.playInstarUp();
@@ -751,7 +825,8 @@ async function boot() {
         break;
     }
     const note = winterNotes.about(event, sim);
-    if (note) hud.showToast(note.text, note.tone);
+    if (note && event.type === 'pupation_ready') tellGrown(note.text);
+    else if (note) hud.showToast(note.text, note.tone);
   }
 
   /** The season it feels like on the cliff-top now, for the light and the grass. */
@@ -777,6 +852,8 @@ async function boot() {
           audio.playFlutter();
           break;
         case 'landed':
+          // It has done what the opening words asked for.
+          hud.clearCaption(true);
           audio.playSip();
           break;
         case 'taken':
@@ -791,7 +868,7 @@ async function boot() {
         case 'laying':
           hud.showToast(
             flight!.sim.scent
-              ? 'No other male is here. You found her first!'
+              ? 'You found her first!'
               : flight!.sim.territory
               ? 'There she is! You found her.'
               : flight!.sim.adult.choosy
@@ -807,7 +884,7 @@ async function boot() {
           const left = adult.eggsToLay - stats.eggsLaid;
           if (left > 0) {
             hud.showToast(
-              `Egg laid! ${left} more, each on ${words.eggSite}.`,
+              `Egg laid! ${left} more, ${left === 1 ? '' : 'each '}on ${words.eggSite}.`,
               'good',
             );
           } else {
@@ -840,7 +917,11 @@ async function boot() {
           vibration.play('bite');
           break;
         case 'rain_starts':
-          hud.showToast('Rain! Flying is hard work now. Land and drink until it stops.', 'info');
+          // Not to one that is already down and busy with an egg.
+          heldWords.keep('Rain! Flying is hard work now. Land and drink until it stops.', 'info', () => {
+            const { weather, butterfly, phase } = flight!.sim;
+            return !weather || weather.rain < 0.1 || phase !== 'flying' ? null : butterfly.mode === 'flying';
+          });
           break;
         case 'rival_near':
         case 'sparring':
@@ -878,6 +959,22 @@ async function boot() {
 
   const isHunted = () =>
     sim.predator.state === 'warning' || sim.predator.state === 'strike';
+
+  /** The edge of the place has nothing to show for it. */
+  function isPushingOut() {
+    const { x, z, bodyRadius } = sim.caterpillar;
+    const out = Math.hypot(x, z);
+    const outwards = (worldWish.wishX * x + worldWish.wishZ * z) / Math.max(1, out);
+    return outwards > 0.3 && out > sim.layout.gladeRadius - GLADE_MARGIN - bodyRadius - 0.1;
+  }
+
+  /** By anything at all, and not only by the main hunter. */
+  const inDanger = () => {
+    const above = (sim.night ?? sim.winter)?.bird.state;
+    // It has to be under cover before the frost, or the sunrise.
+    const racing = (sim.winter && sim.winter.spell !== 'mild') || sim.night?.clock.dawning;
+    return isHunted() || !!racing || above === 'circling' || above === 'diving';
+  };
 
   // A hatchling is tiny among the leaves. Once a visit, if it has gone hungry
   // for a while, point out the view from above.
@@ -917,8 +1014,11 @@ async function boot() {
     return { season: 'summer' as const, light: sky.light, chorus };
   }
 
+  /** What is on the screen: the game, or the player's own camera. */
+  const eyes = () => (photoMode.isOpen() ? photoMode.camera : follow.camera);
+
   function syncBirds() {
-    const right = follow.camera.matrixWorld.elements;
+    const right = eyes().matrixWorld.elements;
     audio.setBirds(
       seasons
         ? { season: seasons.look.season, light: seasons.look.light, yearPassing: true }
@@ -933,18 +1033,44 @@ async function boot() {
     );
   }
 
+  /** The sea lies on one side of the cliff-top, and the wind gets up before a frost. */
+  function syncCoast() {
+    if (level.habitat.scenery !== 'coast') return;
+    const { elements } = eyes().matrixWorld;
+    const { x, z } = eyes().position;
+    const sea = seaHeard(x, z, { x: elements[0], z: elements[2] });
+    const high = flight ? Math.min(1, flight.sim.butterfly.y / 7) : 0;
+    const cold = !flight && !seasons ? (sim.winter?.frost ?? 0) : 0;
+    audio.setCoast(sea.level, sea.side, 0.25 + 0.35 * high + 0.6 * cold);
+  }
+
   function tickCrawl(dt: number) {
     const reading = input.read();
     input.toWorldWish(follow.camera, worldWish);
 
+    balks = inDanger() ? 0 : Math.max(0, balks - dt);
+    const pace = balks > 0 ? 0.15 : 1;
     const events = sim.step(dt, {
-      wishX: worldWish.wishX,
-      wishZ: worldWish.wishZ,
+      wishX: worldWish.wishX * pace,
+      wishZ: worldWish.wishZ * pace,
       hideHeld: reading.hideHeld,
       climb: reading.y,
     });
+    // The words about plants make way for whatever is said about the danger.
+    const danger = inDanger();
+    if (danger && !wasInDanger) hud.clearCaption(true);
+    wasInDanger = danger;
     handleEvents(events);
     syncInputOverlayState();
+    if (sim.caterpillar.isMunching) hud.clearCaption();
+    heldWords.step(dt);
+    const hint = crawlHints.step(dt, {
+      atEdge: isPushingOut(),
+      munching: sim.caterpillar.isMunching,
+      bites: sim.stats.hostBitesTaken,
+      busy: sim.phase !== 'playing' || sim.caterpillar.isHiding || danger,
+    });
+    if (hint) hud.showRefusal(hint);
 
     const biteTarget = nightStage
       ? nightStage.biteTarget()
@@ -1087,9 +1213,13 @@ async function boot() {
       drop: input.takeEgg(),
     });
     handleFlightEvents(events);
+    heldWords.step(dt);
     syncInputOverlayState();
     nightStage?.sway(dt, elapsed);
     const { sim: rules } = stage;
+    // In the air at last, so the words about taking off have done their work.
+    const { elapsedSeconds } = rules.stats;
+    if (rules.phase === 'flying' && elapsedSeconds > 1.5 && elapsedSeconds < 8) hud.clearCaption();
     flora.update(
       elapsed,
       rules.layout.plants,
@@ -1102,6 +1232,8 @@ async function boot() {
       undefined,
       rules.gust.active ? rules.gust : undefined,
     );
+    const { x, y, z } = rules.butterfly;
+    keepInSight(place.set(x, y - 0.25, z));
     hud.setView(
       false,
       rules.hint
@@ -1163,11 +1295,12 @@ async function boot() {
       else tickCrawl(dt);
     }
     syncBirds();
+    syncCoast();
 
     // The journal's model viewer is drawing its own scene. Leave the paused
     // landscape behind it on its last frame instead of rendering both.
     if (journal.isStudying()) return;
-    const view = photoMode.isOpen() ? photoMode.camera : follow.camera;
+    const view = eyes();
     world.update(
       paused ? 0 : dt,
       elapsed,

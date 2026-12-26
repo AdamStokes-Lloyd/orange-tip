@@ -121,6 +121,11 @@ const STALK_HEIGHT: Record<PlantKind, number> = {
 
 const FERN_COVER_RADIUS = 1.85;
 const OAK_COVER_RADIUS = 1.65;
+/** Where the camera looks from at the start. The first thing to be seen has to be the caterpillar. */
+const LINE_OF_SIGHT: PlacedCircle[] = [
+  { x: 0, z: 3.4, r: 0.8 },
+  { x: 0, z: 5, r: 0.8 },
+];
 const TUSSOCK_COVER_RADIUS = 1.35;
 const OAK_END_OFFSET = 1.37;
 const OAK_END_RADIUS = 0.26;
@@ -209,7 +214,10 @@ export function createWorldLayout(
   }
 
   if (habitat.shelterCount === 0) plantTufts(rand, species, habitat, plants, occupied);
-  else placeCoverAndFood(rand, species, habitat, stemAngle, pupationStem, plants, shelters, occupied);
+  else {
+    occupied.push(...LINE_OF_SIGHT);
+    placeCoverAndFood(rand, species, habitat, stemAngle, pupationStem, plants, shelters, occupied);
+  }
 
   if (habitat.tussocks) placeTussocks(rand, habitat.tussocks, habitat, shelters, occupied);
   const rocks = habitat.rocks ? placeRocks(rand, habitat.rocks, habitat, occupied) : [];

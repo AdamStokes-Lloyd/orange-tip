@@ -472,10 +472,55 @@ function paintWing(sex: Sex, face: 'upper' | 'under', kind: Kind): CanvasTexture
     }
   }
 
+  // Orange, barred and edged with brown, with an eye at each tip and a row of small
+  // ones behind. He has a dark slanting band. Underneath, the hind wing is grey as stone.
+  function wall() {
+    const under = face === 'under';
+    const brown = under ? '#7d6248' : '#4d3120';
+    const wings: [typeof traceForewing, boolean][] = under
+      ? [[traceForewing, false], [traceHindwing, true]]
+      : [[traceHindwing, true], [traceForewing, false]];
+    for (const [trace, hind] of wings) {
+      ctx!.save();
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.clip();
+      const grey = under && hind;
+      ctx!.fillStyle = grey ? '#a39884' : under ? '#e0a050' : '#d8862c';
+      ctx!.fillRect(-1, -1, 3, 3);
+      ctx!.strokeStyle = grey ? '#6f6353' : brown;
+      ctx!.beginPath();
+      trace(ctx!);
+      ctx!.lineWidth = grey ? 0.05 : 0.13;
+      ctx!.stroke();
+      const bars: [Point, Point, number][] = hind
+        ? [[[0, -0.2], [0.42, 0.02], under ? 0.03 : 0.16], [[0.24, -0.56], [0.7, -0.08], 0.03]]
+        : [[[0.2, 0.26], [0.32, 0], 0.04], [[0.36, 0.42], [0.46, 0], 0.04], [[0.62, 0.62], [0.7, 0.04], 0.05]];
+      if (!hind && !under && sex === 'male') bars.push([[0.22, 0.02], [0.52, 0.3], 0.11]);
+      for (const [from, to, width] of bars) {
+        ctx!.lineWidth = width;
+        ctx!.beginPath();
+        ctx!.moveTo(...from);
+        ctx!.lineTo(...to);
+        ctx!.stroke();
+      }
+      const eyes: [Point, number][] = hind
+        ? [[[0.68, -0.2], 0.035], [[0.64, -0.33], 0.045], [[0.54, -0.43], 0.045], [[0.4, -0.5], 0.035]]
+        : [[[0.8, 0.5], 0.065]];
+      for (const [at, size] of eyes) {
+        dab(at, size * 1.5, grey ? '#d8bd84' : '#eba24a');
+        dab(at, size, '#1d1512');
+        dab(at, size * 0.35, '#fffaf0');
+      }
+      ctx!.restore();
+    }
+  }
+
   // Whichever wing lies nearer the eye is painted last.
   if (kind === 'emperor') emperor();
   else if (kind === 'marbled') marbled();
   else if (kind === 'swallowtail') swallowtail();
+  else if (kind === 'wall') wall();
   else if (face === 'upper') {
     hindwing();
     forewing();
@@ -520,7 +565,7 @@ function buildPlaceholder(sex: Sex, kind: Kind) {
     emissiveIntensity: 0.26,
     side: BackSide,
   });
-  const fur = new MeshLambertMaterial({ color: kind === 'marbled' ? 0x3a3734 : 0x5d6460 });
+  const fur = new MeshLambertMaterial({ color: kind === 'marbled' ? 0x3a3734 : kind === 'wall' ? 0x5b4632 : 0x5d6460 });
   const eye = new MeshLambertMaterial({ color: 0x7c8f4c });
   const bodyGeo = new CapsuleGeometry(0.055, 0.42, 3, 8);
   const ball = new SphereGeometry(1, 10, 8);

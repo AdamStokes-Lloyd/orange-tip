@@ -290,7 +290,7 @@ export function createWorld(
   const heath = scenery === 'moor' ? addHeath(scene, initialLayout, assets) : null;
   const downs = scenery === 'downland' ? addDowns(scene, initialLayout) : null;
   const fen = scenery === 'fen' ? addFen(scene, initialLayout, assets) : null;
-  const coast = scenery === 'coast' ? addCoast(scene, initialLayout) : null;
+  const coast = scenery === 'coast' ? addCoast(scene, initialLayout, assets) : null;
   const rain = fen && createRain(scene);
   let shower: Readonly<ShowerState> | null = null;
   const moorline = scenery === 'moor' ? buildMoorSkyline(scene, SKYLINE) : null;

@@ -58,7 +58,7 @@ function tiredPill({ butterfly, drink, inReach }: FlightSimulation, where: strin
   const left = weary === null ? '' : `: ${Math.ceil(weary)}`;
   if (inReach && inReach.nectar > 0) return { text: `Let go of the stick to drink${left}`, tone: 'golden' };
   const state = weary === null ? 'Tired!' : 'Worn out!';
-  const way = drink ? 'The arrow points to a drink' : `Let go above ${where}`;
+  const way = drink ? 'Follow the circle to a drink' : `Let go above ${where}`;
   return { text: `${state} ${way}${left}`, tone: 'danger' };
 }
 
@@ -96,11 +96,12 @@ function butterflyPill(flight: FlightSimulation, words: FlightWords): FlightStat
   }
   const tired = tiredPill(flight, adult.choosy ? words.flowers : 'a host plant');
   if (tired) return tired;
+  const landing = { text: 'Let go of the stick to land', tone: 'golden' } as const;
+  // The first flower is worth more than the first wind.
+  if (flight.inReach && stats.flowersVisited < 1) return landing;
   const wind = windPill(flight);
   if (wind) return wind;
-  if (flight.inReach && stats.flowersVisited < 4) {
-    return { text: 'Let go of the stick to land', tone: 'golden' };
-  }
+  if (flight.inReach && stats.flowersVisited < 4) return landing;
   return stats.flowersVisited < 1 ? { text: `Fly over ${words.flowers}`, tone: 'safe' } : null;
 }
 
@@ -126,7 +127,7 @@ function mothPill(flight: FlightSimulation, energy: number): FlightStatus['pill'
   if (scent!.besideHer) return { text: 'Let go of the stick to land beside her', tone: 'golden' };
   if (scent!.lostFor > LOST) {
     return flight.hint
-      ? { text: 'The arrow points back to the scent', tone: 'golden' }
+      ? { text: 'Follow the circle back to the scent', tone: 'golden' }
       : { text: 'Scent lost: swing from side to side', tone: 'danger' };
   }
   const wind = windPill(flight);
@@ -178,6 +179,9 @@ export interface EggMessage {
   tone: 'info' | 'warn' | 'good';
 }
 
+/** Out of date as soon as the ring is over a patch with room in it. */
+export const FULL_PATCH = 'This patch has enough';
+
 /** What to say about an egg that has just landed. Most need no words at all. */
 export function eggMessage(egg: Readonly<LandedEgg>, flight: FlightSimulation): EggMessage | null {
   const { stats, scatter } = flight;
@@ -190,9 +194,9 @@ export function eggMessage(egg: Readonly<LandedEgg>, flight: FlightSimulation): 
     const sown = scatter!.patches.filter((patch) => patch.eggs === scatter!.perPatch).length;
     return sown === 1
       ? { text: `That is enough here: ${scatter!.perPatch} to a patch. Fly on to more red grass.`, tone: 'good' }
-      : { text: 'This patch has enough. Fly on.', tone: 'good' };
+      : { text: `${FULL_PATCH}. Fly on.`, tone: 'good' };
   }
-  if (egg.where === 'sown') return { text: 'This patch has enough already.', tone: 'info' };
+  if (egg.where === 'sown') return { text: `${FULL_PATCH} already.`, tone: 'info' };
   // Only while it is new. After that the dull ring says it.
   return stats.eggsLaid < LEARNING_EGGS
     ? { text: 'Lost! Aim the ring at the red grass. An egg flies on a little way with you.', tone: 'warn' }

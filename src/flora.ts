@@ -89,6 +89,8 @@ export interface FloraVisuals {
   /** Centre of an open flower on the moving plant, when known. */
   bloomPosition(id: string, out: Vector3): boolean;
   setSeason(season: Readonly<FloraSeason>): void;
+  /** One plant sways for a moment, as if to say: over here. */
+  beckon(id: string): void;
   update(
     time: number,
     plants: readonly PlantInstance[],
@@ -109,6 +111,10 @@ export interface FloraVisuals {
   ): BitePoint | null;
   dispose(): void;
 }
+
+/** How long a plant sways for (s), and how far it leans (radians). */
+export const BECKONS = 2.8;
+const BECKON_LEAN = 0.17;
 
 interface PlantVisualEntry {
   id: string;
@@ -532,7 +538,13 @@ export function createFloraVisuals(
     }
   }
   let restless = 0;
+  let called = '';
+  let calledUntil = 0;
   return {
+    beckon(id) {
+      called = id;
+      calledUntil = 0;
+    },
     bloomPosition(id, out) {
       const plant = plantEntries.find(p => p.id === id);
       if (!plant?.bloom) return false;
@@ -567,6 +579,7 @@ export function createFloraVisuals(
       stirrer,
     ) {
       keepInSight(player);
+      if (called && !calledUntil) calledUntil = time + BECKONS;
       for (let i = 0; i < plantEntries.length; i++) {
         const entry = plantEntries[i];
         const state = plants[i];
@@ -582,7 +595,9 @@ export function createFloraVisuals(
         const tug = isBeingMunched
           ? Math.sin(munchProgress * Math.PI) * 0.044
           : 0;
+        const wave = entry.id === called ? 1 - (calledUntil - time) / BECKONS : 1;
         entry.root.rotation.z =
+          (wave < 1 ? BECKON_LEAN * Math.sin(wave * Math.PI) * Math.sin(wave * BECKONS * 5) : 0) +
           Math.sin(time * 1.5 + entry.swayPhase) * 0.026 +
           Math.sin(time * 23 + entry.swayPhase) * 0.024 * stir +
           tug;
@@ -1192,6 +1207,7 @@ function buildPupationStem(
   const large = customChrysalis?.getObjectByName('SwallowtailCase');
   const thorn = large ?? customChrysalis?.getObjectByName('ThornCase');
   const fit = large ? SWALLOWTAIL_FIT : THORN_FIT;
+  const hung = customChrysalis?.getObjectByName('WallBrownCase');
   if (cap instanceof Mesh) lid = cap;
   if (cocoon) {
     chrysalis.add(cocoon.root);
@@ -1330,13 +1346,14 @@ function buildPupationStem(
         material.color.copy(base);
         if (thorn) material.color.lerp(fit.dry, brown);
         else material.color.multiply(ageTint.copy(FRESH).lerp(BROWNED, brown));
-        if (large) material.color.lerp(RIPE, 0.85 * ripe * (1 - hatched));
+        if (large || hung) material.color.lerp(RIPE, 0.85 * ripe * (1 - hatched));
         // An empty case is dry and pale, and lets the light through.
         material.color.lerp(EMPTY, hatched * 0.75);
         material.emissive.copy(glow).lerp(EMPTY, hatched);
         material.emissiveIntensity = glowLevel * (1 - 0.6 * brown) * (1 - hatched) + 0.22 * hatched;
       }
-      if (lid) lid.rotation.z = -(thorn ? fit.open : 0.5) * hatched;
+      // One that hangs head down opens at the bottom, away from the stem.
+      if (lid) lid.rotation.z = (hung ? 0.92 : thorn ? -fit.open : -0.5) * hatched;
     },
     dispose() {
       ringGeo.dispose();

@@ -64,7 +64,9 @@ function pill(sim: GameSimulation): NightStatus['pill'] {
     if (caterpillar.isHidden) {
       return { text: `Hidden. Stay still until the ${name} leaves`, tone: 'safe' };
     }
-    if (isUp(sim)) return { text: `A ${name} is below. Keep climbing!`, tone: 'danger' };
+    if (isUp(sim) && !(caterpillar.inShelter && sim.night!.height <= HIDE_HEIGHT)) {
+      return { text: `A ${name} is below. Keep climbing!`, tone: 'danger' };
+    }
     return {
       text: caterpillar.inShelter
         ? 'In the grass: hold Hide now!'
@@ -112,7 +114,8 @@ export function createNightNotes(): NightNotes {
       const name = species.predator.shortName;
       switch (event.type) {
         case 'first_light':
-          return caterpillar.isHidden
+          // One thing at a time: the beetle first, and then the light.
+          return caterpillar.isHidden || sim.predator.state === 'warning' || sim.predator.state === 'strike'
             ? null
             : { text: 'The birds are waking up, and dawn is coming. Get down and hide!', tone: 'warn' };
         case 'sunrise':
@@ -135,8 +138,8 @@ export function createNightNotes(): NightNotes {
           return {
             text:
               night!.clock.part === 'day'
-                ? 'Close call! Hide at the foot of the grass until dark.'
-                : `Close call! Climb out of the ${name}’s reach, or hide in a tuft.`,
+                ? 'Pecked! That cost you a leaf. Hide at the foot of the grass until dark.'
+                : `Nipped! That cost you a leaf. Climb out of the ${name}’s reach, or hide in a tuft.`,
             tone: 'warn',
           };
         case 'pupation_ready':

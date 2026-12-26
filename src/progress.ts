@@ -29,6 +29,14 @@ export function createProgress(today: () => string = localDay): Progress {
   const saved = read();
 
   function write() {
+    // The game may be open twice. What the other one has finished since then counts as well.
+    for (const [id, theirs] of Object.entries(read().levels)) {
+      const ours = (saved.levels[id] ??= {});
+      for (const stage of ['caterpillar', 'adult'] as const) {
+        const day = theirs[stage];
+        if (day && !(ours[stage]! <= day)) ours[stage] = day;
+      }
+    }
     try {
       window.localStorage.setItem(KEY, JSON.stringify(saved));
     } catch {
@@ -77,7 +85,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isDay(value: unknown): value is string {
+export function isDay(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value);
 }
 

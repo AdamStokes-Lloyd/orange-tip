@@ -7,6 +7,7 @@ import type { BirdMoment, Haunt } from './game/birds';
 import type { WingSide } from './game/gusts';
 import type { SeasonName } from './game/seasons';
 import { fillWithRain } from './rainSound';
+import { startCoast, type CoastSound } from './seaSound';
 
 export interface NatureAudio {
   unlock(): void;
@@ -24,6 +25,8 @@ export interface NatureAudio {
   setRustle(level: number, side: number): void;
   /** Rain on leaves and water, from none (0) to its heaviest (1). */
   setRain(level: number): void;
+  /** The sea, by how near its cliff is and on which side, and the wind over the top. */
+  setCoast(sea: number, side: number, wind: number): void;
   /** The birds of the place. Call every frame, with the direction to the right of the screen. */
   setBirds(moment: BirdMoment, right: { x: number; z: number }): void;
   playHit(): void;
@@ -57,6 +60,7 @@ export function createNatureAudio(haunt: Haunt): NatureAudio {
   let ctx: AudioContext | null = null;
   let masterGain: GainNode | null = null;
   let muted = false;
+  let paused = false;
   let ambienceStarted = false;
   let birdsong: Birdsong | null = null;
   let chord: GainNode | null = null;
@@ -64,6 +68,7 @@ export function createNatureAudio(haunt: Haunt): NatureAudio {
   let hum: { set(level: number, side: number): void } | null = null;
   let rustle: { set(level: number, side: number): void } | null = null;
   let rain: { set(level: number): void } | null = null;
+  let coast: CoastSound | null = null;
 
   function ensureContext(): AudioContext | null {
     if (muted) return null;
@@ -336,13 +341,16 @@ export function createNatureAudio(haunt: Haunt): NatureAudio {
         masterGain.gain.setTargetAtTime(muted ? 0 : 0.55, ctx.currentTime, 0.04);
       }
     },
-    setPaused(paused) {
-      if (!ctx) return;
-      if (paused) {
-        if (ctx.state === 'running') void ctx.suspend();
-      } else if (!muted) {
-        wake(ctx);
-      }
+    setPaused(next) {
+      paused = next;
+      const audio = ctx;
+      if (!audio) return;
+      const rouse = () => {
+        if (!paused && !muted) wake(audio);
+      };
+      // Going quiet takes a moment. They may be back before it is done.
+      if (paused && audio.state === 'running') audio.suspend().then(rouse, () => {});
+      else rouse();
     },
     isMuted: () => muted,
     playMunch() {
@@ -350,7 +358,9 @@ export function createNatureAudio(haunt: Haunt): NatureAudio {
       tone(320, 440, 0.09, 'triangle', 0.07, 0.02);
     },
     playWrongPlant() {
-      tone(280, 210, 0.14, 'sine', 0.11);
+      // "Uh-uh": two notes, high enough for the speaker of a phone.
+      tone(560, 520, 0.1, 'triangle', 0.13);
+      tone(420, 370, 0.17, 'triangle', 0.14, 0.15);
     },
     playInstarUp() {
       tone(440, 440, 0.18, 'sine', 0.12, 0);
@@ -386,6 +396,11 @@ export function createNatureAudio(haunt: Haunt): NatureAudio {
         rain = startRain(ctx, masterGain);
       }
       rain.set(level);
+    },
+    setCoast(sea, side, wind) {
+      if (!ctx || !masterGain) return;
+      coast ??= startCoast(ctx, masterGain);
+      coast.set(sea, side, wind);
     },
     setBirds(moment, right) {
       if (!muted && ctx?.state === 'running') birdsong?.update(moment, right);

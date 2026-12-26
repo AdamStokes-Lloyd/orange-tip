@@ -41,6 +41,8 @@ export interface PlantSpecies {
   toxinGain: number;
   /** Short naturalist hint shown in the Field Guide and on discovery. */
   fieldNote: string;
+  /** Over the view when it will not eat this: at most eight words, with the *right plant* picked out. */
+  refusal?: string;
 }
 
 export interface PredatorSpecies {
@@ -258,7 +260,7 @@ export interface SpeciesConfig {
   hostPlants: readonly PlantSpecies[];
   distractorPlants: readonly PlantSpecies[];
   predator: PredatorSpecies;
-  /** One for each instar. */
+  /** One for each instar. The first is how to begin: a few words over the view, with the *food* picked out. */
   instarNotes: readonly string[];
   /** Shown one after another while the chrysalis waits for spring. */
   seasonNotes: Record<SeasonName, string>;
@@ -347,6 +349,7 @@ export const MEADOW_BUTTERCUP: PlantSpecies = {
   toxinGain: 0,
   fieldNote:
     'Meadow Buttercup — not a host plant! Look for pale lilac Cuckooflower or white Garlic Mustard.',
+  refusal: 'Not buttercup! Find lilac *Cuckooflower*',
 };
 
 /**
@@ -391,7 +394,7 @@ export const ORANGE_TIP_SPECIES: SpeciesConfig = {
   distractorPlants: [MEADOW_BUTTERCUP],
   predator: COMMON_WASP,
   instarNotes: [
-    '1st Instar — freshly hatched! Find Cuckooflower or Garlic Mustard to feed.',
+    'You have just hatched! Eat lilac *Cuckooflower* or white *Garlic Mustard*',
     '2nd Instar — moulted and growing. Your blue-green skin blends in with seedpods.',
     '3rd Instar — a wasp searches the flowers one by one. Listen for its hum.',
     '4th Instar — nearly full size! Duck under ferns or fallen oak leaves to hide.',
@@ -488,6 +491,7 @@ export const BOG_ASPHODEL: PlantSpecies = {
   stalkRadius: 0.16,
   toxinGain: 0,
   fieldNote: 'Bog Asphodel — not a food plant! Look for purple Heather or pink Bramble.',
+  refusal: 'Not this one! Find purple *Heather*',
 };
 
 /** Wasps hunt many kinds of caterpillar. No page we found names one for this species. */
@@ -518,7 +522,7 @@ export const EMPEROR_MOTH_SPECIES: SpeciesConfig = {
   distractorPlants: [BOG_ASPHODEL],
   predator: MOOR_WASP,
   instarNotes: [
-    '1st Instar — tiny, and black! Find Heather or Bramble to feed.',
+    'Tiny, black and hungry! Eat purple *Heather* or pink *Bramble*',
     '2nd Instar — moulted and growing, with a band of orange.',
     '3rd Instar — green shows through. A wasp is searching. Listen for its hum.',
     '4th Instar — bright green with black hoops. Duck under bracken or birch bark to hide.',
@@ -604,6 +608,7 @@ export const KNAPWEED: PlantSpecies = {
   stalkRadius: 0.16,
   toxinGain: 0,
   fieldNote: 'Common Knapweed — not a food plant for a caterpillar! Climb the tall grass instead.',
+  refusal: 'Not knapweed! Climb the tall *grass*',
 };
 
 /** Sources are in docs/species-list.json and docs/design-notes.md. */
@@ -657,7 +662,7 @@ export const MARBLED_WHITE_SPECIES: SpeciesConfig = {
       'Birds hunt by sight as soon as the sun is up. Next time, listen for the dawn chorus, climb down, and hold Hide at the foot of a tuft before sunrise.',
   },
   instarNotes: [
-    'You slept all winter without a single meal. Night is falling: climb a tall grass stem and eat!',
+    'You slept all winter without a meal! Night is falling. Climb a tall *grass stem* and eat',
     'You have grown out of your first skin. A beetle hunts on the ground. Listen for its rustle, and climb.',
     'Half grown. Keep climbing by night, and hide by day.',
     'Nearly full size. The birds will be up at sunrise, so leave time to climb down.',
@@ -732,6 +737,7 @@ export const RAGGED_ROBIN: PlantSpecies = {
   stalkRadius: 0.15,
   toxinGain: 0,
   fieldNote: 'Ragged-Robin — not a food plant for a caterpillar! Look for ferny Milk-parsley.',
+  refusal: 'Not this flower! Find ferny *Milk-parsley*',
 };
 
 /**
@@ -781,7 +787,7 @@ export const SWALLOWTAIL_SPECIES: SpeciesConfig = {
   predator: STRETCH_SPIDER,
   horn: { fromInstar: 4, out: 0.9, rest: 3.4, scares: 24 },
   instarNotes: [
-    'You have just hatched, black and white like a bird dropping. Find some ferny Milk-parsley to eat.',
+    'You look like a bird dropping! Find ferny *Milk-parsley* to eat',
     'Growing! A spider can feel you walk. If one stirs, hold Hide and keep still.',
     'You still pass for a bird dropping. Move while it rains, when the spiders cannot feel you.',
     'New colours! You are too bright to hide now, but you have a horn. Tap Horn as a spider pounces.',
@@ -884,6 +890,7 @@ export const HAWKWEED: PlantSpecies = {
   stalkRadius: 0.14,
   toxinGain: 0,
   fieldNote: 'Mouse-ear Hawkweed — not a food plant for a caterpillar! Look for tufts of fresh green grass.',
+  refusal: 'Not hawkweed! Find fresh green *grass*',
 };
 
 /**
@@ -947,7 +954,7 @@ export const WALL_BROWN_SPECIES: SpeciesConfig = {
       'The real caterpillar spends the winter awake, and feeds whenever the weather is mild enough. Next time, move with the sun, and tuck into a tussock before the cold gets in.',
   },
   instarNotes: [
-    'Autumn. You have just hatched. Eat the fresh green grass, and stay in the sunshine.',
+    'You have just hatched, in autumn! Eat fresh green *grass*, and stay in the *sunshine*',
     'Growing! Clouds are coming over. Follow the pools of sun from one meal to the next.',
     'Winter, and you are still awake. Feed in the mild spells, and shelter in a tussock before each frost.',
     'Your last skin, and it is spring! The cold is over, but a bird is watching.',
@@ -1009,7 +1016,7 @@ export const COAST_HABITAT: HabitatConfig = {
   tussocks: 7,
   rocks: 6,
   pupationStemDistance: 10.6,
-  modelKeys: ['habitat.meadow'],
+  modelKeys: ['habitat.meadow', 'habitat.pupation_stem', 'habitat.coast_rock', 'shelter.tussock'],
   scenery: 'coast',
   fallenShelter: 'oak_leaf',
   range: { radius: 44, plants: 10, shelters: 8, flowers: 13, rocks: 26 },

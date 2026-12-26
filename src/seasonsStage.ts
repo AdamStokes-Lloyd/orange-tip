@@ -12,8 +12,8 @@ export interface SeasonsStage {
   readonly look: Readonly<SeasonLook>;
   readonly finished: boolean;
   advance(dt: number): void;
-  /** Pass the butterfly's own view once there is one. The move ends exactly on it. */
-  moveCamera(ending: Readonly<{ eye: Vector3; look: Vector3 }> | null): void;
+  /** Pass the butterfly's own view and height once there is one. The move ends exactly on it. */
+  moveCamera(ending: Readonly<{ eye: Vector3; look: Vector3; height: number }> | null): void;
   dispose(): void;
 }
 
@@ -85,6 +85,11 @@ export function createSeasonsStage(
         radius += (Math.hypot(dx, dz) - radius) * t;
         height += (ending.eye.y - height) * t;
         target.lerp(ending.look, t);
+        // Out of the moss she comes along the ground first. Look no higher until she climbs.
+        if (stem.turn !== undefined) {
+          const highest = ending.height + 0.32 - 0.3 * ramp(time, emergeAt, emergeAt + 1);
+          target.y -= Math.max(0, target.y - highest) * (1 - ramp(time, length - 2.2, length - 0.3));
+        }
       }
       camera.position.set(
         centreX + Math.sin(angle) * radius,

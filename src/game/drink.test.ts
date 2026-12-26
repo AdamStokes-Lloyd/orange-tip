@@ -50,7 +50,7 @@ describe.each(levels)('a tired butterfly in $id', (level) => {
   it('is told about the arrow, and then when to let go', () => {
     const sim = tired(level, 4);
     const pill = () => flightStatus(sim, level.flight).pill!.text;
-    if (!sim.inReach) expect(pill()).toContain('The arrow points to a drink');
+    if (!sim.inReach) expect(pill()).toContain('Follow the circle to a drink');
     const { x, z } = sim.drink!;
     Object.assign(sim.butterfly, { x, z });
     expect(pill()).toContain('Let go of the stick to drink');

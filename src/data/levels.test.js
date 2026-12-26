@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import manifest from '../../public/models/manifest.json';
 import { readFileSync } from 'node:fs';
+import { captionParts } from '../toasts';
 import { findLevel, LEVELS, modelKeys, UPCOMING_LEVELS } from './levels';
 
 it('gives every level its own id and a place in the order', () => {
@@ -12,15 +13,6 @@ it('gives every level its own id and a place in the order', () => {
   expect(findLevel('no_such_level')).toBeUndefined();
 });
 
-/** Models of the newest level that are still being made. The game draws a plain stand-in for each. */
-const NOT_YET_MADE = [
-  'chrysalis.wall_brown',
-  'predator.stonechat',
-  'plant.cocks_foot',
-  'plant.yorkshire_fog',
-  'plant.hawkweed',
-];
-
 // A model left out of its level would never be downloaded, and nothing would say so.
 it('asks for every model in the manifest somewhere, and for nothing that is not there', () => {
   const asked = new Set(LEVELS.flatMap((level) => [...modelKeys(level)]));
@@ -30,9 +22,22 @@ it('asks for every model in the manifest somewhere, and for nothing that is not 
       asked.add(key);
     }
   }
-  expect([...asked].filter((key) => !NOT_YET_MADE.includes(key)).sort()).toEqual(
-    Object.keys(manifest.assets).sort(),
-  );
+  expect([...asked].sort()).toEqual(Object.keys(manifest.assets).sort());
+});
+
+// They lie over the view, so they have to be short, and to name the food.
+it('begins every life, and turns down every wrong plant, in a few words', () => {
+  const count = (words) => words.split(/\s+/).length;
+  for (const { species } of LEVELS) {
+    const opening = species.instarNotes[0];
+    expect(count(opening), opening).toBeLessThanOrEqual(18);
+    expect(captionParts(opening).text.some(({ picked }) => picked), opening).toBe(true);
+    for (const { id, refusal } of species.distractorPlants) {
+      expect(refusal, id).toBeTruthy();
+      expect(count(refusal), refusal).toBeLessThanOrEqual(8);
+      expect(captionParts(refusal).text.some(({ picked }) => picked), refusal).toBe(true);
+    }
+  }
 });
 
 it('has a colour spot for every line of the Field Guide', () => {

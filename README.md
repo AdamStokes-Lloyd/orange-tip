@@ -29,6 +29,10 @@ Play as a **Marbled White** (*Melanargia galathea*). By night the caterpillar cl
 
 Play as a **Swallowtail** (*Papilio machaon*). The small caterpillar looks like a bird dropping, and lies still when a **stretch-spider** feels it walk. After its third moult it is bright green and has a forked orange **horn** to put the spiders off. It eats **Milk-parsley**, and showers drown out its footsteps. The chrysalis sits out a winter flood on an old reed. In late May she lays five eggs on the tallest plants, and beats her wings as she drinks from **Ragged-Robin**.
 
+## Level 5 — Sea Cliffs
+
+Play as a **Wall Brown** (*Lasiommata megera*). The caterpillar stays awake all winter: it eats fresh green **Cock's-foot** and **Yorkshire-fog** wherever the sun falls, and curls up in an old tussock before each frost. In spring it freezes against the grass when a **Stonechat** circles. In May he warms his wings on the rocks, sees off three rivals in climbing spirals, and then flies low over the hot ground to find a female.
+
 The code is meant to be read. It uses [Vite](https://vitejs.dev/), TypeScript, [three.js](https://threejs.org/), and [Vitest](https://vitest.dev/).
 
 ## Controls

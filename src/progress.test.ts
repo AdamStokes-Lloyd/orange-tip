@@ -25,6 +25,19 @@ it('remembers each stage by the day it was first finished', () => {
   expect(next.lastPlayed()).toBe('orange_tip');
 });
 
+it('keeps what was finished in another tab', () => {
+  const old = createProgress(() => '2026-12-27');
+  const other = createProgress(() => '2026-12-26');
+  other.finish('emperor_moth', 'adult');
+  other.finish('orange_tip', 'caterpillar');
+  old.finish('orange_tip', 'caterpillar');
+  old.setLastPlayed('swallowtail');
+  const next = createProgress();
+  expect(next.of('emperor_moth')).toEqual({ adult: '2026-12-26' });
+  expect(next.of('orange_tip')).toEqual({ caterpillar: '2026-12-26' });
+  expect(next.lastPlayed()).toBe('swallowtail');
+});
+
 it('keeps what it can read of a damaged save', () => {
   for (const text of ['{oops', '7', '[]', '{"levels":3}', 'null']) {
     saved.set('orange-tip.progress', text);

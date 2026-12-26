@@ -151,11 +151,55 @@
     },
     "butterfly.wall_brown_male": {
       "glb": "./models/wall-brown-male.glb",
-      "targetHeight": 1
+      "targetHeight": 1,
+      "later": true
     },
     "butterfly.wall_brown_female": {
       "glb": "./models/wall-brown-female.glb",
-      "targetHeight": 1
+      "targetHeight": 1,
+      "later": true
+    },
+    "plant.cocks_foot": {
+      "glb": "./models/cocks-foot.glb",
+      "targetHeight": 2,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "plant.yorkshire_fog": {
+      "glb": "./models/yorkshire-fog.glb",
+      "targetHeight": 1.65,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "shelter.tussock": {
+      "glb": "./models/tussock.glb",
+      "targetHeight": 1.35,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "habitat.coast_rock": {
+      "glb": "./models/coast-rock.glb",
+      "targetHeight": 1,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "chrysalis.wall_brown": {
+      "glb": "./models/wall-brown-chrysalis.glb",
+      "targetHeight": 0.72,
+      "yOffset": -0.36,
+      "rotationY": 0
+    },
+    "plant.hawkweed": {
+      "glb": "./models/hawkweed.glb",
+      "targetHeight": 1.45,
+      "yOffset": 0,
+      "rotationY": 0
+    },
+    "predator.stonechat": {
+      "glb": "./models/stonechat.glb",
+      "targetHeight": 0.86,
+      "yOffset": -0.43,
+      "rotationY": 0
     },
     "caterpillar.swallowtail": {
       "glb": "./models/swallowtail-larva.glb",

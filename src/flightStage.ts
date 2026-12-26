@@ -49,9 +49,9 @@ export interface FlightStage {
   update(dt: number, time: number, input: FlightInput): FlightEvent[];
   /**
    * Before play: draws her climbing out of the chrysalis, from still inside (0)
-   * to ready to fly (1). Returns the view that play will begin with.
+   * to ready to fly (1). Returns the view that play will begin with, and how high she is now.
    */
-  emerge(dt: number, time: number, progress: number): { eye: Vector3; look: Vector3 };
+  emerge(dt: number, time: number, progress: number): { eye: Vector3; look: Vector3; height: number };
   dispose(): void;
 }
 
@@ -247,7 +247,7 @@ export function createFlightStage(
         pose.climb = 0;
         pose.spread = 1;
       }
-      return chase.ready(sim.butterfly);
+      return { ...chase.ready(sim.butterfly), height: pose.y };
     },
     update(dt, time, input) {
       const events = sim.step(dt, input);

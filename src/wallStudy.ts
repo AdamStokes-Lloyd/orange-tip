@@ -43,6 +43,8 @@ export function openWallStudy(parent: HTMLElement, models: Models, back: () => v
 
   async function show() {
     await assets.loadManifest(new Set(Object.values(models)));
+    // The adults are marked to come after everything else. Here there is nothing else.
+    await assets.loadLater();
     if (!panel.isConnected) return;
     const body = assets.instantiate(models.caterpillar);
     if (!body || !isStrideRig(body) || !assets.hasCustomModel(models.male) ||

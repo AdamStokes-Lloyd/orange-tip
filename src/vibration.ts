@@ -8,6 +8,8 @@ const PATTERNS = {
   /** Two strong beats, unlike anything else, so it reads as a warning. */
   wasp: [110, 80, 110],
   hit: [220],
+  /** Not this plant. */
+  refused: [35, 90, 35],
   wind: [45],
   /** An egg laid, or a female found. */
   egg: [40, 70, 90],

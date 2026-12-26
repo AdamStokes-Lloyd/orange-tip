@@ -120,8 +120,8 @@ export function createFenNotes(): FenNotes {
           if (event.vitalityRemaining === 0) return null;
           return {
             text: grown
-              ? 'Close call! Wait until the spider is right beside you, then tap Horn.'
-              : 'Close call! When a spider comes, hold Hide and let go of the stick.',
+              ? 'Bitten! That cost you a leaf. Wait until the spider is right beside you, then tap Horn.'
+              : 'Bitten! That cost you a leaf. When a spider comes, hold Hide and let go of the stick.',
             tone: 'warn',
           };
         case 'pupation_ready':

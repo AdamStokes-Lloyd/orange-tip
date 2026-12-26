@@ -31,28 +31,21 @@ export interface SwoopBird {
 
 const FLAPS_PER_SECOND = 4.2;
 
-export function createSwoopBird(scene: Scene): SwoopBird {
+/** `model` has a `Body`, and wings that fold at `WingLeft` and `HandLeft`. A plain bird stands in for it. */
+export function createSwoopBird(scene: Scene, model?: Group | null): SwoopBird {
   const root = new Group();
   root.name = 'Swooping bird';
   root.rotation.order = 'YXZ';
   root.visible = false;
   scene.add(root);
-  const feathers = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-  const bodyGeo = buildBody();
-  root.add(new Mesh(bodyGeo, feathers));
-  const wingGeos = [-1, 1].map((side) => ({ inner: buildInner(side), outer: buildOuter(side) }));
-  const wings = wingGeos.map(({ inner, outer }, i) => {
-    const side = i === 0 ? -1 : 1;
-    const shoulder = new Group();
-    shoulder.position.set(side * 0.3, 0.16, -0.32);
-    shoulder.add(new Mesh(inner, feathers));
-    const wrist = new Group();
-    wrist.position.set(side * 1.25, 0, -0.12);
-    wrist.add(new Mesh(outer, feathers));
-    shoulder.add(wrist);
-    root.add(shoulder);
-    return { side, shoulder, wrist };
-  });
+  const plain = model ? null : buildPlainBird();
+  const bird = model ?? plain!.bird;
+  root.add(bird);
+  const wings = ['Left', 'Right'].map((hand, i) => ({
+    side: i === 0 ? -1 : 1,
+    shoulder: bird.getObjectByName('Wing' + hand)!,
+    wrist: bird.getObjectByName('Hand' + hand)!,
+  }));
   const shadow = createHunterShadow(scene, 2.6);
   shadow.mesh.visible = false;
   const ring = createTargetRing(scene);
@@ -94,14 +87,34 @@ export function createSwoopBird(scene: Scene): SwoopBird {
     },
     dispose() {
       scene.remove(root);
-      feathers.dispose();
-      bodyGeo.dispose();
-      for (const { inner, outer } of wingGeos) {
-        inner.dispose();
-        outer.dispose();
-      }
+      plain?.dispose();
       shadow.dispose();
       ring.dispose();
+    },
+  };
+}
+
+function buildPlainBird() {
+  const feathers = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const bird = new Group();
+  const shapes = [buildBody()];
+  bird.add(new Mesh(shapes[0], feathers));
+  for (const [hand, side] of [['Left', -1], ['Right', 1]] as const) {
+    const inner = new Mesh(buildInner(side), feathers);
+    inner.name = 'Wing' + hand;
+    inner.position.set(side * 0.3, 0.16, -0.32);
+    const outer = new Mesh(buildOuter(side), feathers);
+    outer.name = 'Hand' + hand;
+    outer.position.set(side * 1.25, 0, -0.12);
+    inner.add(outer);
+    bird.add(inner);
+    shapes.push(inner.geometry, outer.geometry);
+  }
+  return {
+    bird,
+    dispose() {
+      feathers.dispose();
+      for (const shape of shapes) shape.dispose();
     },
   };
 }

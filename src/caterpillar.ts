@@ -46,6 +46,11 @@ const MAX_INSTAR_SCALE = 1.25;
 /** Front-segment lift weights while feeding; rear feet stay planted. */
 const FEED_LIFT_WEIGHTS = [1, 0.64, 0.3, 0.08];
 
+/** How long it shakes its head for (s), how many times, and how far. */
+export const HEAD_SHAKE = 0.9;
+const SHAKES = 2.5;
+const SHAKE_ANGLE = 0.62;
+
 export interface CaterpillarVisual {
   /** The live head position in world space (read by the follow camera). */
   readonly position: Vector3;
@@ -59,6 +64,8 @@ export interface CaterpillarVisual {
   /** How far the tail sits to the side of the way the head is facing. */
   getSideReach(): number;
   resetTrail(x: number, z: number, bodyScale?: number): void;
+  /** It will not eat this. */
+  shakeHead(): void;
   /** Shows the body through leaves that cover it: none (0) to clear (1). */
   setShowThrough(strength: number, safe: boolean): void;
   update(
@@ -203,6 +210,11 @@ export function createCaterpillarVisual(
   const biteTarget: BitePoint = { x: 0, y: 0, z: 0 };
   let hasBiteTarget = false;
   let biteProgress = 0;
+  let shaking = 0;
+  function shakeAngle() {
+    const t = 1 - shaking / HEAD_SHAKE;
+    return shaking > 0 ? SHAKE_ANGLE * Math.sin(t * SHAKES * 2 * Math.PI) * Math.sin(t * Math.PI) ** 0.6 : 0;
+  }
 
   const groundTrail = Array.from({length: 6}, () => new Vector3());
   const position = new Vector3();
@@ -237,6 +249,7 @@ export function createCaterpillarVisual(
     root.visible = true;
     hasBiteTarget = false;
     biteProgress = 0;
+    shaking = 0;
     trail.reset(x, z, (RADII.length - 1) * BASE_SEGMENT_GAP * MAX_INSTAR_SCALE);
     layout(null);
   }
@@ -279,6 +292,7 @@ export function createCaterpillarVisual(
           climbs ? trail.normal : undefined,
           horn ? pose : undefined,
         );
+        if (shaking > 0) motion.shake(shakeAngle());
         // The way its back faces: up, unless it is holding on to a stem.
         if (climbs) trail.normal(0, back);
         else back.set(0, 1, 0);
@@ -354,7 +368,7 @@ export function createCaterpillarVisual(
         const pitch = feeding
           ? -0.55 * feedBlend + Math.sin((bite ?? 0) * Math.PI * 2) * 0.06 * feedBlend
           : 0;
-        segment.rotation.set(pitch, -yaw, 0);
+        segment.rotation.set(pitch, -yaw + shakeAngle(), 0);
         position.set(segment.position.x, y, segment.position.z);
       } else {
         trail.along(Math.max(0, distance - 0.16 * smoothScale), ahead);
@@ -412,6 +426,9 @@ export function createCaterpillarVisual(
     getSideReach: () => sideReach,
     resetTrail,
     setShowThrough: showThrough.set,
+    shakeHead() {
+      shaking = HEAD_SHAKE;
+    },
     update(dt, time, state, pupationProgress, nextBiteTarget = null, stems) {
       // A swaying stem carries it about, and so does a fall, but it is not walking.
       const travel = state.posture
@@ -423,6 +440,8 @@ export function createCaterpillarVisual(
       headZ = state.z;
       yaw = state.yaw;
       biteProgress = state.munchProgress;
+      // Eating or hiding, it has better things to do.
+      shaking = state.isMunching || state.isHiding ? 0 : Math.max(0, shaking - dt);
 
       // It moults into each new coat, rather than changing by the bite.
       coatAge += ((state.instar - 1) / 4 - coatAge) * (1 - Math.exp(-2.5 * dt));

@@ -393,7 +393,7 @@ const SWALLOWTAIL: Level = {
     shelter: 'nothing at all',
     blend: 'the leaves',
     eggSite: 'a tall Milk-parsley',
-    takeOff: 'Late May on the Broads. Your wings are dry, so take to the air!',
+    takeOff: 'Late May on the Broads. Lay on the tallest *white heads*, and drink from *pink flowers*',
     climbing: 'Up the old reed, to spin a girdle of silk…',
     photo: 'One egg to go. Tap the camera for a photo of her to keep in your journal.',
   },

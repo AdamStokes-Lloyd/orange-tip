@@ -2,6 +2,7 @@
 // this browser's database, on this device, and never sent anywhere.
 
 import type { Stage } from './data/levels';
+import { isDay } from './progress';
 
 export interface Photo {
   levelId: string;
@@ -40,8 +41,9 @@ export function createPhotoAlbum(): PhotoAlbum {
 
   const ready = database
     .then((db) => (db ? answer(db.transaction(STORE).objectStore(STORE).getAll()) : []))
-    .then((rows: Row[]) => {
-      for (const { levelId, stage, takenOn, type, bytes } of rows) {
+    .then((rows: unknown[]) => {
+      // One damaged photo must not take the others with it.
+      for (const { levelId, stage, takenOn, type, bytes } of rows.filter(isRow)) {
         const key = name(levelId, stage);
         // One taken while these were loading is newer.
         if (album.has(key)) continue;
@@ -90,6 +92,18 @@ export function createPhotoAlbum(): PhotoAlbum {
       }
     },
   };
+}
+
+function isRow(row: unknown): row is Row {
+  const { levelId, stage, takenOn, type, bytes } = (row ?? {}) as Partial<Row>;
+  return (
+    typeof levelId === 'string' &&
+    (stage === 'caterpillar' || stage === 'adult') &&
+    isDay(takenOn) &&
+    typeof type === 'string' &&
+    bytes instanceof ArrayBuffer &&
+    bytes.byteLength > 0
+  );
 }
 
 /** Null where there is no database, as in some private windows. */

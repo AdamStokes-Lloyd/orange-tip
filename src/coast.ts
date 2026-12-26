@@ -1,6 +1,6 @@
 // The cliff-top: pools of sun drifting over the ground, frost that lies wherever
-// they are not, bare rocks, and the sea all along one side. A first sketch, built
-// in code, to try the level out before any of it is modelled.
+// they are not, bare rocks, and the sea all along one side. The rocks come from
+// Blender. The low plants between them are drawn in code.
 
 import {
   BackSide,
@@ -24,6 +24,7 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
+import type { AssetManager } from './assets/assetManager';
 import { clearSight } from './clearSight';
 import { thinNearLens } from './fadeIn';
 import { MOST_POOLS, SOFT_IN, SOFT_OUT, type Sunlight } from './game/sunlight';
@@ -33,7 +34,7 @@ import { followSeasons, setSurface } from './seasonShade';
 
 /** The way to the sea, as a step in x and z, and how far off the cliff edge is. */
 export const SEAWARD = { x: Math.cos(-2.1), z: Math.sin(-2.1) };
-const CLIFF = 50;
+export const CLIFF = 50;
 
 export const coastAir = {
   /** Middle and radius of every pool of sun. */
@@ -101,7 +102,7 @@ const LOW_THINGS = [
   { kind: 'gorse', count: 34, least: 23, most: 66, size: [0.8, 1.5] },
 ] as const;
 
-export function addCoast(scene: Scene, first: WorldLayout) {
+export function addCoast(scene: Scene, first: WorldLayout, assets?: AssetManager) {
   const owned: { dispose(): void }[] = [];
   const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide });
   // The camera trails low behind the caterpillar, and a rock must never hide it.
@@ -110,7 +111,7 @@ export function addCoast(scene: Scene, first: WorldLayout) {
   clearSight(material);
   owned.push(material);
   const dummy = new Object3D();
-  const rockShape = rock();
+  const rockShape = fittedRock(assets) ?? rock();
   owned.push(rockShape);
   const rocks = new InstancedMesh(rockShape, material, 48);
   rocks.frustumCulled = false;
@@ -184,6 +185,17 @@ export function addCoast(scene: Scene, first: WorldLayout) {
       for (const thing of owned) thing.dispose();
     },
   };
+}
+
+/** The Blender rock, which is made to the same size as the plain one below. */
+function fittedRock(assets?: AssetManager): BufferGeometry | null {
+  const model = assets?.instantiate('habitat.coast_rock');
+  model?.updateMatrixWorld(true);
+  let shape: BufferGeometry | null = null;
+  model?.traverse((part) => {
+    if (part instanceof Mesh) shape ??= part.geometry.clone().applyMatrix4(part.matrixWorld);
+  });
+  return shape;
 }
 
 /** One unit across from the middle and one unit tall, with a top flat enough to sit on. */

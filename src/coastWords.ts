@@ -71,7 +71,7 @@ export function winterStatus(sim: GameSimulation): { goal: string; hide: string;
         : { text: 'Freezing! Get into a tussock', tone: 'danger' };
     }
     if (caterpillar.isHidden && act === 'winter') return { text: 'It is mild again. Out you go and eat', tone: 'golden' };
-    if (warmth < CHILLY && sun < 0.4) return { text: 'Freezing! The arrow points to the sun', tone: 'danger' };
+    if (warmth < CHILLY && sun < 0.4) return { text: 'Freezing! Follow the circle to the sun', tone: 'danger' };
     if (phase === 'ready_to_pupate') return { text: 'Fully grown! Find the golden stem', tone: 'golden' };
     if (caterpillar.isBlending) return { text: 'Stretched along the grass, like a blade', tone: 'safe' };
     if (sun > 0.6 && warmth < 60) return { text: 'Warming up in the sun', tone: 'safe' };
@@ -114,7 +114,7 @@ export function createWinterNotes(): WinterNotes {
             text:
               sim.winter?.caughtBy === 'cold'
                 ? 'The frost bit! Stay in the sun, or shelter in a tussock before the cold gets in.'
-                : 'Close call! When a bird comes, stop beside some grass and hold Hide.',
+                : 'Pecked! That cost you a leaf. When a bird comes, stop beside some grass and hold Hide.',
             tone: 'warn',
           };
         case 'pupation_ready':
@@ -160,7 +160,7 @@ export function territoryPill(flight: FlightSimulation): Pill | null {
   if (inReach?.kind === 'female') return { text: 'There she is! Let go of the stick', tone: 'golden' };
   if (act === 'hot') {
     return her && flight.hint
-      ? { text: 'The arrow points to her', tone: 'golden' }
+      ? { text: 'Follow the circle to her', tone: 'golden' }
       : { text: 'Look for a flash of orange in the grass', tone: 'safe' };
   }
   if (inReach?.kind === 'rock' && warmth < READY) {
@@ -171,7 +171,7 @@ export function territoryPill(flight: FlightSimulation): Pill | null {
       ? { text: 'Too cold! Find a sunny rock', tone: 'danger' }
       : null;
   }
-  if (rival?.part === 'about' && stats.eggsLaid < 2) return { text: 'The arrow points to the other male', tone: 'safe' };
+  if (rival?.part === 'about' && stats.eggsLaid < 2) return { text: 'Follow the circle to the other male', tone: 'safe' };
   return null;
 }
 

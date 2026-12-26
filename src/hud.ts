@@ -3,13 +3,13 @@
 
 import type { Quality } from './quality';
 import type { FullscreenControl } from './fullscreen';
-import { createToasts, type ToastTone } from './toasts';
+import { captionParts, createToasts, type ToastTone } from './toasts';
 import type { Vibration, VibrationLevel } from './vibration';
 import type { GuideNote, Level } from './data/levels';
 import type { SpeciesConfig } from './data/species';
 import type { StemMarker } from './stemMarker';
 import { WELL_COVERED } from './game/cover';
-import { flightStatus, isTired } from './flightWords';
+import { flightStatus, FULL_PATCH, isTired } from './flightWords';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
 import type { GameSimulation, RunStats } from './game/simulation';
@@ -47,6 +47,17 @@ export interface HudController {
   /** Shows which view is active, and marks the pupation stem. */
   setView(overhead: boolean, marker: StemMarker | null, toDrink?: boolean): void;
   showToast(message: string, tone?: ToastTone): void;
+  /** How to begin, in a few words over the view. The first sentence stands out. */
+  showOpening(words: string): void;
+  /** Why it will not eat this, in the same place. */
+  showRefusal(words: string): void;
+  /**
+   * They are doing what the words over the view asked for, so the view can have its
+   * place back. With `now`, they go however new they are.
+   */
+  clearCaption(now?: boolean): void;
+  /** Nothing said in one life belongs in the next. */
+  clearMessages(): void;
   /** Suggests the view from above to a hatchling that seems lost. */
   nudgeView(): void;
   /** Points out the journal, once there is a new photo in it. */
@@ -101,6 +112,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
     </div>
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <div id="caption" class="caption hidden" role="status" aria-live="polite"></div>
 
     <div id="status-pill" class="status-pill hidden"></div>
 
@@ -215,12 +228,12 @@ export function createHud(callbacks: HudCallbacks): HudController {
     </section>
 
     <section id="end-overlay" class="overlay hidden">
-      <div class="journal-card" data-scrollable="true">
+      <div class="journal-card end-card" data-scrollable="true">
         <p id="end-eyebrow" class="eyebrow">Field Journal</p>
         <h2 id="end-title"></h2>
         <p id="end-fact" class="card-body"></p>
-        <div id="end-prints" class="prints small"></div>
         <dl id="end-stats" class="stats-grid"></dl>
+        <div id="end-prints" class="prints small"></div>
         <div class="title-btns">
           <button id="next-btn" class="primary-btn" type="button">Fly as a ${level.wings}</button>
           <div class="btn-row">
@@ -265,6 +278,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const growthFill = root.querySelector<HTMLElement>('#growth-fill')!;
   const vitalityPips = root.querySelector<HTMLElement>('#vitality-pips')!;
   const toastEl = root.querySelector<HTMLElement>('#toast')!;
+  const captionEl = root.querySelector<HTMLElement>('#caption')!;
   const statusPill = root.querySelector<HTMLElement>('#status-pill')!;
   const hideBtn = root.querySelector<HTMLButtonElement>('#hide-btn')!;
   const hornMark = root.querySelector<SVGElement>('#horn-mark')!;
@@ -309,6 +323,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   let guideOpen = false;
   let lastPhase = '';
   let overhead = false;
+  let pointing = false;
   let nudging = false;
   let flying = false;
   /** After a finished flight the first button starts the caterpillar again. */
@@ -445,12 +460,27 @@ export function createHud(callbacks: HudCallbacks): HudController {
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const toasts = createToasts((toast) => {
-    toastEl.classList.toggle('hidden', !toast);
+    toastEl.classList.toggle('hidden', !toast || !!toast.near);
+    captionEl.classList.toggle('hidden', !toast?.near);
     if (!toast) return;
+    if (toast.near) return writeCaption(toast.message);
     toastEl.textContent = toast.message;
     toastEl.className = `toast tone-${toast.tone}`;
   });
-  const showToast = toasts.show;
+  const showToast = (message: string, tone?: ToastTone) => toasts.show(message, tone);
+
+  function writeCaption(words: string) {
+    const { title, text } = captionParts(words);
+    const first = document.createElement('strong');
+    first.textContent = title;
+    const rest = document.createElement('span');
+    for (const { part, picked } of text) {
+      const piece = picked ? document.createElement('em') : document.createTextNode(part);
+      piece.textContent = part;
+      rest.append(piece);
+    }
+    captionEl.replaceChildren(...(title ? [first, ' ', rest] : [rest]));
+  }
 
   function renderVitality(current: number, max: number) {
     if (current === lastVitality && max === lastMaxVitality) return;
@@ -538,7 +568,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   function setPill(text: string | null, tone: 'safe' | 'danger' | 'golden' = 'safe') {
     statusPill.className = text === null ? 'status-pill hidden' : `status-pill ${tone}`;
-    if (text !== null) statusPill.textContent = text;
+    // What is out of sight has an arrow pointing to it, and not a circle round it.
+    if (text !== null) statusPill.textContent = pointing ? text.replace('the circle', 'the arrow') : text;
   }
 
   function syncNight(sim: GameSimulation) {
@@ -602,6 +633,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
 
   return {
     showToast,
+    showOpening: (words) => toasts.show(words, 'info', { near: true, stay: 6500, hold: 3500 }),
+    clearCaption: (now = false) => toasts.drop(({ near, tone }, age) => !!near && (now || tone === 'warn' || age > 2500)),
+    clearMessages: () => toasts.drop(() => true),
+    showRefusal: (words) => toasts.show(words, 'warn', { near: true, stay: 3000 }),
     syncFullscreen,
     setFlightWaiting(waiting) {
       skipBtn.disabled = waiting;
@@ -627,11 +662,14 @@ export function createHud(callbacks: HudCallbacks): HudController {
     setView(nextOverhead, marker, toDrink = false) {
       if (nextOverhead !== overhead) {
         overhead = nextOverhead;
+        // Now they know where View is.
+        if (overhead) toasts.drop(({ message }) => message.includes('ap View'));
         root.classList.toggle('from-above', overhead);
         viewBtn.classList.toggle('active', overhead);
         viewBtn.setAttribute('aria-pressed', String(overhead));
       }
       stemMarker.classList.toggle('hidden', !marker);
+      pointing = !!marker && !marker.inView;
       if (marker) {
         stemMarker.classList.toggle('in-view', marker.inView);
         stemMarker.classList.toggle('to-drink', toDrink);
@@ -650,11 +688,16 @@ export function createHud(callbacks: HudCallbacks): HudController {
       viewBtn.classList.toggle('hidden', !inPlay);
       cameraBtn.classList.toggle('hidden', !inPlay);
       if (overhead || caterpillar.isMunching || !inPlay) nudging = false;
-      viewBtn.classList.toggle('golden', !overhead && (nudging || phase === 'ready_to_pupate'));
+      // Finding the stem can wait until nothing is after it.
+      const chased = hunter.state === 'warning' || hunter.state === 'strike';
+      viewBtn.classList.toggle('golden', !overhead && (nudging || (phase === 'ready_to_pupate' && !chased)));
 
       if (phase !== lastPhase) {
         lastPhase = phase;
-        if (phase === 'caught') showCaught(sim);
+        if (phase === 'caught') {
+          toasts.drop(() => true);
+          showCaught(sim);
+        }
         else endOverlay.classList.add('hidden');
       }
 
@@ -791,7 +834,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         if (inPlay) endOverlay.classList.add('hidden');
         else {
           if (guideOpen) setGuideOpen(false);
-          toastEl.classList.add('hidden');
+          toasts.drop(() => true);
           showFlightEnd(flight, crawl);
         }
       }
@@ -815,6 +858,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       }
 
       eggBtn.classList.toggle('ripe', scatter?.over != null);
+      if (scatter?.over && scatter.over.eggs < scatter.perPatch) {
+        toasts.drop(({ message }) => message.startsWith(FULL_PATCH));
+      }
 
       setPill(status.pill?.text ?? null, status.pill?.tone);
     },

@@ -269,7 +269,7 @@ This is parked beside the other later levels. Version 1 stays the spring woodlan
 
 ## The Wall Brown level
 
-**Level five**, on sea cliffs. This is a rough playable version from 25 December 2026: the rules and the place are built in code to try them out, before the grasses, tussocks, rocks, chrysalis and bird get detailed models. The caterpillar and both butterflies are already modelled.
+**Level five**, on sea cliffs. First playable on 25 December 2026. The grasses, tussocks, rocks, hawkweed, chrysalis and Stonechat got their Blender models the night after, and the sea and the wind their sounds (`src/seaSound.ts`): the sea is louder on the side where it lies, and further from the edge it fades into the air. The low scenery (thrift, straw and gorse) is still drawn in code.
 
 **What it does in life**, and so in the game ([UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=megera), [Wildlife Gardening Forum](https://wlgf.org/wildlife/arthropods/insects/butterflies-and-moths/butterflies/browns/wall/), [Butterfly Conservation](https://butterfly-conservation.org/butterflies/wall), [Butterfly Conservation Yorkshire](https://www.yorkshirebutterflies.org.uk/yorkshire-species/wall)):
 
@@ -298,7 +298,7 @@ This is parked beside the other later levels. Version 1 stays the spring woodlan
 
 **How long it takes:** a make-believe player who does as the screen says is done in about 3½ minutes, with about 2 for the caterpillar. One who takes no notice of the frosts is usually caught by the third.
 
-**Still to do:** detailed models for the grasses, tussocks, rocks, hawkweed, chrysalis and Stonechat, sounds of the sea and the wind, and the numbers once Adam has played it.
+**Still to do:** the numbers, once Adam has played it.
 
 ## Later: adult stage — flight energy and finding the host plant
 
@@ -453,6 +453,19 @@ These three fixes are easy to undo by accident. The tests cover them.
 - Cover plus Hide ends a hunt. Holding still beside a host plant's pods roughly halves the chance of being noticed, and does nothing once the hunt has begun.
 - Its pressure was tuned against the robin over 400 simulated games: about 2.0 hunts a minute against 2.3, and 1.0 hits against 1.1 for a player who never hides. Players who linger are hunted less than before. Compare again after changing anything in `COMMON_WASP`.
 - When it wins, it drifts off. Nothing gruesome is shown.
+
+## Messages over the view, and messages at the edge
+
+In a playtest in December 2026, Adam and another player both looked past the messages at the top of the screen. The other player then did not know why the caterpillar would not eat the buttercups. Earlier, Adam had also found that messages blocked the view. So the rule is a balance:
+
+- **Over the view, near the animal: only what matters at that moment.** These are the words that open a crawl or a flight, and the reason a plant is turned down. They are see-through like the buttons, take a few words with the right plant picked out in yellow, and go by themselves (6.5 seconds for an opening, 3 for a plant).
+- **At the top: facts and progress**, such as what a moult means. Nobody has to read them to go on.
+- **One message at a time**, in one place or the other. A warning still goes first.
+- **They never lie over the animal.** They sit just above it. With the phone on its side the wings of a butterfly fill the top half, so there the caption goes under them.
+- **The world says it too.** At the wrong plant the caterpillar stops and shakes its head, with a low "uh-uh" and a small buzz, and the nearest right plant sways. After three explanations in one life the words stop, and the head shake goes on.
+- **None of this happens while something is hunting it.** Then the danger matters more.
+
+Still open: whether other urgent moments (freeze, let go to land) should move to the same place. First see how a newcomer gets on with these.
 
 ## Arriving, and what an upload does
 

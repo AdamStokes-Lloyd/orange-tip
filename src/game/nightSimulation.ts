@@ -252,11 +252,16 @@ export function createNightSimulation(
   function tryToClimb(input: SimInput, events: GameEvent[]) {
     const push = Math.hypot(input.wishX, input.wishZ);
     if (push < PUSH) return;
+    // With nothing to eat up there, a stem only holds it up. It may still have to get out of reach.
+    const { state } = beetle.state;
+    const chased = state === 'warning' || state === 'strike';
     for (let i = 0; i < stems.length; i++) {
       const dx = stems[i].x - caterpillar.x;
       const dz = stems[i].z - caterpillar.z;
       const gap = Math.hypot(dx, dz);
       if (gap > 0.12 + caterpillar.bodyRadius + LATCH_SLACK) continue;
+      const bare = phase === 'ready_to_pupate' || stems[i].leaves.every((leaf) => leaf.bitesLeft === 0);
+      if (bare && !chased) continue;
       if ((dx * input.wishX + dz * input.wishZ) / (gap * push || 1) < 0.5) continue;
       stemIndex = i;
       path = planClimb(

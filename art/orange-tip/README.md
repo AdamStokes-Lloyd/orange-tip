@@ -4,7 +4,7 @@
 
 Open **Field Journal → Wall Brown → Preview**. Choose the [male](Wall%20Brown%20male.blend) or [female](Wall%20Brown%20female.blend) and switch between basking, folding and flight. The [caterpillar](Wall%20Brown%20larva.blend) can crawl, feed and hide. These models load only on opening the preview. The coastal level is still in design.
 
-Adam’s two photographs guided the folded profile, the orange window and the rings along the hindwing. The [Lepiforum gallery](https://lepiforum.org/wiki/page/Lasiommata_megera) shows the open wings of both sexes. Heidrun Melzer’s [grown caterpillar](https://s2.lepiforum.org/i/75/75423_1.jpg) shows the interrupted pale stripe, short hairs and rows of pale dots. [Brickfields](https://www.brickfieldspark.org/data/butterflywallbrown.htm) describes the finer lines along the back. The textures are drawn in code. No photographs are packed into the models.
+Two photographs supplied by the project owner guided the folded profile, the orange window and the rings along the hindwing. The [Lepiforum gallery](https://lepiforum.org/wiki/page/Lasiommata_megera) shows the open wings of both sexes. Heidrun Melzer’s [grown caterpillar](https://s2.lepiforum.org/i/75/75423_1.jpg) shows the interrupted pale stripe, short hairs and rows of pale dots. [Brickfields](https://www.brickfieldspark.org/data/butterflywallbrown.htm) describes the finer lines along the back. The textures are drawn in code. No photographs are packed into the models.
 
 Rebuild from the repository root with Blender 4.5.
 
@@ -19,7 +19,7 @@ Each adult has a single shared atlas across four independently hinged wings, two
 
 [Previous edge](meadow-grasses/before.jpg) · [Meadow](meadow-grasses/meadow.jpg) · [Nodding ear](meadow-grasses/ear.jpg) · [Open panicle](meadow-grasses/panicle.jpg) · [Autumn](meadow-grasses/autumn.jpg) · [Winter](meadow-grasses/winter.jpg)
 
-Open [Meadow grasses.blend](Meadow%20grasses.blend) in Blender 4.5 to edit the three forms. Adam’s photos of the pale seed head and the moth on a bowed stem guided the folded husks and arch of the ear. The wider views suggested a second, open spray of reddish spikelets rising above a mix of green blades and curled straw. The [construction script](meadow_grasses.py) exports the three meshes at a common root before arranging them side by side in Blender. The [game model](../../public/models/meadow-grasses.glb) uses vertex colours and contains 616 triangles in 31,856 bytes. The photos stay outside the project.
+Open [Meadow grasses.blend](Meadow%20grasses.blend) in Blender 4.5 to edit the three forms. The project owner’s photos of the pale seed head and the moth on a bowed stem guided the folded husks and arch of the ear. The wider views suggested a second, open spray of reddish spikelets rising above a mix of green blades and curled straw. The [construction script](meadow_grasses.py) exports the three meshes at a common root before arranging them side by side in Blender. The [game model](../../public/models/meadow-grasses.glb) uses vertex colours and contains 616 triangles in 31,856 bytes. The photos stay outside the project.
 
 [Ground cover](../../src/understory.ts) grows taller and sets seed more often near the hedge. The opening route stays clear of tall stems. Each head shares its tuft’s visibility range, and the grass bows under the caterpillar, moves in a light breeze and flattens in snow. Grass adds no collision boundaries.
 
@@ -31,7 +31,7 @@ The game captures use seed `101` on High with the HUD hidden. The close-ups and 
 
 [Previous edge](woodland-hedge/before.jpg) · [Blossom](woodland-hedge/hedgerow.jpg) · [Autumn](woodland-hedge/autumn.jpg) · [Winter](woodland-hedge/winter.jpg) · [Hawthorn](woodland-hedge/hawthorn.jpg) · [Bramble](woodland-hedge/bramble.jpg) · [Bilberry](woodland-hedge/bilberry.jpg)
 
-Open [Woodland hedge.blend](Woodland%20hedge.blend) in Blender 4.5 for the three spring shrubs. The Outliner also holds the hidden fruit and distant thicket. The [construction script](woodland_hedge.py) builds the scene and [game model](../../public/models/woodland-hedge.glb). Adam’s photographs guided the angular hawthorn shoots with clusters of white flowers, the arching bramble canes with three serrated leaflets and the smaller upright bilberry shoots with hanging pink bells. The [texture generator](hedge_atlas.py) draws the leaves, blossom and fruit into one packed 480 × 640 image. The photographs stay outside the project.
+Open [Woodland hedge.blend](Woodland%20hedge.blend) in Blender 4.5 for the three spring shrubs. The Outliner also holds the hidden fruit and distant thicket. The [construction script](woodland_hedge.py) builds the scene and [game model](../../public/models/woodland-hedge.glb). The project owner’s photographs guided the angular hawthorn shoots with clusters of white flowers, the arching bramble canes with three serrated leaflets and the smaller upright bilberry shoots with hanging pink bells. The [texture generator](hedge_atlas.py) draws the leaves, blossom and fruit into one packed 480 × 640 image. The photographs stay outside the project.
 
 [The game](../../src/hedgerow.ts) reuses the 46 original positions and collision boundaries. A second row of 40 simpler shrubs fills the space between the clearing and the painted woodland. These are scenery only. The branches stay in place as the blossom gives way to fruit, then the leaves fall and return in spring. Each bent spray uses four triangles, so a close side view can reveal the thin edges. The complete export contains 9,736 triangles across all layers and occupies 727,148 bytes.
 
@@ -43,7 +43,7 @@ The captures use seed `101` on High with the HUD hidden. The seasonal views and 
 
 [Watch a male feed and take off](adults/feeding.mp4) · [Garlic mustard](adults/male-feeding.jpg) · [Cuckooflower](adults/cuckooflower.jpg) · [Feeding detail](adults/detail.jpg) · [Resting female](adults/female-feeding.jpg)
 
-Adam’s three views of a male on a pink flower guided the shape of the folded wings, the broken olive marbling, pale hairs and ringed antennae. The [UK Wildflowers photographs](https://www.ukwildflowers.com/Web_pages/anthocharis_cardamines_orange_tip.htm) and [Butterfly Conservation Yorkshire guide](https://www.yorkshirebutterflies.org.uk/yorkshire-species/orange-tip) helped distinguish the upper wings. The photographs stay outside the project. The [scale patterns](orange_tip_wings.py) follow the veins and outlines of each wing. At rest the hindwing covers most of the male’s orange patch.
+The project owner’s three views of a male on a pink flower guided the shape of the folded wings, the broken olive marbling, pale hairs and ringed antennae. The [UK Wildflowers photographs](https://www.ukwildflowers.com/Web_pages/anthocharis_cardamines_orange_tip.htm) and [Butterfly Conservation Yorkshire guide](https://www.yorkshirebutterflies.org.uk/yorkshire-species/orange-tip) helped distinguish the upper wings. The photographs stay outside the project. The [scale patterns](orange_tip_wings.py) follow the veins and outlines of each wing. At rest the hindwing covers most of the male’s orange patch.
 
 Open the [female](Orange-tip%20female.blend) or [male](Orange-tip%20male.blend) in Blender 4.5. Each wing hinge carries a forewing and hindwing with separate upper and lower surfaces. The `Flex`, `Perch` and `Sip` shape keys control wing curvature, legs and proboscis. Run the following command in this directory to rebuild both scenes and the [female](../../public/models/orange-tip-female.glb) and [male](../../public/models/orange-tip-male.glb) game models. Save manual edits separately before rebuilding.
 
@@ -66,7 +66,7 @@ Each model contains 10,338 triangles. The female GLB occupies 958,420 bytes and 
 
 [Flower detail](meadow-buttercup/flower.jpg) · [Whole plant](meadow-buttercup/plant.jpg) · [Previous approach](meadow-buttercup/before.jpg) · [New approach](meadow-buttercup/approach.jpg) · [Portrait](meadow-buttercup/portrait.jpg) · [Landing](meadow-buttercup/landing.jpg)
 
-Open [Meadow buttercup.blend](Meadow%20buttercup.blend) in Blender 4.5 to edit the plant. The [construction script](meadow_buttercup.py) generates both the scene and the [game model](../../public/models/meadow-buttercup.glb). Adam’s photographs guided the shallow main flower, the deeper side cup, two stages of bud opening and the fine rays that fade towards the petal tips. The photos stay outside the project. All ten petals share a generated 384 × 384 texture. Their folds catch the moving light.
+Open [Meadow buttercup.blend](Meadow%20buttercup.blend) in Blender 4.5 to edit the plant. The [construction script](meadow_buttercup.py) generates both the scene and the [game model](../../public/models/meadow-buttercup.glb). The project owner’s photographs guided the shallow main flower, the deeper side cup, two stages of bud opening and the fine rays that fade towards the petal tips. The photos stay outside the project. All ten petals share a generated 384 × 384 texture. Their folds catch the moving light.
 
 The main flower centres on the existing landing point at height 1.45. The buttercup remains a non-host. The captures use the game renderer on High with seed `101` and no HUD. Both approach shots and the 420 × 760 portrait use the follow camera. The close-ups and the adult at rest use review cameras. These earlier captures show the painted adult.
 
@@ -78,7 +78,7 @@ The export uses two meshes, 8,610 triangles and 291,892 bytes. In the paired 128
 
 These are Three.js captures on High with seed `101` at 960 × 540. The last view uses the normal game camera with the HUD hidden. The others use review cameras. Open [Under the oak.blend](Under%20the%20oak.blend) in Blender 4.5 for the editable pair. The [construction script](shelter_and_mustard.py) generates and packs the vein patterns and exports each model at its own origin before arranging them side by side.
 
-Adam’s September photograph guided the curled entrance of the [oak leaf](../../public/models/oak-leaf.glb). The April close-up supplied the lobes, raised midrib and weathered edges. The leaf curls along its midrib until the stalk end and tip rest in the litter. The arch is sized for the final instar. The two grounded ends have rounded collision boundaries that rotate with the leaf. Crawl through either opening and hold Hide to take cover. The photographs remain outside the repository.
+The project owner’s September photograph guided the curled entrance of the [oak leaf](../../public/models/oak-leaf.glb). The April close-up supplied the lobes, raised midrib and weathered edges. The leaf curls along its midrib until the stalk end and tip rest in the litter. The arch is sized for the final instar. The two grounded ends have rounded collision boundaries that rotate with the leaf. Crawl through either opening and hold Hide to take cover. The photographs remain outside the repository.
 
 For [garlic mustard](../../public/models/garlic-mustard.glb), the [RHS](https://www.rhs.org.uk/plants/41250/alliaria-petiolata/details) and [Minnesota Wildflowers](https://www.minnesotawildflowers.info/flower/garlic-mustard) informed the changing shape of the toothed leaves, white four-petalled flowers and slender upright fruit. Three additional pods near the ground let a hatchling feed. Only those lower pods disappear, one per bite. They share the cuckooflower’s `SiliqueArm` attachment convention.
 
@@ -90,7 +90,7 @@ The oak contains 4,452 triangles. The mustard contains 8,276 with one pod templa
 
 The first two captures use the same follow camera at 960 × 540 on High, with seed `101` and the HUD hidden. The others use closer review cameras. Compare [undisturbed moss](woodland-floor/moss.jpg) with [the caterpillar crossing it](woodland-floor/crossing.jpg) from the same angle.
 
-Adam’s May photograph informed the contrast between pale moss cushions and darker upright shoots. The September close-ups informed the curved needles and fine stalks. The spring woodland guided the pools of light and the broader leaves at the edge. Autumn and winter references supplied the folds and dark undersides of old litter. The originals stay outside the game and repository.
+The project owner’s May photograph informed the contrast between pale moss cushions and darker upright shoots. The September close-ups informed the curved needles and fine stalks. The spring woodland guided the pools of light and the broader leaves at the edge. Autumn and winter references supplied the folds and dark undersides of old litter. The originals stay outside the game and repository.
 
 [Blender’s floor script](floor.py) generates a seamless 1536 × 1536 [soil texture](../../public/models/woodland-floor.jpg) and a 512 × 512 [shared texture](../../public/models/floor-detail.png). The two moss types occupy the lower half and the two leaf silhouettes occupy the upper half. Run the floor command below to regenerate just these textures. The [Three.js ground cover](../../src/understory.ts) supplies the shape of each patch and places the rootlets at the fern crowns.
 
@@ -102,7 +102,7 @@ The ground remains level for collision and foot placement. Six samples along the
 
 The four close and angled views use review cameras in the Three.js scene. The phone layout shows the regular follow camera in a mobile Chromium viewport. Run the game with `?seed=101` to approach the same cuckooflower and fern. The Field Guide (**?**) contains the graphics settings.
 
-Open [First Light.blend](First%20Light.blend) in Blender 4.5. Switch to Material Preview to inspect the packed petal veins. The [plant script](first_light.py) samples flower surfaces and colour from [Silique](Silique.blend), which used Adam’s local photographs as references. The fern is a provisional woodland form. Its nine arches leave space around the solid crown for the final instar. A low side view of a local fern showing the base and a mature cuckooflower pod in profile would help refine both silhouettes.
+Open [First Light.blend](First%20Light.blend) in Blender 4.5. Switch to Material Preview to inspect the packed petal veins. The [plant script](first_light.py) samples flower surfaces and colour from [Silique](Silique.blend), which used the project owner’s local photographs as references. The fern is a provisional woodland form. Its nine arches leave space around the solid crown for the final instar. A low side view of a local fern showing the base and a mature cuckooflower pod in profile would help refine both silhouettes.
 
 The [flower](../../public/models/cuckooflower.glb) stores one bowed pod template. Keep its name `SiliqueArm`, base at the origin and tip one unit along local +Z (+Y after export). The game places three copies down low so the hatchling can feed from the ground. That height and the pull towards the mouth are gameplay choices. Each bite takes 20 frames at 24 fps. The [fern](../../public/models/fern.glb) uses a single vertex-coloured mesh. Both exports carry a `firstLight` marker to preserve authored origins and scale.
 
@@ -211,7 +211,7 @@ Select any camera in the Photography collection, then use View → Cameras → S
 
 ## Reference notes
 
-Adam’s seven photographs of local cuckooflowers informed the flowering stages, the range from white to lilac, the light through the petals, and the arrangement of eggs beneath the buds. The three eggs are a study of that particular observation. The [Woolhope Naturalists’ Field Club account](https://www.woolhopeclub.org.uk/system/files/documents/transaction/1886-1889-woolhope-club-transactions_3.pdf#page=127) informed the approximate 1.1 × 0.52 mm shell dimensions. The number of sculpted ridges is an artistic approximation.
+Seven photographs supplied by the project owner of local cuckooflowers informed the flowering stages, the range from white to lilac, the light through the petals, and the arrangement of eggs beneath the buds. The three eggs are a study of that particular observation. The [Woolhope Naturalists’ Field Club account](https://www.woolhopeclub.org.uk/system/files/documents/transaction/1886-1889-woolhope-club-transactions_3.pdf#page=127) informed the approximate 1.1 × 0.52 mm shell dimensions. The number of sculpted ridges is an artistic approximation.
 
 For the larva, the [Woodland Trust](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/animals/butterflies/orange-tip/) and [Onze Natuur](https://www.onzenatuur.be/soortenbank/oranjetipje) informed the lateral stripe and body profile. [Moorend Nature](https://www.moorendnature.com/photo_14511148.html) informed the rows of spots. [Kew](https://growwild.kew.org/plants/cuckoo-flower) and [UK Southwest](https://www.uksouthwest.net/wildflowers/brassicaceae/cardamine-pratensis.html) provided additional plant references.
 
@@ -438,3 +438,36 @@ She spans 1.3 times the Orange-tip and he 1.155 times. A true Swallowtail is nea
 The chrysalis is the green form. There is a brown form in life too, and the game shows its autumn and winter colour as a wash over the green one. The leaning angle, the time it takes to darken and the angle of the lid are artistic approximations.
 
 On High at 390 × 844 with shadows, three views of the flight with the whole fen drew 190,000 to 284,000 triangles in 48 to 75 calls. Phone performance is unmeasured.
+
+## The Wall Brown: the place
+
+| Model | Blender scene and study | Bytes | Triangles | Draws |
+| --- | --- | --- | --- | --- |
+| [Cock’s-foot](../../public/models/cocks-foot.glb) | [Scene](Cocks-foot.blend) · [Study](coast/cocks-foot.jpg) | 58,064 | 1,188 | 1 |
+| [Yorkshire-fog](../../public/models/yorkshire-fog.glb) | [Scene](Yorkshire-fog.blend) · [Study](coast/yorkshire-fog.jpg) | 68,620 | 1,174 | 1 |
+| [Winter tussock](../../public/models/tussock.glb) | [Scene](Tussock.blend) · [Study](coast/tussock.jpg) | 69,284 | 1,430 | 1 |
+| [Basking rock](../../public/models/coast-rock.glb) | [Scene](Coast%20rock.blend) · [Study](coast/coast-rock.jpg) | 18,944 | 484 | 1 for all |
+| [Wall Brown chrysalis](../../public/models/wall-brown-chrysalis.glb) | [Scene](Wall%20Brown%20chrysalis.blend) · [Study](coast/wall-brown-chrysalis.jpg) | 133,860 | 2,396 | 2 |
+| [Mouse-ear hawkweed](../../public/models/hawkweed.glb) | [Scene](Hawkweed.blend) · [Study](coast/hawkweed.jpg) | 57,708 | 930 | 1 |
+| [Male Stonechat](../../public/models/stonechat.glb) | [Scene](Stonechat.blend) · [Study](coast/stonechat.jpg) | 68,948 | 1,974 | 5 |
+
+The chrysalis uses one generated 384 × 512 picture. The other models use vertex colours. Draws exclude shadows. Rebuild in Blender 4.5 from this directory with the commands below. Each replaces the scene, study and game model. Save manual edits separately first.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P coast_plants.py -- cocks-foot yorkshire-fog tussock coast-rock hawkweed
+blender -b --factory-startup --python-exit-code 1 -P wall_life.py -- wall-brown-chrysalis stonechat
+```
+
+The [RHS account of cock’s-foot](https://www.rhs.org.uk/plants/5283/dactylis-glomerata/details) describes broad leaves and dense clusters of green spikelets. The model gathers these on one side of each stem and exaggerates the pale keel of each folded leaf so the food stands out on dry ground.
+
+[NatureSpot’s Yorkshire-fog](https://www.naturespot.org/species/yorkshire-fog) has pink at the base and in the young flower heads. Pale grey-green highlights suggest down on the leaves. The sprays are enlarged to keep the colour visible from above.
+
+The winter tussock takes its radius from [the layout](../../src/game/worldLayout.ts) and its arch from [the original grass](../../src/coast.ts). Eleven small crowns leave gaps in the straw. The [view through the roof](coast/tussock-cover.jpg) includes a 2.49 by 0.4 clearance gauge, seen only in the study.
+
+The rock follows [the cliff’s basking height](../../src/coast.ts). The broken bed of limestone and patches of ochre and grey lichen are invented. The level top extends beyond a radius of 0.35. Lichen shares edges with the rock, so the whole boulder can be instanced.
+
+[Butterfly Conservation Yorkshire](https://www.yorkshirebutterflies.org.uk/yorkshire-species/wall) describes the pupa hanging from its shelter. W. Düring’s [Mauerfuchs, pages 5–6](https://www.bund-rlp.de/fileadmin/rlp/Tiere_und_Pflanzen/Schmetterling/Schmetterlinge_W_Duering/Artenportraets_20/Mauerfuchs_2020.pdf#page=5) describes the rounded green case with small white projections and shows a fresh one in figure 18. The paired marks, yellow wing margins and fine veins are painted for a close view. Their spacing, the slant of the split and the angle of opening are artistic choices. There is no girdle. In the [open study](coast/wall-brown-open.jpg), `CaseLid` turns **+0.92 radians about local Z** in game coordinates. The hinge is at (0.135, −0.135, 0) and the tail at (0, 0.36, 0).
+
+[The Wildlife Trusts](https://www.wildlifetrusts.org/wildlife-explorer/wildflowers/mouse-ear-hawkweed) describe the lemon florets and downy spoon-shaped leaves. Four stems share one rosette to fit the game. Each carries one head with three rings of rays. The hairs and notches are enlarged, and `Bloom` marks the centre of the tallest head at (0, 1.35, 0).
+
+The male Stonechat follows the [RSPB account](https://www.rspb.org.uk/birds-and-wildlife/stonechat) for the dark head, white neck patches and rump, streaked back and orange breast. The spread of the flight feathers and the size of the wing patches favour recognition [from below](coast/stonechat-below.jpg) and [in a dive](coast/stonechat-dive.jpg). The five meshes share one material. Both wrists are children of the shoulders, at the pivots used by [the flight code](../../src/swoopBird.ts).

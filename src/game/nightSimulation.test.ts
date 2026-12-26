@@ -171,6 +171,24 @@ describe('the climb', () => {
     expect(sim.caterpillar.onEatenPlant).toBe(true);
   });
 
+  it('does not take hold again of a stem with nothing left on it, unless it is hunted', () => {
+    const { sim, night, seen, play, towards, onto } = newNight();
+    onto();
+    play(30, UP, () => sim.caterpillar.onEatenPlant);
+    play(20, DOWN, () => night.footing === 'ground');
+    play(1, STILL);
+    seen.length = 0;
+    const push = () => towards(night.stems[0]);
+    const beetle = sim.predator as { state: string };
+    play(3, push, () => beetle.state !== 'patrol' && beetle.state !== 'leave');
+    expect(seen).not.toContain('climbing');
+    play(3, () => {
+      beetle.state = 'warning';
+      return push();
+    }, () => night.footing === 'mount');
+    expect(night.footing).toBe('mount');
+  });
+
   it('lets go from high up, rolls into a ring and lies still', () => {
     const { sim, night, seen, play, onto } = newNight();
     onto();

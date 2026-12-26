@@ -10,7 +10,7 @@ import type { WorldLayout } from './worldLayout';
 const ACCEL_EASE = 8.0;
 const BRAKE_EASE = 16.0;
 const HIDE_BRAKE_EASE = 24.0;
-const GLADE_MARGIN = 0.55;
+export const GLADE_MARGIN = 0.55;
 
 /** Moves it over the ground, round whatever is in the way. Returns what it touched. */
 export function crawl(

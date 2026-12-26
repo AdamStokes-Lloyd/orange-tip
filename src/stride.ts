@@ -239,6 +239,14 @@ export function createStrideAnimator(model: Group) {
     pivot.position.sub(offset);
   }
 
+  /** Turns the head to one side, and the front of the body a little way after it. */
+  function shake(angle: number) {
+    for (const joint of spine) {
+      const share = Math.max(0, 1 - joint.distance / 0.5) ** 1.5;
+      if (share > 0) place(joint, turned.setFromAxisAngle(upwards, angle * share), carry.set(0, 0.05 * share, 0));
+    }
+  }
+
   /** From the last foot on the ground forwards, each part tips back a little more. */
   function rearUp(amount: number) {
     let up = 0;
@@ -300,6 +308,7 @@ export function createStrideAnimator(model: Group) {
     reset,
     animate,
     bend,
+    shake,
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(model);

@@ -92,6 +92,15 @@ describe('worldLayout & shelter fairness', () => {
     }
   });
 
+  it('puts nothing between the camera and the caterpillar at the start', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { plants, shelters } = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, seed);
+      for (const { x, z, id } of [...plants, ...shelters]) {
+        expect(z > 0.5 && z < 6 && Math.abs(x) < 0.8, `${id}, seed ${seed}`).toBe(false);
+      }
+    }
+  });
+
   it('guarantees deterministic layout, sufficient nutrition, and reachable shelters across 30 seeds', () => {
     const layoutA = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);
     const layoutB = createWorldLayout(ORANGE_TIP_SPECIES, WOODLAND_EDGE_HABITAT, 42);
@@ -319,6 +328,7 @@ describe('GameSimulation physics, stealth, and anti-exploit guarantees', () => {
       subject: () => ({ centre: new Vector3(), yaw: 0, size: 1 }),
       setShowThrough: () => {},
       resetTrail: () => {},
+      shakeHead: () => {},
       update: () => {},
       dispose: () => {},
     };
