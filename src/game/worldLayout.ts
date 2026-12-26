@@ -41,6 +41,16 @@ export interface Pool {
   radius: number;
 }
 
+/** A bare rock in the grass. It holds the warmth of the sun, and a butterfly can sit on top. */
+export interface Rock {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+  rotation: number;
+}
+
 export interface ShelterInstance {
   id: string;
   kind: ShelterKind;
@@ -87,6 +97,8 @@ export interface WorldLayout {
   colliders: WorldCollider[];
   /** None in most places. */
   pools: Pool[];
+  /** None in most places. */
+  rocks: Rock[];
 }
 
 type PlacedCircle = { x: number; z: number; r: number };
@@ -102,10 +114,14 @@ const STALK_HEIGHT: Record<PlantKind, number> = {
   knapweed: 1.6,
   milk_parsley: 1.8,
   ragged_robin: 1.4,
+  cocks_foot: 1.5,
+  yorkshire_fog: 1.3,
+  hawkweed: 1.1,
 };
 
 const FERN_COVER_RADIUS = 1.85;
 const OAK_COVER_RADIUS = 1.65;
+const TUSSOCK_COVER_RADIUS = 1.35;
 const OAK_END_OFFSET = 1.37;
 const OAK_END_RADIUS = 0.26;
 export const OAK_OPENING_HALF_WIDTH = OAK_END_OFFSET - OAK_END_RADIUS;
@@ -195,6 +211,9 @@ export function createWorldLayout(
   if (habitat.shelterCount === 0) plantTufts(rand, species, habitat, plants, occupied);
   else placeCoverAndFood(rand, species, habitat, stemAngle, pupationStem, plants, shelters, occupied);
 
+  if (habitat.tussocks) placeTussocks(rand, habitat.tussocks, habitat, shelters, occupied);
+  const rocks = habitat.rocks ? placeRocks(rand, habitat.rocks, habitat, occupied) : [];
+
   // Place non-host wildflowers (Meadow Buttercups) as realistic distractions.
   for (let i = 0; i < habitat.distractorCount; i++) {
     const distractor =
@@ -229,7 +248,7 @@ export function createWorldLayout(
   // Generate deterministic perimeter bushes cleanly outside the playable glade so
   // visuals and boundary collisions match with zero clipping.
   const bushes = buildPerimeterBushes(habitat.gladeRadius, seed ^ 0x51a7);
-  const colliders = buildColliders(plants, shelters, pupationStem, bushes, pools);
+  const colliders = buildColliders(plants, shelters, pupationStem, bushes, pools, rocks);
 
   return {
     seed,
@@ -240,7 +259,48 @@ export function createWorldLayout(
     bushes,
     colliders,
     pools,
+    rocks,
   };
+}
+
+/** Evenly spread, so that there is a way to one from anywhere, but it is a walk. */
+function placeTussocks(
+  rand: () => number,
+  count: number,
+  habitat: HabitatConfig,
+  shelters: ShelterInstance[],
+  occupied: PlacedCircle[],
+) {
+  const most = habitat.gladeRadius - 2.4;
+  for (let i = 0; i < count; i++) {
+    const out = i === 0 ? 4.4 : Math.sqrt(25 + ((i + 0.3) / count) * (most ** 2 - 25));
+    const at = placeNearAngle(rand, 0.35 + i * 2.39996, out - 1.2, out + 1.2, TUSSOCK_COVER_RADIUS, most, occupied);
+    if (!at) continue;
+    shelters.push(makeShelter(`shelter-${shelters.length}`, 'tussock', at.x, at.z, rand() * Math.PI * 2));
+    occupied.push({ ...at, r: TUSSOCK_COVER_RADIUS + 0.2 });
+  }
+}
+
+function placeRocks(
+  rand: () => number,
+  count: number,
+  habitat: HabitatConfig,
+  occupied: PlacedCircle[],
+): Rock[] {
+  const rocks: Rock[] = [];
+  const most = habitat.gladeRadius - 1.8;
+  // Leaves the first view of the caterpillar clear, from the camera behind it.
+  const clear = [...occupied, { x: 0, z: 4.5, r: 2.6 }];
+  for (let i = 0; i < count; i++) {
+    const radius = 0.7 + 0.45 * rand();
+    const out = Math.sqrt(16 + ((i + 0.5) / count) * (most ** 2 - 16));
+    const at = placeNearAngle(rand, 1.6 + i * 2.39996, out - 1.5, out + 1.5, radius + 0.5, most, clear);
+    if (!at) continue;
+    rocks.push({ id: `rock-${rocks.length}`, ...at, radius, height: radius * (0.8 + 0.3 * rand()), rotation: rand() * Math.PI * 2 });
+    occupied.push({ ...at, r: radius + 0.6 });
+    clear.push({ ...at, r: radius + 0.6 });
+  }
+  return rocks;
 }
 
 /** Far enough apart, and from the edge, that there is always a way round. */
@@ -472,7 +532,7 @@ function plantTufts(
 export function openOut(
   layout: WorldLayout,
   species: SpeciesConfig,
-  { radius, plants, shelters, flowers = 0, pools = 0 }: NonNullable<HabitatConfig['range']>,
+  { radius, plants, shelters, flowers = 0, pools = 0, rocks = 0 }: NonNullable<HabitatConfig['range']>,
 ): WorldLayout {
   const rand = mulberry32(layout.seed ^ 0x3007);
   const occupied: PlacedCircle[] = [];
@@ -483,6 +543,7 @@ export function openOut(
     plants: [...layout.plants],
     shelters: [...layout.shelters],
     pools: [...layout.pools],
+    rocks: [...layout.rocks],
   };
   // A turn of the golden angle at a time spreads them evenly, with no rows.
   const spot = (i: number, count: number, r: number) => {
@@ -496,6 +557,13 @@ export function openOut(
     if (!at) continue;
     occupied.push({ ...at, r: r + 0.6 });
     wide.pools.push({ id: `far-pool-${i}`, ...at, radius: r });
+  }
+  for (let i = 0; i < rocks; i++) {
+    const r = 0.8 + 0.8 * rand();
+    const at = spot(i + 0.15, rocks, r + 1.4);
+    if (!at) continue;
+    occupied.push({ ...at, r: r + 1.4 });
+    wide.rocks.push({ id: `far-rock-${i}`, ...at, radius: r, height: r * (0.75 + 0.35 * rand()), rotation: rand() * Math.PI * 2 });
   }
   for (let i = 0; i < plants; i++) {
     const kind = species.hostPlants[i % species.hostPlants.length];
@@ -535,7 +603,8 @@ export function openOut(
     const at = spot(i + 0.5, shelters, 2.2);
     if (!at) continue;
     occupied.push({ ...at, r: 2.2 });
-    wide.shelters.push(makeShelter(`far-shelter-${i}`, 'fern', at.x, at.z, rand() * Math.PI * 2));
+    const kind = layout.shelters[0]?.kind === 'tussock' ? 'tussock' : 'fern';
+    wide.shelters.push(makeShelter(`far-shelter-${i}`, kind, at.x, at.z, rand() * Math.PI * 2));
   }
   return wide;
 }
@@ -676,7 +745,8 @@ function makeShelter(
   z: number,
   rotation: number,
 ): ShelterInstance {
-  const coverRadius = kind === 'fern' ? FERN_COVER_RADIUS : OAK_COVER_RADIUS;
+  const coverRadius =
+    kind === 'fern' ? FERN_COVER_RADIUS : kind === 'tussock' ? TUSSOCK_COVER_RADIUS : OAK_COVER_RADIUS;
   return { id, kind, x, z, rotation, coverRadius };
 }
 
@@ -714,8 +784,13 @@ function buildColliders(
   pupationStem: PupationStem,
   bushes: readonly PerimeterBush[],
   pools: readonly Pool[],
+  rocks: readonly Rock[],
 ): WorldCollider[] {
   const colliders: WorldCollider[] = [];
+
+  for (const { id, x, z, radius, height } of rocks) {
+    colliders.push({ id, kind: 'rock', x, z, radius, height });
+  }
 
   for (const { id, x, z, radius } of pools) {
     colliders.push({ id, kind: 'pool', x, z, radius, height: 0 });
@@ -733,7 +808,7 @@ function buildColliders(
   }
 
   for (const { id, kind, x, z, rotation } of shelters) {
-    if (kind === 'fern') {
+    if (kind === 'fern' || kind === 'tussock') {
       colliders.push({ id, kind: 'shelter_crown', x, z, radius: 0.16, height: 1.35 });
       continue;
     }

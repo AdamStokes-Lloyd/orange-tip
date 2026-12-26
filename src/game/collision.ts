@@ -8,6 +8,7 @@ export type ColliderKind =
   | 'shelter_crown'
   | 'bush'
   | 'pool'
+  | 'rock'
   | 'boundary';
 
 export interface WorldCollider {

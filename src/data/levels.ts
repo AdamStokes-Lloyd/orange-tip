@@ -5,6 +5,8 @@
 import {
   BOG_ASPHODEL,
   BRAMBLE,
+  COAST_HABITAT,
+  COCKS_FOOT,
   COMMON_WASP,
   CUCKOOFLOWER,
   DOWNLAND_HABITAT,
@@ -12,6 +14,7 @@ import {
   FEN_HABITAT,
   GARLIC_MUSTARD,
   GROUND_BEETLE,
+  HAWKWEED,
   HEATHER,
   KNAPWEED,
   MARBLED_WHITE_SPECIES,
@@ -21,9 +24,12 @@ import {
   ORANGE_TIP_SPECIES,
   RAGGED_ROBIN,
   RED_FESCUE,
+  STONECHAT,
   STRETCH_SPIDER,
   SWALLOWTAIL_SPECIES,
+  WALL_BROWN_SPECIES,
   WOODLAND_EDGE_HABITAT,
+  YORKSHIRE_FOG,
   type HabitatConfig,
   type SpeciesConfig,
 } from './species';
@@ -90,14 +96,23 @@ export interface Level {
   guide: readonly GuideNote[];
   /** Added to the journal once she has laid her eggs. */
   journalNote: string;
+  /** Models that can be turned about and looked at from its journal page. */
+  study?: StudyModels;
 }
 
-/** A page that is still blank. It says what is on the way and cannot be played. */
+export interface StudyModels {
+  male: string;
+  female: string;
+  caterpillar: string;
+}
+
+/** A journal page for a future level. Its models can be studied before it is playable. */
 export interface UpcomingLevel {
   number: number;
   commonName: string;
   scientificName: string;
   place: string;
+  preview?: StudyModels;
 }
 
 const ORANGE_TIP: Level = {
@@ -445,7 +460,103 @@ const SWALLOWTAIL: Level = {
     'In Britain the Swallowtail breeds only in the Norfolk Broads. Its chrysalis can live through a spell under water.',
 };
 
-export const LEVELS: readonly Level[] = [ORANGE_TIP, EMPEROR_MOTH, MARBLED_WHITE, SWALLOWTAIL];
+const WALL_BROWN: Level = {
+  id: 'wall_brown',
+  number: 5,
+  wings: 'Butterfly',
+  species: WALL_BROWN_SPECIES,
+  habitat: COAST_HABITAT,
+  place: 'Sea Cliffs',
+  songs: { crawl: 'autumn', flight: 'spring' },
+  intro: `
+    Winter is coming to the cliff-top, and you will be awake for all of it. Eat <strong>fresh green
+    grass</strong> where the <strong>sun</strong> falls. When the cold comes, hold <strong>Hide</strong>
+    in a straw-coloured <strong>tussock</strong> to stay warm. Then fly as a male: bask on the rocks, see
+    off your rivals, and find a female.`,
+  words: {
+    food: 'fresh green grass',
+    shelter: 'a straw-coloured tussock',
+    blend: 'the grass',
+    eggSite: 'the grass',
+    takeOff: 'May on the cliffs. Your wings are dry. Find a rock in the sun and warm them!',
+    climbing: 'Up the stem, to hang head down from a pad of silk…',
+    photo: 'She must be close by. Tap the camera for a photo of him to keep in your journal.',
+  },
+  flight: {
+    badge: 'Rivals',
+    meter: 'Energy',
+    flowers: 'a yellow flower',
+    counted: 'Rivals seen off',
+    wonTitle: 'Low Over the Hot Ground',
+    done: 'Found her',
+  },
+  guide: [
+    {
+      swatch: 'fresh-grass',
+      name: `${COCKS_FOOT.commonName} and ${YORKSHIRE_FOG.commonName}`,
+      scientificName: `${COCKS_FOOT.scientificName}, ${YORKSHIRE_FOG.scientificName}`,
+      text: 'Two of the grasses it eats. Look for soft green tufts among the short turf.',
+    },
+    {
+      swatch: 'sun-pool',
+      name: 'Pools of sun',
+      text: 'The sunny gaps between the clouds drift over the cliff. Keep up with them: warmth keeps you quick.',
+    },
+    {
+      swatch: 'tussock',
+      name: 'Tussock',
+      text: 'An old, straw-coloured clump. Hold <strong>Hide</strong> (or <strong>Space</strong>) inside one to curl up out of the frost.',
+    },
+    {
+      swatch: 'wall-larva',
+      name: 'Caterpillar',
+      text: 'Green with pale lines, and very hard to see along a blade of grass. It does not sleep through the winter: it feeds whenever the weather is mild.',
+    },
+    {
+      swatch: 'stonechat',
+      name: STONECHAT.commonName,
+      scientificName: STONECHAT.scientificName,
+      text: `${STONECHAT.fieldNote} Stop beside some grass and hold <strong>Hide</strong>.`,
+    },
+    {
+      swatch: 'yellow',
+      name: HAWKWEED.commonName,
+      scientificName: HAWKWEED.scientificName,
+      text: 'No use to the caterpillar, but the butterfly drinks from its yellow flowers.',
+    },
+    {
+      swatch: 'rock',
+      name: 'Sunny rocks',
+      text: 'Let go of the stick above one to bask with your wings open. Cold wings are slow.',
+    },
+    {
+      swatch: 'wall-male',
+      name: 'Wall Brown, male',
+      scientificName: WALL_BROWN_SPECIES.scientificName,
+      text: 'Bright orange, with a dark band of scent scales across each front wing. Other males look just the same. Fly right up to one to send him off.',
+    },
+    {
+      swatch: 'wall-female',
+      name: 'Wall Brown, female',
+      text: 'Paler, and without the dark band. She sits low in the grass, so fly low to find her.',
+    },
+  ],
+  journalNote:
+    'The caterpillar feeds through mild spells all winter. Walls were once common inland, but most in Britain now live near the coast.',
+  study: {
+    male: 'butterfly.wall_brown_male',
+    female: 'butterfly.wall_brown_female',
+    caterpillar: 'caterpillar.wall_brown',
+  },
+};
+
+export const LEVELS: readonly Level[] = [
+  ORANGE_TIP,
+  EMPEROR_MOTH,
+  MARBLED_WHITE,
+  SWALLOWTAIL,
+  WALL_BROWN,
+];
 
 export const UPCOMING_LEVELS: readonly UpcomingLevel[] = [];
 

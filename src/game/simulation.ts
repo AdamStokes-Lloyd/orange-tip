@@ -26,6 +26,7 @@ import { createSpiders, type Spider } from './spiders';
 import type { GrassStem } from './stems';
 import type { SwoopState } from './swoop';
 import { createWasp, type PredatorSimState } from './wasp';
+import { createWinter, type WinterAct, type WinterState } from './winter';
 import {
   createWorldLayout,
   type PlantInstance,
@@ -154,6 +155,11 @@ export type GameEvent =
   | { type: 'horn_worked' }
   | { type: 'rain_starts' }
   | { type: 'rain_stops' }
+  // And these to one that is awake all winter.
+  | { type: 'season'; act: WinterAct }
+  | { type: 'frost_coming' }
+  | { type: 'thaw'; safe: boolean }
+  | { type: 'chilled' }
   | { type: 'game_over' };
 
 export interface GameSimulation {
@@ -175,6 +181,8 @@ export interface GameSimulation {
   readonly night: NightState | null;
   /** Null everywhere but in the fen. */
   readonly fen: FenState | null;
+  /** Null for any that does not have to keep warm. */
+  readonly winter: WinterState | null;
   start(): void;
   reset(newSeed?: number): void;
   step(dt: number, input: SimInput): GameEvent[];
@@ -236,6 +244,7 @@ export function createGameSimulation(
   const spiders = species.horn ? createSpiders(species.predator, species.horn, layout) : null;
   const wasp = spiders ?? createWasp(species.predator, layout);
   const horn = species.horn ? createHorn(species.horn) : null;
+  const winter = species.winter ? createWinter(species.winter, habitat.gladeRadius, seed) : null;
   let showers: Showers | null = habitat.showers ? createShowers(habitat.showers, seed) : null;
   const stats: RunStats = createInitialStats();
   const fen: FenState | null =
@@ -263,6 +272,7 @@ export function createGameSimulation(
     caterpillar.hornOut = false;
     wasp.reset(layout);
     horn?.reset();
+    winter?.reset(newSeed);
     if (habitat.showers) showers = createShowers(habitat.showers, newSeed);
     Object.assign(stats, createInitialStats());
   }
@@ -302,6 +312,7 @@ export function createGameSimulation(
       // A little crawl wave while the scripted climb is underway. Position is
       // set above; this speed is only for the inchworm visual.
       caterpillar.speed = progress < PUPATION_CLIMB_END ? 0.55 : 0;
+      winter?.step(dt, caterpillar, false, () => {});
 
       wasp.fly(dt);
       if (pupationTimer >= PUPATION_DURATION) {
@@ -325,6 +336,10 @@ export function createGameSimulation(
     }
 
     if (horn) input = useHorn(dt, input, events);
+    if (winter) {
+      const { pace } = winter;
+      input = { ...input, wishX: input.wishX * pace, wishZ: input.wishZ * pace };
+    }
     updateCaterpillarMovement(dt, input, events);
     updateShelterState(dt, input.hideHeld, events);
     updateFeeding(dt, events);
@@ -332,7 +347,8 @@ export function createGameSimulation(
     updatePupationCheck(events);
 
     if (phase === 'playing' || phase === 'ready_to_pupate') {
-      updatePredator(dt, events);
+      if (winter) updateWinter(dt, events);
+      else updatePredator(dt, events);
     }
 
     return events;
@@ -413,7 +429,8 @@ export function createGameSimulation(
       (!!horn || layout.plants.some(
         (plant) =>
           plant.isHost &&
-          plant.bitesRemaining > 0 &&
+          // Stretched out along a blade of grass, it hardly shows, eaten or not.
+          (plant.bitesRemaining > 0 || !!winter) &&
           Math.hypot(caterpillar.x - plant.x, caterpillar.z - plant.z) <= plant.radius,
       ));
   }
@@ -466,7 +483,7 @@ export function createGameSimulation(
         return;
       }
       caterpillar.isMunching = true;
-      caterpillar.munchProgress += dt / MUNCH_DURATION;
+      caterpillar.munchProgress += (dt / MUNCH_DURATION) * (winter?.pace ?? 1);
 
       if (caterpillar.munchProgress >= 1 - 1e-9) {
         // Keep the fraction of this frame spent on the next bite.
@@ -583,22 +600,36 @@ export function createGameSimulation(
       } else if (outcome === 'dodged') {
         stats.strikesDodged += 1;
         events.push({ type: 'predator_dodged' });
-      } else {
-        caterpillar.vitality = Math.max(0, caterpillar.vitality - 1);
-        caterpillar.graceTimer = GRACE_DURATION;
-        stats.hitsTaken += 1;
-        events.push({
-          type: 'player_hit',
-          vitalityRemaining: caterpillar.vitality,
-        });
-        if (caterpillar.vitality <= 0) {
-          phase = 'caught';
-          // Nothing counts this down once play stops, and the larva blinks while it runs.
-          caterpillar.graceTimer = 0;
-          events.push({ type: 'game_over' });
-        }
-      }
+      } else hurt(events);
     }, about ?? undefined);
+  }
+
+  /** Takes one of its lives, and says so. */
+  function hurt(events: GameEvent[]) {
+    caterpillar.vitality = Math.max(0, caterpillar.vitality - 1);
+    caterpillar.graceTimer = GRACE_DURATION;
+    stats.hitsTaken += 1;
+    events.push({
+      type: 'player_hit',
+      vitalityRemaining: caterpillar.vitality,
+    });
+    if (caterpillar.vitality <= 0) {
+      phase = 'caught';
+      // Nothing counts this down once play stops, and the larva blinks while it runs.
+      caterpillar.graceTimer = 0;
+      events.push({ type: 'game_over' });
+    }
+  }
+
+  function updateWinter(dt: number, events: GameEvent[]) {
+    winter!.step(dt, caterpillar, true, (news) => {
+      if (news.type === 'hurt') hurt(events);
+      else if (news.type === 'act') events.push({ type: 'season', act: news.act });
+      else {
+        if (news.type === 'bird_missed') stats.strikesDodged += 1;
+        events.push(news);
+      }
+    });
   }
 
   return {
@@ -635,6 +666,7 @@ export function createGameSimulation(
     get fen() {
       return fen;
     },
+    winter: winter?.state ?? null,
     start() {
       if (phase === 'title') {
         phase = 'playing';

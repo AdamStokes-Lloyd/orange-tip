@@ -21,7 +21,7 @@ import { ramp } from './game/seasons';
 
 export type Sex = 'female' | 'male';
 /** Butterflies close their wings over their backs to rest. These moths leave them open. */
-export type Kind = 'butterfly' | 'emperor' | 'marbled' | 'swallowtail';
+export type Kind = 'butterfly' | 'emperor' | 'marbled' | 'swallowtail' | 'wall';
 
 export interface ButterflyPose {
   x: number;
@@ -42,7 +42,7 @@ export interface ButterflyPose {
   drinking?: boolean;
   /** A beat of her wings as she drinks: -1 for the left, 1 for the right, fading to 0. */
   beat?: number;
-  /** 1 to hold her wings shut at rest, in the rain. Only the Swallowtail ever rests with them open. */
+  /** 1 to hold her wings shut at rest, in the rain. The Swallowtail and Wall can bask with them open. */
   shut?: number;
   /** How strongly a moth's antennae are stirred by a scent, 0 to 1. */
   smelling?: number;
@@ -91,6 +91,7 @@ export function createButterflyVisual(
     if (index === undefined || !weights) return;
     return (amount: number) => { weights[index] = amount; };
   }
+  const wall = kind === 'wall';
   const great = kind === 'swallowtail';
   const size = great && !placeholder ? GREAT[sex] : 1;
   const beats = great ? GREAT_BEATS : BEATS_PER_SECOND;
@@ -148,11 +149,11 @@ export function createButterflyVisual(
       sip += ((pose.drinking ? rest : 0) - sip) * (1 - Math.exp(-10 * dt));
       const inAir = flap * (1 - soar) + held * soar;
       // The Swallowtail basks with her great wings open, and shuts them to climb or in the rain.
-      if (great) {
-        const wanted = Math.max(pose.shut ?? 0, ramp(pose.climb, 0, 0.8));
+      if (great || wall) {
+        const wanted = Math.max(pose.shut ?? (wall && pose.drinking ? 1 : 0), ramp(pose.climb, 0, 0.8));
         shut += (wanted - shut) * (1 - Math.exp(-3.5 * dt));
       }
-      const basking = 0.36 + 0.34 * ease;
+      const basking = wall ? 0.12 + 0.18 * ease : 0.36 + 0.34 * ease;
       // She never settles to drink: her wings go on beating.
       const feeding = great ? sip : 0;
       const flutter = 0.5 + 0.27 * Math.sin(time * 25 + 1.2 * Math.sin(time * 1.7) + startPhase);
@@ -186,7 +187,8 @@ export function createButterflyVisual(
         if (wing.fore && wing.hind) {
           // Tuck the forewing between the two marbled hindwings at rest.
           const fold = rest * (1 - 0.058 * ease) * shut * (1 - feeding);
-          wing.fore.rotation.y = -wing.side * (basks ? 0.14 : 1.155) * fold;
+          // The Wall leaves its orange forewing and large eye in sight above the hindwing.
+          wing.fore.rotation.y = -wing.side * (basks ? 0.14 : wall ? 0.72 : 1.155) * fold;
           wing.hind.rotation.y = -wing.side * (basks ? 0 : 0.36) * fold;
           const flex = beating * (0.5 + 0.5 * Math.cos(phase)) + wing.stroke * 0.8;
           wing.flexFore?.(flex);

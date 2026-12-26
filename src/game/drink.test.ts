@@ -22,7 +22,8 @@ describe.each(levels)('a tired butterfly in $id', (level) => {
     const sim = createFlightSimulation(level.species, level.habitat, 3);
     for (let t = 0; t < 2; t += DT) sim.step(DT, CIRCLE);
     expect(sim.drink).toBeNull();
-    expect(sim.hint).toBeNull();
+    // A cold male's arrow points to a rock in the sun instead.
+    if (!sim.territory) expect(sim.hint).toBeNull();
   });
 
   it('reaches a drink in time by going only where the arrow points', () => {

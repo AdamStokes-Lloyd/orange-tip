@@ -714,6 +714,7 @@ export function createNightSimulation(
     },
     stats,
     fen: null,
+    winter: null,
     night: {
       clock,
       bird: bird.state,

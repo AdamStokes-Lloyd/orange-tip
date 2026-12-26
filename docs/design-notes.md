@@ -263,24 +263,42 @@ Adam's idea, 25 December 2026. The level mechanic is hover-to-feed, which adds a
 
 Unlike butterflies, which land to drink, the adult hovers in mid-air with its long proboscis in the flower. The player holds steady inside a small sweet spot in front of the flower while breezes nudge them. Hovering drains energy quickly, so it must feed often. The [species list](species-list.md) already has this as “Hover to feed”.
 
-It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws. A Wall Brown could share that coastal setting. See [below](#later-wall-brown-coastal-level).
+It is a day-flying summer migrant to the UK, so it suits a sunny garden or coastal level, a contrast with the dusk [Elephant Hawk-moth](#later-elephant-hawk-moth-level). Caterpillars feed on bedstraws. A Wall Brown could share that coastal setting. See [below](#the-wall-brown-level).
 
 This is parked beside the other later levels. Version 1 stays the spring woodland clearing.
 
-## Later: Wall Brown coastal level
+## The Wall Brown level
 
-Adam's first quick idea, 25 December 2026. He had already planned a coastal level, and suggests the Wall Brown for it.
+**Level five**, on sea cliffs. This is a rough playable version from 25 December 2026: the rules and the place are built in code to try them out, before the grasses, tussocks, rocks, chrysalis and bird get detailed models. The caterpillar and both butterflies are already modelled.
 
-The mechanic is to bask on sun-warmed rocks to build warmth, alongside feeding. A warmth meter rises while the butterfly basks with its wings open, and falls in shade or when a cloud passes. Warmth enables flight, while nectar keeps energy up, so the player juggles two needs.
+**What it does in life**, and so in the game ([UK Butterflies](https://www.ukbutterflies.co.uk/species.php?species=megera), [Wildlife Gardening Forum](https://wlgf.org/wildlife/arthropods/insects/butterflies-and-moths/butterflies/browns/wall/), [Butterfly Conservation](https://butterfly-conservation.org/butterflies/wall), [Butterfly Conservation Yorkshire](https://www.yorkshirebutterflies.org.uk/yorkshire-species/wall)):
 
-That fits the real species: Wall Browns bask on rocks, walls and bare ground, and the coast is now their UK stronghold. Caterpillars feed on grasses, so the habitat could be coastal grassland with rocky outcrops. It could share the coastal setting already noted for the [Hummingbird Hawk-moth](#later-hummingbird-hawk-moth-level).
+- The caterpillar moults only three times. It passes the winter in its third skin, about 13 mm long, and feeds whenever the weather is mild.
+- By day it rests in a straight line along the grass.
+- The chrysalis hangs head down from a pad of silk for about two weeks. The first butterflies fly in May and June.
+- In cool weather a male basks on bare ground, paths and walls, and flies up at rivals and passing females. Two males spiral up together, and drop back a few seconds later.
+- In hot weather he gives up basking, and flies "fast and low over the ground, seeking out females". This is the line that gave Adam the idea for the flight.
+- He has a dark band of scent scales across each front wing. She has not.
+- It has gone from much of inland Britain. One idea is that [warm autumns bring on an extra brood](https://www.butterfly-conservation.org/news-and-blog/has-warming-weather-wrong-footed-the-wall) that runs out of time before winter. It is not proven, so the game only says that nobody is quite sure why.
 
-**Chosen for level five** on the evening of 25 December 2026. Adam's idea for the end of the flight comes from a line Adam found: "In hot weather, males patrol fast and low over the ground, seeking out females. In cooler weather, they bask on rocks." So the player is a male, and the day warms up around him:
+**The caterpillar's rule: a winter awake.** Every other caterpillar so far skips the winter.
 
-1. **Cool:** bask on the rocks, and make short flights between them while juggling warmth and energy.
-2. **Hot:** the temperature rises, basking is no longer needed, and he flies fast and low over the ground to find a female.
+1. **Autumn:** wide pools of sun drift over the cliff. The warmth bar only has to be noticed.
+2. **Winter:** mild spells to eat in, then a warning as the sun goes in, then a frost. It must be curled up in a tussock by then. Each frost bites only once, so staying out for one is never the end.
+3. **Spring:** the cold is over, and a bird is watching instead. Stopping beside grass hides it.
 
-To settle in a research run before building: the source of that line, and a rule for the caterpillar half, which has none yet. Eating grass alone would be too close to the Marbled White. Version 1 stays the spring woodland clearing.
+**The flight's rule: warmth beside energy.** Three rivals come one after another. Cold wings cannot keep up with them, so he has to bask on a sunny rock first, and each climb costs him some of the warmth. After the third the clouds clear, the bar goes away, and he flies faster and lower to find a female by the flash of her wings. After 18 seconds an arrow shows the way.
+
+**What is the game's own idea, and not a fact:**
+
+- Sheltering in a tussock. No source says where the caterpillar goes in a frost.
+- The Stonechat. No source names a predator of this caterpillar. It is a fair guess: it lives [on the coast in winter](https://www.bto.org/understanding-birds/birdfacts/stonechat), drops on insects from a perch, and [feeds its chicks many caterpillars](https://link.springer.com/article/10.1007/s10336-007-0269-3).
+- Needing to be warm to win. Butterflies do need warm muscles to fly well, but nobody was found to have tested it in rival Walls.
+- It eats mostly at night in life, and by day in the game, where the sun is the point.
+
+**How long it takes:** a make-believe player who does as the screen says is done in about 3½ minutes, with about 2 for the caterpillar. One who takes no notice of the frosts is usually caught by the third.
+
+**Still to do:** detailed models for the grasses, tussocks, rocks, hawkweed, chrysalis and Stonechat, sounds of the sea and the wind, and the numbers once Adam has played it.
 
 ## Later: adult stage — flight energy and finding the host plant
 

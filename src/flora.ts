@@ -15,6 +15,7 @@ import {
   DodecahedronGeometry,
   DoubleSide,
   Group,
+  LatheGeometry,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -25,6 +26,7 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   TubeGeometry,
+  Vector2,
   Vector3,
   type Material,
   type Scene,
@@ -46,6 +48,7 @@ import { bogAsphodel, brambleBush, heatherBush, outOfFlower } from './moorPlants
 import { clearSight, keepInSight } from './clearSight';
 import { buildCocoon } from './cocoon';
 import { inBud, PARSLEY_FROND, takeSedge, wholeParsley } from './milkParsley';
+import { freshTuft, hawkweedPlant, tussock } from './coast';
 import { dryStalk, fescueTuft, knapweedPlant } from './downlandPlants';
 import { milkParsley, raggedRobin } from './fenPlants';
 import { thinNearLens } from './fadeIn';
@@ -232,6 +235,8 @@ export function createFloraVisuals(
       else if (kind === 'knapweed') shapes = [knapweedPlant()];
       else if (kind === 'milk_parsley') shapes = [milkParsley()];
       else if (kind === 'ragged_robin') shapes = [raggedRobin()];
+      else if (kind === 'cocks_foot' || kind === 'yorkshire_fog') shapes = [freshTuft(kind)];
+      else if (kind === 'hawkweed') shapes = [hawkweedPlant()];
       else shapes = [kind === 'bramble' ? brambleBush(!spring) : bogAsphodel(!spring)];
       moorGeos.set(kind, shapes);
     }
@@ -390,6 +395,8 @@ export function createFloraVisuals(
   }
 
   const deadFronds = new Map<MeshLambertMaterial, MeshLambertMaterial>();
+  let tussockGeo: BufferGeometry | null = null;
+  let tussockMat: MeshLambertMaterial | null = null;
   // Shelters: stationary shade disc on the moss + high-clearance swaying foliage canopy.
   const shelterSwayGroups: {
     canopy: Group;
@@ -423,6 +430,10 @@ export function createFloraVisuals(
         fernCrownMat,
         fernMat,
       );
+    } else if (shelter.kind === 'tussock') {
+      tussockGeo ??= tussock(shelter.coverRadius);
+      tussockMat ??= new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+      canopy.add(new Mesh(tussockGeo, tussockMat));
     } else {
       const bark = shelter.kind === 'birch_bark';
       const leaf = new Mesh(oakCanopyGeo, bark ? birchBarkMat : oakLeafMat);
@@ -692,6 +703,8 @@ export function createFloraVisuals(
       goneOver?.dispose();
       for (const geo of wholeGeos.values()) geo.dispose();
       for (const material of deadFronds.values()) material.dispose();
+      tussockGeo?.dispose();
+      tussockMat?.dispose();
       coloured.dispose();
       bellMat.dispose();
       birchBarkMat.map?.dispose();
@@ -1171,6 +1184,7 @@ function buildPupationStem(
 
   const cocoon = pupa === 'cocoon' ? buildCocoon(assets.instantiate('cocoon.emperor')) : null;
   const loose = pupa === 'loose' ? buildLooseCase(assets) : null;
+  const hanging = pupa === 'hanging';
   const customChrysalis = cocoon || loose ? null : assets.instantiate(models.chrysalis);
   let lid: Mesh | null = null;
 
@@ -1189,6 +1203,17 @@ function buildPupationStem(
     owned.push(loose, moss);
   } else if (customChrysalis) {
     chrysalis.add(customChrysalis);
+  } else if (hanging) {
+    // A plain stand-in until it has a model: head down, held only by its tail.
+    const green = new MeshLambertMaterial({ color: 0x6fae45, emissive: 0x24421a, emissiveIntensity: 0.25 });
+    const turned = (points: [number, number][]) =>
+      new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), 14);
+    const tail = turned([[0.145, -0.04], [0.135, 0.06], [0.1, 0.18], [0.05, 0.28], [0.018, 0.34], [0, 0.36]]);
+    const head = turned([[0, -0.32], [0.05, -0.31], [0.1, -0.24], [0.135, -0.12], [0.145, 0]]);
+    lid = new Mesh(head, green);
+    lid.position.y = -0.04;
+    chrysalis.add(new Mesh(tail, green), lid);
+    owned.push(tail, head, green);
   } else {
     const chrysalisMat = new MeshLambertMaterial({
       color: 0x86ab5e,
@@ -1253,7 +1278,7 @@ function buildPupationStem(
     beaconRing,
     beaconGlow,
     chrysalis,
-    lean: CHRYSALIS_LEAN,
+    lean: hanging ? 0.22 : CHRYSALIS_LEAN,
     /**
      * From the soft shape under the shed skin (0) to the finished thorn (1). It
      * starts out as big as the caterpillar, and where it was, so nothing jumps.
@@ -1292,7 +1317,7 @@ function buildPupationStem(
     },
     spin(progress: number) {
       nest.rotation.y = -stem.side;
-      silk.visible = progress > 0 && !cocoon && !loose;
+      silk.visible = progress > 0 && !cocoon && !loose && !hanging;
       // Spun wide round the caterpillar. Drawn snug as the chrysalis forms.
       silk.scale.x = thorn ? 1 + 0.35 * (1 - Math.min(1, progress)) : 1.35;
       // Whole rings of the tube, so the end of the thread is never ragged.

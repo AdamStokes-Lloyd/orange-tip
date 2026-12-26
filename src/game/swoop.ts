@@ -32,9 +32,17 @@ const LEAVE_TIME = 1.6;
 const HIGH = 6.5;
 const WIDE = 5;
 
-export function createSwoop(): Swoop {
+/**
+ * `first` is the wait before the first one overhead, `next` the wait between one
+ * and the next, and `circle` how long it looks for before it drops.
+ */
+export function createSwoop({
+  first = FIRST_SWOOP,
+  next = NEXT_SWOOP,
+  circle = CIRCLE_TIME,
+} = {}): Swoop {
   const bird: SwoopState = { state: 'away', x: 0, y: HIGH, z: 0, yaw: 0, progress: 0 };
-  let wait = FIRST_SWOOP;
+  let wait = first;
   let clock = 0;
   let bearing = 0;
   /** Where it was when it dived or turned away, and which way it faced. */
@@ -73,11 +81,11 @@ export function createSwoop(): Swoop {
           report('noticed');
           return;
         case 'circling': {
-          const t = Math.min(1, clock / CIRCLE_TIME);
+          const t = Math.min(1, clock / circle);
           bird.progress = t;
           hiddenFor = seen ? 0 : hiddenFor + dt;
           if (hiddenFor > 0.35) {
-            wait = NEXT_SWOOP;
+            wait = next;
             enter('leaving');
             from = { ...bird };
             report('dodged');
@@ -104,7 +112,7 @@ export function createSwoop(): Swoop {
           );
           if (t < 1) return;
           report(seen ? 'hit' : 'dodged');
-          wait = NEXT_SWOOP;
+          wait = next;
           from = { ...bird };
           enter('leaving');
           return;
@@ -124,7 +132,7 @@ export function createSwoop(): Swoop {
       }
     },
     reset() {
-      wait = FIRST_SWOOP;
+      wait = first;
       clock = 0;
       enter('away');
       bird.progress = 0;

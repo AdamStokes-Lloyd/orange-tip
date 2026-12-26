@@ -145,6 +145,18 @@
       "yOffset": 0,
       "rotationY": 0
     },
+    "caterpillar.wall_brown": {
+      "glb": "./models/wall-brown-larva.glb",
+      "targetHeight": 0.4
+    },
+    "butterfly.wall_brown_male": {
+      "glb": "./models/wall-brown-male.glb",
+      "targetHeight": 1
+    },
+    "butterfly.wall_brown_female": {
+      "glb": "./models/wall-brown-female.glb",
+      "targetHeight": 1
+    },
     "caterpillar.swallowtail": {
       "glb": "./models/swallowtail-larva.glb",
       "targetHeight": 0.48,

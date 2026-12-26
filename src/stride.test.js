@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Box3, Matrix4, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { createAssetManager } from './assets/assetManager';
+import { createButterflyVisual } from './butterfly';
 import { PUPATION_CHRYSALIS } from './game/simulation';
 import { createCaterpillarVisual } from './caterpillar';
 import { addHedgerow } from './hedgerow';
@@ -62,8 +63,8 @@ beforeAll(async () => {
 });
 afterAll(() => vi.unstubAllGlobals());
 
-it('keeps the Marbled White on the same stride rig', () => {
-  const root = assets.instantiate('caterpillar.marbled_white');
+it.each(['marbled_white', 'wall_brown'])('keeps %s on the same stride rig', species => {
+  const root = assets.instantiate('caterpillar.' + species);
   const original = assets.instantiate(key);
   expect(isStrideRig(root)).toBe(true);
   const rig = model => model.getObjectByName('OrangeTipRig');
@@ -71,6 +72,35 @@ it('keeps the Marbled White on the same stride rig', () => {
   const joints = model => model.getObjectByName('OrangeTip').skeleton.bones
     .map(b => [b.name, ...b.position.toArray()]);
   expect(joints(root)).toEqual(joints(original));
+});
+
+it.each(['male', 'female'])('lets the %s Wall bask, fold and fly', sex => {
+  const scene = new Scene();
+  const adult = createButterflyVisual(scene, assets, 'butterfly.wall_brown_' + sex, sex, 0, 'wall');
+  const part = name => adult.root.getObjectByName(name);
+  const pose = { x: 0, y: 0, z: 0, yaw: 0, turnRate: 0, bank: 0, soar: 0, rest: 1, climb: 0, spread: 1 };
+  function settle() {
+    for (let i = 0; i < 150; i++) adult.update(1 / 60, 0, pose);
+  }
+  settle();
+  expect(part('WingRight').rotation.z).toBeCloseTo(0.12, 2);
+  expect(part('Legs').morphTargetInfluences[0]).toBeCloseTo(1);
+  expect(part('ForeLeft').material.map).toBe(part('HindRight').material.map);
+  pose.drinking = true;
+  settle();
+  expect(part('WingRight').rotation.z).toBeGreaterThan(1.4);
+  expect(part('ForeLeft').rotation.y).toBeCloseTo(0.72, 2);
+  expect(part('HindRight').rotation.y).toBeCloseTo(-0.36, 2);
+  expect(part('Proboscis').morphTargetInfluences[0]).toBeCloseTo(1);
+  pose.rest = 0;
+  pose.drinking = false;
+  settle();
+  expect(part('Legs').morphTargetInfluences[0]).toBeCloseTo(0);
+  const angle = part('WingRight').rotation.z;
+  adult.update(1 / 20, 0, pose);
+  expect(part('WingRight').rotation.z).not.toBeCloseTo(angle);
+  adult.dispose();
+  expect(scene.children).toHaveLength(0);
 });
 
 it.each([

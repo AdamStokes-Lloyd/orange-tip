@@ -113,9 +113,9 @@ export const YEAR: Wait = {
   },
 };
 
-/** From June to July: one night stands for all of them. */
+/** Only a few weeks, from one month to the next: one night stands for all of them. */
 const EMERGE_IN_JULY = 7.4;
-export const WEEKS: Wait = {
+export const weeks = ([from, to]: readonly [string, string], season: SeasonName): Wait => ({
   length: EMERGE_IN_JULY + (SEASONS_LENGTH - EMERGE_AT),
   emergeAt: EMERGE_IN_JULY,
   regrowAt: midnight(0) + 0.1,
@@ -124,7 +124,7 @@ export const WEEKS: Wait = {
     const t = Math.max(0, Math.min(this.length, time));
     const hour = hourAt(t, 1);
     return {
-      season: 'summer',
+      season,
       hour,
       light: lightAt(hour),
       autumn: 0,
@@ -137,8 +137,9 @@ export const WEEKS: Wait = {
       emerging: Math.max(0, (t - EMERGE_IN_JULY) / (this.length - EMERGE_IN_JULY)),
     };
   },
-  title: (time) => (time < midnight(0) ? 'June' : 'July'),
-};
+  title: (time) => (time < midnight(0) ? from : to),
+});
+export const WEEKS = weeks(['June', 'July'], 'summer');
 
 const lightAt = (hour: number) => ramp(hour, -0.1, 0.19) * (1 - ramp(hour, 0.66, 1.1));
 

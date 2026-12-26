@@ -13,11 +13,23 @@ it('gives every level its own id and a place in the order', () => {
 });
 
 /** Models of the newest level that are still being made. The game draws a plain stand-in for each. */
-const NOT_YET_MADE = [];
+const NOT_YET_MADE = [
+  'chrysalis.wall_brown',
+  'predator.stonechat',
+  'plant.cocks_foot',
+  'plant.yorkshire_fog',
+  'plant.hawkweed',
+];
 
 // A model left out of its level would never be downloaded, and nothing would say so.
 it('asks for every model in the manifest somewhere, and for nothing that is not there', () => {
   const asked = new Set(LEVELS.flatMap((level) => [...modelKeys(level)]));
+  for (const level of UPCOMING_LEVELS) {
+    for (const key of Object.values(level.preview ?? {})) {
+      expect(asked.has(key)).toBe(false);
+      asked.add(key);
+    }
+  }
   expect([...asked].filter((key) => !NOT_YET_MADE.includes(key)).sort()).toEqual(
     Object.keys(manifest.assets).sort(),
   );
