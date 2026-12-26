@@ -23,7 +23,7 @@ def pose(obj, name, coords):
         p.co = q
 
 
-def wings(male, atlas=atlas, outline=outline, label='Orange-tip scales'):
+def wings(male, atlas=atlas, outline=outline, label='Orange-tip scales',rings=4):
     # Two single-sided faces share the same outline but sample different
     # areas of one packed texture. The two hinges stay on the thorax.
     texture = atlas(male)
@@ -52,11 +52,11 @@ def wings(male, atlas=atlas, outline=outline, label='Orange-tip scales'):
                     bent.append((side*x,y,z-.115*x*x*(1-.7*y)))
                 centre = len(geo.v)
                 point(cx,cy)
-                for ring in range(1,5):
+                for ring in range(1,rings+1):
                     start = len(geo.v)
                     for j,(x,y) in enumerate(edge):
-                        r = ring/4
-                        if ring == 4 and not fore and 16 <= j <= 48:
+                        r = ring/rings
+                        if ring == rings and not fore and 16 <= j <= 48:
                             r += .009*cos(j*pi/2)
                         point(cx+(x-cx)*r,cy+(y-cy)*r)
                         a,b = start+j,start+(j+1)%n
@@ -79,10 +79,10 @@ def wings(male, atlas=atlas, outline=outline, label='Orange-tip scales'):
     return objects
 
 
-def body(male,pigment):
+def body(male,pigment,palette=('252526','5b615a','bfc6b7','f4f2de'),eye_colour='84864b',club=None,spotted=True):
     g = Geo()
     rand = random.Random(149).uniform
-    dark,ash,silver,cream = map(rgb,['252526','5b615a','bfc6b7','f4f2de'])
+    dark,ash,silver,cream = map(rgb,palette)
     # The dorsal surface is charcoal, the hairs at the sides almost white.
     def trunk(t,l):
         angle = tau*l
@@ -124,8 +124,8 @@ def body(male,pigment):
         g.f.append((k,k+1,k+2))
     for s in (-1,1):
         eye = V((s*.055,.183,.009))
-        g.ball(eye,(.042,.036,.036),Z,14,10,rgb('84864b'))
-        for i in range(22):
+        g.ball(eye,(.042,.036,.036),Z,14,10,rgb(eye_colour))
+        for i in range(22 if spotted else 0):
             a = i*2.4
             h = (i+.5)/11-1
             d = V((s*(1-h*h)**.5,cos(a),sin(a))).normalized()
@@ -140,7 +140,7 @@ def body(male,pigment):
                5,lambda t,l: silver if round(t*48)%3 == 1 else ash)
         g.line([antenna(.93+i*.016) for i in range(9)],
                [.004,.007,.010,.012,.013,.013,.012,.008,.001],7,
-               lambda t,l: cream if t>.52 else dark)
+               lambda t,l: (rgb(club) if club else cream) if t>.52 else dark)
     return g.build('OrangeTipAdult',pigment)
 
 

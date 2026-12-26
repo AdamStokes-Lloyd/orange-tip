@@ -41,6 +41,7 @@ import { mulberry32, type WorldLayout } from './game/worldLayout';
 import type { HabitatConfig } from './data/species';
 import { addHeath, buildMoorSkyline, moorTone } from './moor';
 import { paintMoorFloor } from './moorPlants';
+import { addCoast, buildSeaSkyline, cliffDrop, coastTone, readyCoast, shineOn } from './coast';
 import { addDowns, downTone } from './downland';
 import { paintDownFloor } from './downlandPlants';
 import { buildDownSkyline, type DayLight, emptyLight, lightAt } from './downlandSky';
@@ -50,6 +51,7 @@ import { paintFenFloor } from './fenPlants';
 import { fenAir } from './fenShade';
 import { afterRain, buildFenSkyline, fenSunAt } from './fenSky';
 import type { ShowerState } from './game/showers';
+import type { Sunlight } from './game/sunlight';
 import { createRain } from './rain';
 
 /** How big one copy of the leaf mould tile is, in world units. Short turf is finer. */
@@ -65,6 +67,7 @@ const AIR = {
   moor: { haze: new Color(0xb0a898), near: 18, far: 92, floor: 264, cells: 120 },
   downland: { haze: new Color(0xb1c08d), near: 20, far: 89, floor: 264, cells: 120 },
   fen: { haze: new Color(0xd3d8bd), near: 20, far: 88, floor: 264, cells: 120 },
+  coast: { haze: new Color(0xc9d8d8), near: 24, far: 104, floor: 264, cells: 120 },
 };
 /** Past this the camera would not draw the hills at all. */
 const SKYLINE = 82;
@@ -79,6 +82,8 @@ const HAZE_GOLD = new Color(0xecd9a8);
 const HAZE_AUTUMN = new Color(0xdcb06a);
 const HAZE_WINTER = new Color(0xc3cfda);
 const HAZE_NIGHT = new Color(0x27344b);
+/** The air of the coast on a cloudy day. */
+const OVERCAST = new Color(0x9fabb4);
 
 const SUN = new Color(0xffefd5);
 const SUN_LOW = new Color(0xffa862);
@@ -120,7 +125,7 @@ export function loadWorldTextures(scenery: HabitatConfig['scenery'] = 'woodland'
     ground:
       scenery === 'moor'
         ? Promise.resolve(paintMoorFloor())
-        : scenery === 'downland'
+        : scenery === 'downland' || scenery === 'coast'
           ? Promise.resolve(paintDownFloor())
           : scenery === 'fen'
             ? Promise.resolve(paintFenFloor())
@@ -143,6 +148,11 @@ export interface World {
   setSky(look: Readonly<SkyLook> | null): void;
   /** The shower that is passing over, on every frame of play. Null for dry weather. Only the fen has any. */
   setWeather(weather: Readonly<ShowerState> | null): void;
+  /**
+   * Where the sun falls through the clouds, on every frame of play. `here` is how much of it
+   * reaches the player. Null for a clear sky. Only the coast has pools of it.
+   */
+  setSunlight(light: Sunlight | null, here?: number): void;
   /**
    * Clears the ground cover from round next year's plants, and takes the flowers
    * off the heather. On the downs it is July by then, and the flowers come out.
@@ -225,6 +235,10 @@ export function createWorld(
     if (open) {
       if (scenery === 'moor') moorTone(x, -y, tone);
       else if (scenery === 'fen') fenTone(x, -y, tone);
+      else if (scenery === 'coast') {
+        coastTone(x, -y, tone);
+        groundPositions.setZ(i, -cliffDrop(x, -y));
+      }
       else downTone(x, -y, tone, false);
       tones.set(tone, 3 * i);
       continue;
@@ -253,7 +267,8 @@ export function createWorld(
     }
     groundColour.needsUpdate = true;
   }
-  shadeBushes(initialLayout);
+  if (scenery !== 'coast') shadeBushes(initialLayout);
+  else groundGeo.computeVertexNormals();
   // Plain moss green until the texture arrives. An unfinished map draws black.
   const groundMat = new MeshPhongMaterial({
     color: BARE_GROUND,
@@ -265,6 +280,7 @@ export function createWorld(
     readyFen();
     asFenFloor(groundMat);
   }
+  if (scenery === 'coast') readyCoast();
   followSeasons(groundMat);
   const ground = new Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
@@ -274,18 +290,21 @@ export function createWorld(
   const heath = scenery === 'moor' ? addHeath(scene, initialLayout, assets) : null;
   const downs = scenery === 'downland' ? addDowns(scene, initialLayout) : null;
   const fen = scenery === 'fen' ? addFen(scene, initialLayout, assets) : null;
+  const coast = scenery === 'coast' ? addCoast(scene, initialLayout) : null;
   const rain = fen && createRain(scene);
   let shower: Readonly<ShowerState> | null = null;
   const moorline = scenery === 'moor' ? buildMoorSkyline(scene, SKYLINE) : null;
   const fenline = fen && buildFenSkyline(scene);
+  const seaLine = coast && buildSeaSkyline(scene, SKYLINE - 4);
   // A little nearer, so that its sky can close overhead within the camera's range.
   const downline = scenery === 'downland' ? buildDownSkyline(scene, SKYLINE - 5) : null;
-  const treesVisual = moorline ?? fenline ?? (downline ? null : buildWoodlandTrees(scene, initialLayout.gladeRadius));
+  const treesVisual = moorline ?? fenline ?? seaLine ?? (downline ? null : buildWoodlandTrees(scene, initialLayout.gladeRadius));
   /** Next spring has come, so last summer's flowers are over. On the downs, only a few weeks have passed. */
   let spring = false;
   function flower() {
     heath?.setSeason(null, spring);
     fen?.setSeason(null, spring);
+    coast?.setFlowering(spring);
     if (!downs) return;
     downs.setFlowering(spring);
     // The drifts colour the ground too, for as far as the eye can see.
@@ -300,10 +319,10 @@ export function createWorld(
   let disposed = false;
   let groundTexture: Texture | null = null;
   let atlas: Texture | null = null;
-  const grass = downs ? 'turf' : fen ? 'sedge' : 'wood';
+  const grass = downs || coast ? 'turf' : fen ? 'sedge' : 'wood';
   let grassVisual = addUnderstory(scene, initialLayout, atlas, assets, open, grass);
   // The downs have a bank of long grass in place of a hedge, and the fen a wall of reeds.
-  const hedge = (layout: WorldLayout) => (downs || fen ? null : addHedgerow(scene, layout, assets, open));
+  const hedge = (layout: WorldLayout) => (downs || fen || coast ? null : addHedgerow(scene, layout, assets, open));
   let bushesVisual = hedge(initialLayout);
 
   // A level that is played by night has its own light, which lasts until play hands it back.
@@ -361,7 +380,7 @@ export function createWorld(
     if (disposed) return texture.dispose();
     texture.colorSpace = SRGBColorSpace;
     texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.repeat.setScalar(FLOOR / (downs ? TURF_TILE : fen ? PEAT_TILE : TILE_SIZE));
+    texture.repeat.setScalar(FLOOR / (downs || coast ? TURF_TILE : fen ? PEAT_TILE : TILE_SIZE));
     texture.anisotropy = 4;
     groundTexture = texture;
     fen?.setFloor(texture);
@@ -378,6 +397,8 @@ export function createWorld(
     grassVisual.setAtlas(texture);
   });
 
+  let clear = 1;
+  let sunHere = 1;
   function setSeason(look: Readonly<SeasonLook> | null) {
     season = look;
     heath?.setSeason(look, spring);
@@ -403,6 +424,14 @@ export function createWorld(
     const glow = light * (1 - light) * 4;
     air.lerp(SUN_LOW, glow * 0.35).lerp(HAZE_NIGHT, (1 - light) * 0.85);
     haze.color.copy(air);
+    if (seaLine) {
+      // Under broken cloud the light is grey, and it lifts a little wherever the sun reaches the player.
+      const dim = 1 - clear;
+      sun.intensity *= 1 - dim * (0.5 - 0.42 * sunHere);
+      air.lerp(OVERCAST, 0.55 * dim);
+      haze.color.copy(air);
+      seaLine.setOvercast(0.85 * dim);
+    }
     treesVisual?.setLight(light, glow);
     pollenVisual.setAmount(1 - cold);
     if (fen) lightFen(null);
@@ -415,7 +444,7 @@ export function createWorld(
     seasonSky.moon = Math.max(0, Math.min(1, seasonSky.moon));
     lightDowns(seasonSky);
   }
-  if (downs || fen) setSeason(null);
+  if (downs || fen || coast) setSeason(null);
 
   return {
     scene,
@@ -438,14 +467,16 @@ export function createWorld(
       heath?.setPlants(layout);
       fen?.setPlants(layout);
       downs?.setPlants(layout);
+      coast?.setPlants(layout);
       flower();
-      shadeBushes(layout);
+      if (!coast) shadeBushes(layout);
     },
     setPlants(layout, nextSpring) {
       spring = nextSpring;
       heath?.setPlants(layout);
       fen?.setPlants(layout);
       downs?.setPlants(layout);
+      coast?.setPlants(layout);
       flower();
       if (downs) shadeBushes(layout);
     },
@@ -463,6 +494,12 @@ export function createWorld(
       // Rain washes the air clean of motes.
       pollenVisual.setAmount((1 - (season?.cold ?? 0)) * (1 - ramp(weather.rain, 0, 0.4)));
       hazeFar = HAZE_FAR * (1 - 0.42 * weather.rain);
+    },
+    setSunlight(light, here = 1) {
+      if (!coast) return;
+      shineOn(light);
+      clear = light?.clear ?? 1;
+      sunHere += (here - sunHere) * 0.08;
     },
     update(dt, time, focus, trail, camera) {
       if (focus) {
@@ -487,6 +524,7 @@ export function createWorld(
         moorline?.follow(camera);
         downline?.follow(camera);
         fenline?.follow(camera);
+        seaLine?.follow(camera);
       }
       const reach = open && spring ? radius * FLIGHT_REACH : radius;
       grassVisual.focus(focus?.x ?? 0, focus?.z ?? 0, reach, trail, camera, time);
@@ -507,6 +545,7 @@ export function createWorld(
       downs?.dispose();
       fen?.dispose();
       rain?.dispose();
+      coast?.dispose();
       downline?.dispose();
       pollenVisual.dispose();
     },

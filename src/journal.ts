@@ -4,9 +4,11 @@
 import { LEVELS, UPCOMING_LEVELS, type Level, type Stage } from './data/levels';
 import type { Photo, PhotoAlbum } from './photos';
 import { longDate, type Progress } from './progress';
+import { openWallStudy } from './wallStudy';
 
 export interface Journal {
   isOpen(): boolean;
+  isStudying(): boolean;
   /** `carryOn` is true when there is a game to go back to. */
   open(carryOn: boolean): void;
   close(): void;
@@ -88,6 +90,14 @@ export function createJournal(options: JournalOptions): Journal {
   let open = false;
   let carryOn = false;
   let copy: Promise<File> | null = null;
+  let study: (() => void) | undefined;
+
+  function closeStudy() {
+    study?.();
+    study = undefined;
+    pages.closest<HTMLElement>('.journal-card')!.inert = false;
+    pages.querySelector<HTMLButtonElement>('[data-study]')?.focus();
+  }
 
   function draw() {
     const stages = LEVELS.flatMap((level) => STAGES.map(({ stage }) => ({ level, stage })));
@@ -114,6 +124,9 @@ export function createJournal(options: JournalOptions): Journal {
           </div>
           <div class="prints">${printsOf(level, album, progress)}</div>
           ${note}
+          ${level.study
+            ? `<button type="button" class="secondary-btn study-btn" data-study="${level.number}">Look at the models</button>`
+            : ''}
         </li>`;
       }).join('') +
       UPCOMING_LEVELS.map(
@@ -125,7 +138,9 @@ export function createJournal(options: JournalOptions): Journal {
               <h3>${level.commonName}</h3>
               <p><em>${level.scientificName}</em> · ${level.place}</p>
             </div>
-            <span class="upcoming-mark">Still to come</span>
+            ${level.preview
+              ? `<button type="button" class="play-btn" data-study="${level.number}">Preview</button>`
+              : '<span class="upcoming-mark">Still to come</span>'}
           </div>
         </li>`,
       ).join('');
@@ -133,6 +148,7 @@ export function createJournal(options: JournalOptions): Journal {
 
   function close() {
     if (!open) return;
+    if (study) closeStudy();
     open = false;
     root.classList.add('hidden');
     large.classList.add('hidden');
@@ -169,6 +185,17 @@ export function createJournal(options: JournalOptions): Journal {
 
   pages.addEventListener('click', (event) => {
     const button = (event.target as Element).closest('button');
+    if (button?.dataset.study) {
+      const number = Number(button.dataset.study);
+      const models =
+        LEVELS.find((l) => l.number === number)?.study ??
+        UPCOMING_LEVELS.find((l) => l.number === number)?.preview;
+      if (models && !study) {
+        pages.closest<HTMLElement>('.journal-card')!.inert = true;
+        study = openWallStudy(root, models, closeStudy);
+      }
+      return;
+    }
     const level = LEVELS.find(({ id }) => id === button?.closest('li')?.dataset.level);
     if (!button || !level) return;
     if (button.dataset.play) {
@@ -189,12 +216,14 @@ export function createJournal(options: JournalOptions): Journal {
   );
   window.addEventListener('keydown', (event) => {
     if (!open || event.code !== 'Escape') return;
+    if (study) return closeStudy();
     if (large.classList.contains('hidden')) close();
     else large.classList.add('hidden');
   });
 
   return {
     isOpen: () => open,
+    isStudying: () => !!study,
     close,
     open(canCarryOn) {
       open = true;

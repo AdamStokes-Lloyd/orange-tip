@@ -6,6 +6,7 @@
 import type { ScentRules } from '../game/scent';
 import type { SeasonName } from '../game/seasons';
 import type { ShowerRules } from '../game/showers';
+import type { SunlightRules } from '../game/sunlight';
 
 export type PlantKind =
   | 'cuckooflower'
@@ -17,9 +18,12 @@ export type PlantKind =
   | 'red_fescue'
   | 'knapweed'
   | 'milk_parsley'
-  | 'ragged_robin';
-/** Living fronds, and two kinds of fallen arch with a way through the middle. */
-export type ShelterKind = 'fern' | 'oak_leaf' | 'birch_bark';
+  | 'ragged_robin'
+  | 'cocks_foot'
+  | 'yorkshire_fog'
+  | 'hawkweed';
+/** Living fronds, thick old grass, and two kinds of fallen arch with a way through the middle. */
+export type ShelterKind = 'fern' | 'tussock' | 'oak_leaf' | 'birch_bark';
 
 export interface PlantSpecies {
   id: PlantKind;
@@ -103,6 +107,8 @@ export interface AdultStage {
   choosy?: ChoosyRules;
   /** Set for one who keeps her wings beating as she drinks. */
   sips?: SipRules;
+  /** Set for a male who holds a sunny patch of ground, and then goes to look for a female. */
+  territory?: TerritoryRules;
   /** Eggs unlike the tall pale ones of the Orange-tip: their colour, and height against width. */
   egg?: { colour: number; tall: number };
 }
@@ -151,6 +157,55 @@ export interface ScatterRules {
   gap: number;
 }
 
+/** A caterpillar that is awake all winter, and has to keep warm. Warmth goes from 0 to 100. */
+export interface WinterRules {
+  /** Growth at which the frosts begin, and at which they are over. */
+  winterFrom: number;
+  springFrom: number;
+  sunlight: SunlightRules;
+  /** Radius of a pool of sun in autumn and in midwinter. */
+  size: { autumn: number; winter: number };
+  /** Warmth to begin with, and what is left after the frost has bitten. */
+  start: number;
+  afterFrost: number;
+  /** Gained in a second of full sun, and lost in a second out of it. */
+  sun: number;
+  shade: { mild: number; winter: number; frost: number };
+  /** Seconds of mild weather before the first frost and between them, of warning, and of frost. */
+  frosts: { first: number; mild: number; coming: number; lasts: number };
+  /** As warm as it gets by curling up in a tussock. */
+  huddle: number;
+  /** Its pace when it is almost frozen, beside its usual 1. */
+  slowest: number;
+  coldNote: string;
+}
+
+/** The flight of a male who keeps other males off his ground, and basks to stay warm enough to do it. */
+export interface TerritoryRules {
+  /** Other males to see off before the day turns hot. */
+  rivals: number;
+  rivalSpeed: number;
+  /** Seconds between one and the next, if he is warm enough to be ready. */
+  between: number;
+  sunlight: SunlightRules;
+  size: number;
+  /** Warmth to begin with, gained in a second on a sunlit rock, and lost in a second in the air. */
+  start: number;
+  bask: number;
+  airSun: number;
+  airShade: number;
+  /** Warmth that it takes to see one off. */
+  sparCost: number;
+  slowest: number;
+  /** In the heat he flies this much faster, and at this share of his usual height. */
+  hotPace: number;
+  hotHeight: number;
+  /** About how far off she is when the search begins. */
+  search: number;
+  /** Energy lost by flying into a rock. */
+  bumpCost: number;
+}
+
 /** A caterpillar that hides by day, and climbs the grass to feed by night. */
 export interface NightRules {
   /** Seconds from dusk to sunrise. */
@@ -177,29 +232,34 @@ export interface SpeciesConfig {
   /** How the caterpillar's colours change as it grows, where one picture is not enough. */
   coat?: 'emperor' | 'swallowtail';
   /** What it makes on the stem, or loose on the ground beside it. */
-  pupa: 'chrysalis' | 'cocoon' | 'loose';
+  pupa: 'chrysalis' | 'cocoon' | 'loose' | 'hanging';
   /** Set if it feeds by night, up in the grass. */
   night?: NightRules;
   /** Set if it defends itself instead of hiding under something. */
   horn?: HornRules;
+  /** Set if it stays awake through the winter. */
+  winter?: WinterRules;
   /** How long it is a chrysalis: until next spring, or only for a few weeks of summer. */
   wait?: 'year' | 'weeks';
+  /** For a wait of weeks: the months it begins and ends in. June and July, unless it says otherwise. */
+  waitMonths?: readonly [string, string];
   /** World units per second at full stick push. */
   maxSpeed: number;
   /** Radians per second when turning normally. */
   turnSpeed: number;
   /** Base physical collision radius at bodyScale = 1. */
   baseBodyRadius: number;
-  /** Growth percentages (0-100) where instars L1..L5 begin. */
-  instarThresholds: readonly [number, number, number, number, number];
-  /** Visual body scale multiplier for instars L1..L5. */
-  instarScales: readonly [number, number, number, number, number];
+  /** Growth percentages (0-100) where each instar begins. Most have five, and some only four. */
+  instarThresholds: readonly number[];
+  /** Visual body scale multiplier for each instar. */
+  instarScales: readonly number[];
   /** Close-call vitality pips before a run ends. */
   maxVitality: number;
   hostPlants: readonly PlantSpecies[];
   distractorPlants: readonly PlantSpecies[];
   predator: PredatorSpecies;
-  instarNotes: readonly [string, string, string, string, string];
+  /** One for each instar. */
+  instarNotes: readonly string[];
   /** Shown one after another while the chrysalis waits for spring. */
   seasonNotes: Record<SeasonName, string>;
   emergenceNote: string;
@@ -219,7 +279,7 @@ export interface HabitatConfig {
   /** Models of the place itself: its shelters, its edge and its undergrowth. */
   modelKeys: readonly string[];
   /** What lies beyond the edge. */
-  scenery: 'woodland' | 'moor' | 'downland' | 'fen';
+  scenery: 'woodland' | 'moor' | 'downland' | 'fen' | 'coast';
   /** The stem it pupates on, if it is not a woody cane. */
   stemModelKey?: string;
   /** What lies about to crawl under, besides ferns. */
@@ -233,7 +293,12 @@ export interface HabitatConfig {
     flowers?: number;
     /** Wide water, bigger than any pool the caterpillar met. */
     pools?: number;
+    rocks?: number;
   };
+  /** Bare rocks lying in the grass. */
+  rocks?: number;
+  /** Old tussocks to shelter in, set well apart, where the food plants give no cover. */
+  tussocks?: number;
   /** Pools of water that have to be crawled round. */
   pools?: number;
   /** Rain that comes and goes. */
@@ -779,6 +844,175 @@ export const FEN_HABITAT: HabitatConfig = {
   pools: 4,
   showers: { first: [16, 24], dry: [26, 38], length: [10, 14] },
   floods: true,
+};
+
+/** The same two grasses are food here and nothing else: the shelter is in the old tussocks between them. */
+export const COCKS_FOOT: PlantSpecies = {
+  id: 'cocks_foot',
+  commonName: 'Cock’s-foot',
+  scientificName: 'Dactylis glomerata',
+  modelKey: 'plant.cocks_foot',
+  isHost: true,
+  nutrition: 3,
+  bites: 3,
+  stalkRadius: 0.2,
+  toxinGain: 0,
+  fieldNote: 'Cock’s-foot — a tufted grass with heads shaped a little like a bird’s foot.',
+};
+
+export const YORKSHIRE_FOG: PlantSpecies = {
+  id: 'yorkshire_fog',
+  commonName: 'Yorkshire-fog',
+  scientificName: 'Holcus lanatus',
+  modelKey: 'plant.yorkshire_fog',
+  isHost: true,
+  nutrition: 3,
+  bites: 3,
+  stalkRadius: 0.2,
+  toxinGain: 0,
+  fieldNote: 'Yorkshire-fog — a soft, downy grey-green grass.',
+};
+
+export const HAWKWEED: PlantSpecies = {
+  id: 'hawkweed',
+  commonName: 'Mouse-ear Hawkweed',
+  scientificName: 'Pilosella officinarum',
+  modelKey: 'plant.hawkweed',
+  isHost: false,
+  nutrition: 0,
+  bites: 0,
+  stalkRadius: 0.14,
+  toxinGain: 0,
+  fieldNote: 'Mouse-ear Hawkweed — not a food plant for a caterpillar! Look for tufts of fresh green grass.',
+};
+
+/**
+ * No page we found names what hunts Wall Brown caterpillars. The Stonechat is our
+ * inference: it lives on the coast, drops on insects from a perch, and feeds
+ * caterpillars to its chicks.
+ */
+export const STONECHAT: PredatorSpecies = {
+  id: 'stonechat',
+  commonName: 'Stonechat',
+  scientificName: 'Saxicola rubicola',
+  modelKey: 'predator.stonechat',
+  shortName: 'bird',
+  cruiseSpeed: 0,
+  cruiseHeight: 4,
+  inspectTime: 1,
+  spotRadius: 0,
+  warningDuration: 2.4,
+  hoverDistance: 1,
+  strikeDuration: 0.55,
+  strikeRadius: 0.8,
+  cooldown: 8,
+  fieldNote: 'It watches from a perch and drops on insects below. Caterpillars are one of the main foods of its chicks.',
+  caughtNote:
+    'Birds hunt by sight. Next time, when one appears, stop beside some grass and hold Hide. Stretched out along a blade, you hardly show.',
+};
+
+/** Sources are in docs/design-notes.md. The numbers are a first try. */
+export const WALL_BROWN_SPECIES: SpeciesConfig = {
+  id: 'wall_brown',
+  commonName: 'Wall Brown',
+  scientificName: 'Lasiommata megera',
+  caterpillarModelKey: 'caterpillar.wall_brown',
+  chrysalisModelKey: 'chrysalis.wall_brown',
+  pupa: 'hanging',
+  wait: 'weeks',
+  waitMonths: ['April', 'May'],
+  maxSpeed: 2.05,
+  turnSpeed: 4.8,
+  baseBodyRadius: 0.24,
+  // It moults only three times, and goes into the winter in its third skin.
+  instarThresholds: [0, 12, 27, 75],
+  instarScales: [0.7, 0.84, 1, 1.18],
+  maxVitality: 3,
+  hostPlants: [COCKS_FOOT, YORKSHIRE_FOG],
+  distractorPlants: [HAWKWEED],
+  predator: STONECHAT,
+  winter: {
+    winterFrom: 27,
+    springFrom: 75,
+    sunlight: { pools: 3, extra: 3, drift: 0.62 },
+    size: { autumn: 5.6, winter: 4 },
+    start: 82,
+    afterFrost: 46,
+    sun: 17,
+    shade: { mild: 3, winter: 5, frost: 15 },
+    frosts: { first: 9, mild: 13, coming: 6.5, lasts: 7 },
+    huddle: 60,
+    slowest: 0.5,
+    coldNote:
+      'The real caterpillar spends the winter awake, and feeds whenever the weather is mild enough. Next time, move with the sun, and tuck into a tussock before the cold gets in.',
+  },
+  instarNotes: [
+    'Autumn. You have just hatched. Eat the fresh green grass, and stay in the sunshine.',
+    'Growing! Clouds are coming over. Follow the pools of sun from one meal to the next.',
+    'Winter, and you are still awake. Feed in the mild spells, and shelter in a tussock before each frost.',
+    'Your last skin, and it is spring! The cold is over, but a bird is watching.',
+  ],
+  seasonNotes: {
+    summer: '',
+    autumn: '',
+    winter: '',
+    spring: 'The chrysalis hangs head down for about two weeks.',
+  },
+  emergenceNote: 'He climbs out, and spreads his orange wings to dry.',
+  adult: {
+    femaleModelKey: 'butterfly.wall_brown_female',
+    maleModelKey: 'butterfly.wall_brown_male',
+    cruiseSpeed: 4.2,
+    glideSpeed: 7,
+    turnSpeed: 2.3,
+    cruiseHeight: 2.7,
+    flapCost: 3.6,
+    nectarPerFlower: 45,
+    // Three males to see off, and then one female to find.
+    eggsToLay: 4,
+    eggCost: 0,
+    maleCount: 0,
+    maleNote: '',
+    takenNotes: [],
+    wrongPlantNote: '',
+    layingFact:
+      'In cool weather a male Wall Brown basks on bare ground and rocks, and flies up at anything that might be a rival or a mate. In hot weather he gives that up, and flies fast and low to look for females. Walls have gone from much of inland Britain, and most now live near the coast. Nobody is quite sure why.',
+    exhaustedNote:
+      'Flying takes a lot of energy. Next time, let go of the stick above a yellow flower to drink, and catch the currents to rest your wings.',
+    territory: {
+      rivals: 3,
+      rivalSpeed: 2.9,
+      between: 6,
+      sunlight: { pools: 8, extra: 0, drift: 0.7 },
+      size: 9,
+      start: 30,
+      bask: 20,
+      airSun: 1.2,
+      airShade: 5,
+      sparCost: 14,
+      slowest: 0.55,
+      hotPace: 1.55,
+      hotHeight: 0.36,
+      search: 34,
+      bumpCost: 6,
+    },
+  },
+};
+
+export const COAST_HABITAT: HabitatConfig = {
+  id: 'coast',
+  name: 'Cliff-top',
+  gladeRadius: 16,
+  hostPlantCount: 18,
+  distractorCount: 7,
+  shelterCount: 0,
+  tussocks: 7,
+  rocks: 6,
+  pupationStemDistance: 10.6,
+  modelKeys: ['habitat.meadow'],
+  scenery: 'coast',
+  fallenShelter: 'oak_leaf',
+  range: { radius: 44, plants: 10, shelters: 8, flowers: 13, rocks: 26 },
 };
 
 export function findPlantSpecies(

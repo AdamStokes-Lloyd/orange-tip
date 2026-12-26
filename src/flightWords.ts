@@ -2,6 +2,7 @@
 // once for a moth on the trail of a scent, and once for a butterfly who lets her
 // eggs fall into the grass.
 
+import { territoryBadge, territoryGoal, territoryPill } from './coastWords';
 import type { FlightWords } from './data/levels';
 import { TIRED, type FlightSimulation } from './game/flight';
 import type { LandedEgg } from './game/scatter';
@@ -21,9 +22,13 @@ export function flightStatus(flight: FlightSimulation, words: FlightWords): Flig
     ? [mothGoal(flight), mothPill(flight, energy)]
     : flight.scatter
       ? [scatterGoal(flight), scatterPill(flight, words, energy)]
-      : [butterflyGoal(flight), butterflyPill(flight, words)];
+      : flight.territory
+        ? [territoryGoal(flight), guardPill(flight, words)]
+        : [butterflyGoal(flight), butterflyPill(flight, words)];
   return {
-    badge: `${words.badge} ${stats.eggsLaid}/${adult.eggsToLay}`,
+    badge: flight.territory
+      ? territoryBadge(flight)
+      : `${words.badge} ${stats.eggsLaid}/${adult.eggsToLay}`,
     meter: `${words.meter} ${energy}%`,
     goal,
     pill,
@@ -31,6 +36,13 @@ export function flightStatus(flight: FlightSimulation, words: FlightWords): Flig
 }
 
 export const isTired = (flight: FlightSimulation) => Math.round(flight.butterfly.energy) < TIRED;
+
+function guardPill(flight: FlightSimulation, words: FlightWords): FlightStatus['pill'] {
+  if (flight.phase === 'waiting') return { text: 'Push the stick to fly', tone: 'golden' };
+  // What is right beside him comes first, then a drink, and then the wind.
+  if (flight.inReach?.kind === 'female' || flight.territory!.sparring) return territoryPill(flight);
+  return tiredPill(flight, words.flowers) ?? windPill(flight) ?? territoryPill(flight);
+}
 
 function butterflyGoal({ butterfly, adult, drink }: FlightSimulation) {
   if (butterfly.mode === 'laying') return 'Laying an egg…';

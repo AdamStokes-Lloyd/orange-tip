@@ -13,6 +13,8 @@ import {
   RingGeometry,
   type Scene,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
   Vector3,
 } from 'three';
 import type { AssetManager } from './assets/assetManager';
@@ -28,6 +30,7 @@ import {
 } from './game/flight';
 import { CASE_HALF, MOSS_OUT } from './game/burrow';
 import { ramp } from './game/seasons';
+import type { TerritoryState } from './game/territory';
 import type { PupationStem } from './game/worldLayout';
 import { heathClump, paintHeath } from './moorPlants';
 import { createScatterVisual } from './scatterStage';
@@ -79,11 +82,13 @@ export function createFlightStage(
       ? 'marbled'
       : adult.sips
         ? 'swallowtail'
-        : 'butterfly';
+        : adult.territory
+          ? 'wall'
+          : 'butterfly';
   /** The Swallowtail is larger than the others, so she takes up more room on the stem and in a photo. */
   const size = kind === 'swallowtail' ? 1.28 : 1;
   const chase = createChaseCamera(camera, 1 + (size - 1) * 0.6);
-  const player = adult.scent
+  const player = adult.scent || adult.territory
     ? createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 0, kind)
     : createButterflyVisual(scene, assets, adult.femaleModelKey, 'female', 0, kind);
   const scent = adult.scent ? createScentVisual(scene) : null;
@@ -91,8 +96,9 @@ export function createFlightStage(
   const males = sim.males.map((_, i) =>
     createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 1.7 * (i + 1), kind),
   );
+  const ground = sim.territory ? createGroundVisual(scene, assets, adult, sim.territory) : null;
   const scatter = sim.scatter ? createScatterVisual(scene, sim.scatter, adult.eggsToLay) : null;
-  const eggs = scatter ? null : createEggs(scene, sim, adult.egg);
+  const eggs = scatter || ground ? null : createEggs(scene, sim, adult.egg);
   const perchRing = createPerchRing(scene);
   const shade = createShade(scene, 1 + males.length);
 
@@ -125,7 +131,7 @@ export function createFlightStage(
       rest: resting ? 1 : 0,
       drinking: butterfly.drinking,
       beat: butterfly.beat,
-      shut: sim.weather?.rain ?? 0,
+      shut: sim.weather?.rain,
       smelling: sim.scent?.strength ?? 0,
       bloom: resting ? flowerCentre(butterfly.plantId) : undefined,
     });
@@ -145,6 +151,7 @@ export function createFlightStage(
       scent?.update(dt, time, sim.scent, butterfly);
       waiting?.update(dt, time, sim.scent.trail);
     }
+    ground?.update(dt, time);
     scatter?.update(dt, time, sim, events);
     eggs?.update(time);
     // Every tuft would light up as she passes, just when the ground matters. Only flowers do.
@@ -262,11 +269,70 @@ export function createFlightStage(
       for (const male of males) male.dispose();
       wind.dispose();
       eggs?.dispose();
+      ground?.dispose();
       scatter?.dispose();
       scent?.dispose();
       waiting?.dispose();
       perchRing.dispose();
       shade.dispose();
+    },
+  };
+}
+
+/** The other male who has come onto his ground, and the female who waits in the grass. */
+function createGroundVisual(
+  scene: Scene,
+  assets: AssetManager,
+  adult: SpeciesConfig['adult'],
+  state: TerritoryState,
+) {
+  const rival = createButterflyVisual(scene, assets, adult.maleModelKey, 'male', 2.3, 'wall');
+  const female = createButterflyVisual(scene, assets, adult.femaleModelKey, 'female', 0.9, 'wall');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const glow = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  glow.addColorStop(0, 'rgba(255,226,150,1)');
+  glow.addColorStop(0.25, 'rgba(255,160,50,0.75)');
+  glow.addColorStop(1, 'rgba(255,140,30,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 64, 64);
+  const map = new CanvasTexture(canvas);
+  const shine = new SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
+  // Seen from much farther off than she is.
+  const flash = new Sprite(shine);
+  flash.userData.playOnly = true;
+  scene.add(flash);
+  const pose: ButterflyPose = {
+    x: 0, y: 0, z: 0, yaw: 0, turnRate: 0, bank: 0, soar: 0, rest: 0, climb: 0, spread: 1,
+  };
+  function update(dt: number, time: number) {
+    const { rival: him, her, glint } = state;
+    rival.root.visible = him !== null;
+    if (him) {
+      const { x, y, z, yaw, turnRate } = him;
+      Object.assign(pose, { x, y, z, yaw, turnRate, rest: 0, shut: 0 });
+      rival.update(dt, time, pose);
+    }
+    female.root.visible = flash.visible = her !== null;
+    if (!her) return;
+    Object.assign(pose, {
+      x: her.x, y: 0.62, z: her.z, yaw: her.yaw, turnRate: 0, rest: 1, shut: 1 - glint,
+    });
+    female.update(dt, time, pose);
+    flash.position.set(her.x, 1.05, her.z);
+    flash.scale.setScalar(0.01 + 2.6 * glint);
+    shine.opacity = 0.85 * glint;
+  }
+  update(0, 0);
+  return {
+    update,
+    dispose() {
+      rival.dispose();
+      female.dispose();
+      scene.remove(flash);
+      map.dispose();
+      shine.dispose();
     },
   };
 }

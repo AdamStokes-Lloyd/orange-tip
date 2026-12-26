@@ -10,10 +10,14 @@ from mathutils import Vector
 
 here = Path(__file__).resolve().parent
 marbled = 'marbled-white' in sys.argv
-if marbled:
+wall = 'wall-brown' in sys.argv
+if wall or marbled:
     sys.path.insert(0, str(here))
     sys.dont_write_bytecode = True
-    import downland_larva as species
+    if wall:
+        import wall_larva as species
+    else:
+        import downland_larva as species
 emperor = '--' in sys.argv and 'emperor' in sys.argv[sys.argv.index('--')+1:]
 swallowtail = '--' in sys.argv and 'swallowtail' in sys.argv[sys.argv.index('--')+1:]
 if swallowtail:
@@ -84,7 +88,7 @@ for i,(a,b) in enumerate(zip(bounds,bounds[1:])):
 for _ in range(230):
     x,y = rng.uniform(639,733),rng.uniform(39,184)
     spot(x,y,1,1,ink)
-if marbled:
+if marbled or wall:
     species.paint(atlas, bounds, spot)
 for side in (-1,1):
     for f,z in [(.40,-.18),(.51,-.10),(.63,-.16),(.695,-.29),(.62,-.41),(.42,-.408)]:
@@ -98,6 +102,9 @@ for k,c in enumerate([(.27,.41,.09),(.52,.64,.19),(.15,.099,.019),(.16,.046,.008
 if marbled:
     atlas[227:,600:632,:3] = (.92,.87,.54)
     atlas[227:,728:,:3] = (.82,.32,.23)
+if wall:
+    for k,c in enumerate([(.89,.94,.71),(.56,.755,.327),(.37,.5,.185),(.25,.156,.065),(.79,.81,.429)]):
+        atlas[227:,600+32*k:632+32*k,:3] = c
 img = bpy.data.images.new('Silique | game colours',width=W,height=H,alpha=False)
 img.pixels.foreach_set(atlas.ravel())
 img.pack()
@@ -112,7 +119,7 @@ if swallowtail:
     img = swallowtail_larva.paint(bounds)
     H = swallowtail_larva.H
 material = bpy.data.materials.new(
-    'EmperorLarva' if emperor else 'SwallowtailLarva' if swallowtail else 'Orange-tip')
+    'WallBrownLarva' if wall else 'EmperorLarva' if emperor else 'SwallowtailLarva' if swallowtail else 'Orange-tip')
 material.use_nodes = True
 nodes = material.node_tree.nodes
 tex = nodes.new('ShaderNodeTexImage')
@@ -180,7 +187,7 @@ ts = [a+(b-a)*f for a,b in zip(bounds,bounds[1:]) for f in (0,.31,.71)]+[1,1]
 def body(i,a):
     t = ts[i]
     radius = (.175+.034*sin(pi*t)-.046*max(0,1-t/.20))*(.912 if i%3==0 else 1)
-    if marbled:
+    if marbled or wall:
         radius = species.radius(t,i)
     if emperor:
         radius = emperor_skin.radius(t) * (.81, .963, 1, .963)[i%4]
@@ -238,13 +245,15 @@ for side,label in [(-1,'L'),(1,'R')]:
                     (.093,y+.077,.006,.001,1,3)]
         if swallowtail:
             rows = swallowtail_larva.leg(i,y)
-        tube(rows,5,side,names[i],'Grip_'+names[i],True)
+        if wall:
+            rows = species.leg(i,y)
+        tube(rows,7 if wall else 5,side,names[i],'Grip_'+names[i],True)
     tube([(.042,.09,.152,.034,0,2),(.047,.14,.127,.032,.83,3),
           (.021,.176,.129,.017,1,3),(.012,.187,.137,.001,1,3)],5,side,'Head','Jaw_'+label)
     tube([(.086,.115,.188,.017,0,4),(.099,.158,.19,.011,0,4),
           (.098,.192,.205,.002,0,4)],5,side,'Head','Head')
 
-if marbled:
+if marbled or wall:
     species.down(ts, body, tube, verts, weights, faces, uvs)
 mesh = bpy.data.meshes.new('Silique · mobile')
 mesh.from_pydata(verts,[],faces)
@@ -340,7 +349,9 @@ rig.animation_data.action = actions['Crawl']
 scene.frame_start,scene.frame_end = 1,24
 scene.frame_set(1)
 out = here.parents[1]/'public'/'models'/'orange-tip.glb'
-if marbled:
+if wall:
+    out = out.with_name('wall-brown-larva.glb')
+elif marbled:
     out = out.with_name('marbled-white-larva.glb')
 elif emperor:
     out = out.with_name('emperor-larva.glb')
@@ -402,7 +413,9 @@ for area in bpy.context.screen.areas:
         view.overlay.show_overlays = False
         view.shading.color_type = 'TEXTURE'
         view.shading.light = 'STUDIO'
-if marbled:
+if wall:
+    bpy.ops.wm.save_as_mainfile(filepath=str(here/'Wall Brown larva.blend'),compress=True)
+elif marbled:
     aim(cam,(3.7,-3.2,2.6),(0,-.84,.2))
     scene.render.resolution_x,scene.render.resolution_y = 640,400
     scene.render.filepath = str(here/'downland'/'larva.png')

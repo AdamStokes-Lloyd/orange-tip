@@ -75,6 +75,12 @@ const SINGERS: Readonly<Record<Haunt, Readonly<Record<SeasonName, readonly Bird[
     autumn: ['cettis-warbler'],
     winter: ['cettis-warbler'],
   },
+  coast: {
+    spring: ['skylark', 'meadow-pipit'],
+    summer: ['skylark', 'meadow-pipit'],
+    autumn: [],
+    winter: [],
+  },
 };
 
 /** The owl needs trees. */

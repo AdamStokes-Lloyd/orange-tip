@@ -13,6 +13,7 @@ import { flightStatus, isTired } from './flightWords';
 import type { FlightSimulation } from './game/flight';
 import type { WingSide } from './game/gusts';
 import type { GameSimulation, RunStats } from './game/simulation';
+import { winterStatus } from './coastWords';
 import { fenStatus } from './fenWords';
 import { nightStatus } from './nightWords';
 
@@ -71,6 +72,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
   root.id = 'hud-root';
   root.innerHTML = `
     <div class="macro-vignette" aria-hidden="true"></div>
+    <div id="frost" class="frost" aria-hidden="true"></div>
 
     <div id="top-bar" class="top-bar hidden">
       <div class="panel growth-panel">
@@ -83,6 +85,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
           <div id="growth-fill" class="growth-fill"></div>
         </div>
         <div id="night-dial" class="night-dial hidden" aria-hidden="true"><span></span></div>
+        <div id="warmth" class="warmth hidden" role="img" aria-label="Warmth"><i></i><b><span></span></b></div>
       </div>
 
       <div class="right-status">
@@ -269,6 +272,8 @@ export function createHud(callbacks: HudCallbacks): HudController {
   const hideBtnSub = root.querySelector<HTMLElement>('#hide-btn-sub')!;
   const nightDial = root.querySelector<HTMLElement>('#night-dial')!;
   const coverLeaf = root.querySelector<SVGElement>('#cover-leaf')!;
+  const warmthBar = root.querySelector<HTMLElement>('#warmth')!;
+  const frost = root.querySelector<HTMLElement>('#frost')!;
   const viewBtn = root.querySelector<HTMLButtonElement>('#view-btn')!;
   const cameraBtn = root.querySelector<HTMLButtonElement>('#camera-btn')!;
   const bookBtn = root.querySelector<HTMLButtonElement>('#book-btn')!;
@@ -464,11 +469,18 @@ export function createHud(callbacks: HudCallbacks): HudController {
     nextGoesToCrawl = false;
     endEyebrow.textContent = 'Field Journal · Close Call';
     const byBird = sim.night?.caughtBy === 'bird';
-    endTitle.textContent = `Caught by a ${byBird ? 'bird' : predator.shortName}`;
-    endFact.textContent = byBird ? species.night!.birdNote : predator.caughtNote;
+    const byCold = sim.winter?.caughtBy === 'cold';
+    endTitle.textContent = byCold
+      ? 'Caught by the Cold'
+      : `Caught by a ${byBird ? 'bird' : predator.shortName}`;
+    endFact.textContent = byCold
+      ? species.winter!.coldNote
+      : byBird
+        ? species.night!.birdNote
+        : predator.caughtNote;
     showEndButtons(null, 'Try Again');
     showEndStats([
-      ['Instar reached', `L${sim.caterpillar.instar} / 5`],
+      ['Instar reached', `L${sim.caterpillar.instar} / ${species.instarNotes.length}`],
       ['Host bites eaten', sim.stats.hostBitesTaken],
       ['Strikes dodged', sim.stats.strikesDodged],
       sim.night
@@ -508,7 +520,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       won ? 'Fly Again' : 'Start from the Caterpillar',
     );
     showEndStats([
-      [level.flight.counted, `${stats.eggsLaid} / ${adult.eggsToLay}`],
+      flight.territory
+        ? [level.flight.counted, `${flight.territory.seenOff} / ${adult.territory!.rivals}`]
+        : [level.flight.counted, `${stats.eggsLaid} / ${adult.eggsToLay}`],
       ['Currents caught', stats.currentsCaught],
       ['Most in a row', stats.bestChain],
       ['Time in the air', clockLabel(stats.elapsedSeconds)],
@@ -539,6 +553,26 @@ export function createHud(callbacks: HudCallbacks): HudController {
     nightDial.classList.toggle('day', clock.part === 'day');
     nightDial.classList.toggle('dawning', clock.dawning);
     nightDial.style.setProperty('--passed', `${clock.part === 'asleep' ? clock.sky.moon : clock.passed}`);
+  }
+
+  /** How warm it is, and whether the sun is on it now. Null where that does not matter. */
+  function setWarmth(state: Readonly<{ warmth: number; sun: number }> | null) {
+    warmthBar.classList.toggle('hidden', !state);
+    root.classList.toggle('with-warmth', !!state);
+    const warmth = state?.warmth ?? 100;
+    warmthBar.style.setProperty('--warmth', `${warmth}%`);
+    warmthBar.classList.toggle('low', warmth < 30);
+    warmthBar.classList.toggle('sunny', !!state && state.sun > 0.5);
+    frost.style.opacity = `${Math.max(0, Math.min(1, (36 - warmth) / 36))}`;
+  }
+
+  function syncWinter(sim: GameSimulation) {
+    const status = winterStatus(sim);
+    goalLabel.textContent = status.goal;
+    hideBtnSub.textContent = status.hide;
+    hideBtn.classList.toggle('is-hidden', sim.caterpillar.isHidden || sim.caterpillar.isBlending);
+    hideBtn.classList.toggle('danger', status.pill?.tone === 'danger' && sim.winter!.bird.state !== 'away');
+    setPill(status.pill?.text ?? null, status.pill?.tone);
   }
 
   function syncFen(sim: GameSimulation) {
@@ -624,6 +658,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
         else endOverlay.classList.add('hidden');
       }
 
+      setWarmth(inPlay ? sim.winter : null);
       if (!inPlay) {
         // Release any active Hide touch before hiding the button so pointer state never sticks.
         releaseHide();
@@ -682,6 +717,10 @@ export function createHud(callbacks: HudCallbacks): HudController {
         syncFen(sim);
         return;
       }
+      if (sim.winter) {
+        syncWinter(sim);
+        return;
+      }
 
       // Context-sensitive status pill above bottom edge.
       if (hunter.state === 'warning' || hunter.state === 'strike') {
@@ -720,6 +759,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
     showSeason(caption) {
       season.classList.toggle('hidden', !caption);
       if (!caption) return;
+      setWarmth(null);
       seasonTitle.textContent = caption.title;
       if (seasonNote.textContent === caption.note) return;
       topBar.classList.add('hidden');
@@ -731,8 +771,9 @@ export function createHud(callbacks: HudCallbacks): HudController {
       seasonText.classList.add('arriving');
     },
     syncFlight(flight, crawl) {
-      const { phase, butterfly, gust, scatter } = flight;
+      const { phase, butterfly, gust, scatter, territory } = flight;
       const inPlay = phase === 'waiting' || phase === 'flying';
+      setWarmth(inPlay && territory?.act === 'cool' ? territory : null);
       setFlying(true);
       nightDial.classList.add('hidden');
       root.classList.remove('by-night');
@@ -802,7 +843,7 @@ export function createHud(callbacks: HudCallbacks): HudController {
 }
 
 /** On the title card, and again in the Field Guide for anyone who missed it. */
-const controls = ({ night, horn }: SpeciesConfig, wings: string) => `
+const controls = ({ night, horn, winter }: SpeciesConfig, wings: string) => `
           <span><strong>Phone:</strong> Left thumb moves you · Hold Hide to ${horn ? 'lie still' : 'hide'}</span>
           <span class="for-keyboard"><strong>Desktop:</strong> WASD / Arrows · Space to hide</span>${
             night
@@ -811,7 +852,10 @@ const controls = ({ night, horn }: SpeciesConfig, wings: string) => `
               : horn
                 ? `
           <span><strong>Later:</strong> Hide becomes Horn · Tap it as a spider pounces</span>`
-                : ''
+                : winter
+                  ? `
+          <span><strong>Warmth:</strong> Stay in the sun · Curl up in a tussock without it</span>`
+                  : ''
           }
           <span><strong>Looking:</strong> View button<span class="for-keyboard"> (C)</span> · Drag the right side to swing</span>
           <span><strong>Flying:</strong> Tap a wing<span class="for-keyboard"> (Q / E)</span> as the wind arrives · Let go to land</span>

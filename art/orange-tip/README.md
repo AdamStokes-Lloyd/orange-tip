@@ -1,5 +1,20 @@
 # Woodland Edge — First Light
 
+## Wall Brown
+
+Open **Field Journal → Wall Brown → Preview**. Choose the [male](Wall%20Brown%20male.blend) or [female](Wall%20Brown%20female.blend) and switch between basking, folding and flight. The [caterpillar](Wall%20Brown%20larva.blend) can crawl, feed and hide. These models load only on opening the preview. The coastal level is still in design.
+
+Adam’s two photographs guided the folded profile, the orange window and the rings along the hindwing. The [Lepiforum gallery](https://lepiforum.org/wiki/page/Lasiommata_megera) shows the open wings of both sexes. Heidrun Melzer’s [grown caterpillar](https://s2.lepiforum.org/i/75/75423_1.jpg) shows the interrupted pale stripe, short hairs and rows of pale dots. [Brickfields](https://www.brickfieldspark.org/data/butterflywallbrown.htm) describes the finer lines along the back. The textures are drawn in code. No photographs are packed into the models.
+
+Rebuild from the repository root with Blender 4.5.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P art/orange-tip/wall_brown.py
+blender -b --factory-startup --python-exit-code 1 -P art/orange-tip/stride.py -- wall-brown
+```
+
+Each adult has a single shared atlas across four independently hinged wings, two pairs of walking legs and a folded pair at the collar. Pass `'wall'` to `createButterflyVisual`. At rest, `shut: 0` spreads the wings to bask and `shut: 1` shows the underside. The larva uses the same 24 bones and four actions as Stride, with its own tapered body, legs, paired tail points and skin in [wall_larva.py](wall_larva.py).
+
 ## Meadow grasses
 
 [Previous edge](meadow-grasses/before.jpg) · [Meadow](meadow-grasses/meadow.jpg) · [Nodding ear](meadow-grasses/ear.jpg) · [Open panicle](meadow-grasses/panicle.jpg) · [Autumn](meadow-grasses/autumn.jpg) · [Winter](meadow-grasses/winter.jpg)

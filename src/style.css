@@ -262,6 +262,74 @@ body {
   background: #ffc94a;
 }
 
+/* How warm it is, on the cliff-top. The spot lights up while the sun is on it. */
+.warmth {
+  --warmth: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.warmth.hidden {
+  display: none;
+}
+
+.warmth i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #a9b6c2;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.warmth.sunny i {
+  background: #ffc02e;
+  box-shadow: 0 0 0 2px rgba(255, 192, 46, 0.35), 0 0 9px 2px rgba(255, 176, 32, 0.85);
+}
+
+.warmth b {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(70, 104, 140, 0.24);
+  overflow: hidden;
+}
+
+.warmth span {
+  display: block;
+  height: 100%;
+  width: var(--warmth);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6aa7dc, #f2a33c 55%, #ee6a2c);
+  transition: width 0.2s linear;
+}
+
+.warmth.low span {
+  background: #4f8fd0;
+  animation: shiver 0.35s linear infinite;
+}
+
+@keyframes shiver {
+  50% { opacity: 0.55; }
+}
+
+/* Ice creeping in from the edges as it gets too cold. */
+.frost {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 48%, rgba(206, 228, 246, 0.5) 82%, rgba(236, 246, 255, 0.92) 100%);
+}
+
+.aside .frost {
+  visibility: hidden;
+}
+
 /* The same bar shows the butterfly's energy. */
 .in-flight .growth-fill {
   background: linear-gradient(90deg, #f3b23c, #f6d65c);
@@ -1092,6 +1160,66 @@ body {
   margin-top: 12px;
 }
 
+.study canvas {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 35% 25%, #f7edd0, #d8c4a6 67%, #b09c80);
+}
+
+.study canvas.grass {
+  background: radial-gradient(ellipse at 40% 25%, #d4e4ac, #87a16b 65%, #586848);
+}
+
+.study-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.study-buttons button {
+  flex: 1;
+  padding: 5px;
+  min-height: 42px;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--moss);
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  cursor: pointer;
+}
+
+.study-buttons button[aria-pressed=true] {
+  color: white;
+  background: var(--moss);
+}
+
+.study .journal-note {
+  min-height: 3em;
+}
+
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 520px) {
+  .journal-card.study {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 8px 12px;
+    align-items: center;
+  }
+  .study .guide-header {
+    grid-column: 1 / -1;
+  }
+  .study canvas {
+    grid-column: 1;
+    grid-row: 2 / 5;
+    margin: 0;
+  }
+  .study .journal-note {
+    margin: 0;
+  }
+}
+
 .journal-note {
   margin: 12px 0 0;
   font-size: 13.5px;
@@ -1612,6 +1740,33 @@ body {
 }
 .swatch-swallowtail {
   background: linear-gradient(135deg, #f4df7a 50%, #23221f 50%);
+}
+.swatch-fresh-grass {
+  background: linear-gradient(135deg, #3f8a2c, #a5dc62);
+}
+.swatch-tussock {
+  background: linear-gradient(135deg, #8d7340, #e0cb8f);
+}
+.swatch-sun-pool {
+  background: radial-gradient(circle, #ffd75e 35%, #8fa3b5 75%);
+}
+.swatch-frost {
+  background: linear-gradient(135deg, #cfe3f2, #8fb4d2);
+}
+.swatch-stonechat {
+  background: linear-gradient(135deg, #2b2320 45%, #d3743c 55%);
+}
+.swatch-wall-larva {
+  background: linear-gradient(135deg, #4f9a4d 60%, #d8efb8 62%);
+}
+.swatch-wall-male {
+  background: linear-gradient(135deg, #e98a2b 40%, #4a2c18 44%, #4a2c18 58%, #e98a2b 62%);
+}
+.swatch-wall-female {
+  background: linear-gradient(135deg, #f0a044 55%, #6a452a 60%);
+}
+.swatch-rock {
+  background: linear-gradient(135deg, #b9b6aa, #6f7069);
 }
 .swatch-fern {
   background: #3e7d34;
