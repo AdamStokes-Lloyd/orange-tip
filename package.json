@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "A small 3D game about an orange-tip butterfly. This first step is the caterpillar.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "author": "Adam Stokes-Lloyd",
   "type": "module",
   "scripts": {

@@ -1,6 +1,6 @@
 # Orange-tip
 
-An open-source 3D UK naturalist game where you play through the life cycle of an **Orange-tip** (*Anthocharis cardamines*), styled around macro nature photography.
+A 3D UK naturalist game where you play through the life cycle of an **Orange-tip** (*Anthocharis cardamines*), styled around macro nature photography.
 
 [Read Astra’s 3D modelling plan](docs/astra-3d/README.md) for the first caterpillar and cuckooflower scene, the woodland and the adult butterfly.
 
